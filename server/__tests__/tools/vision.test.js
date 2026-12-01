@@ -16,8 +16,10 @@ jest.mock("../../utils/prisma/index.ts", () => ({
 }));
 jest.mock("fs/promises", () => ({ stat: jest.fn(), readFile: jest.fn() }));
 jest.mock("image-size", () => ({ imageSize: mockImageSize }));
-jest.mock("../../services/workspaceFiles", () => ({
-  forWorkspace: jest.fn(() => mockManager),
+jest.mock("../../services/workspaceFiles/manager.ts", () => ({
+  filesystem: {
+    forWorkspace: jest.fn(() => mockManager),
+  },
 }));
 jest.mock("../../models/modelCapability.ts", () => ({
   ModelCapability: {

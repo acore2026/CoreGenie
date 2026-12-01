@@ -1,6 +1,6 @@
 import type { Response } from "express";
 import { formatExportDate } from "../localDate.ts";
-import { applyBranding } from "../../services/generatedFiles/pdfBranding.js";
+import { applyBranding } from "../../services/generatedFiles/pdfBranding.ts";
 import {
   convertToChatHistory,
   type Attachment,

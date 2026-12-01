@@ -303,7 +303,7 @@ test("sandbox execution carries the authorized author and denies revoked shared 
   const skill = await skills.save(1, null, input());
   await skills.enable(skill.id, 2, true);
   const [runtime] = await availableSkills({}, null, { userId: 2 });
-  const library = require("../../services/sandbox");
+  const library = require("../../services/sandbox/index.ts").sandbox;
   const run = jest.spyOn(library, "run").mockResolvedValue({
     exitCode: 0,
     stdout: "ok",

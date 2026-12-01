@@ -8,8 +8,10 @@ const mockManager = {
 };
 
 jest.mock("fs/promises", () => ({ stat: jest.fn(() => mockFileStats) }));
-jest.mock("../../services/workspaceFiles", () => ({
-  forWorkspace: jest.fn(() => mockManager),
+jest.mock("../../services/workspaceFiles/manager.ts", () => ({
+  filesystem: {
+    forWorkspace: jest.fn(() => mockManager),
+  },
 }));
 
 const {

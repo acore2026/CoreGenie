@@ -1,5 +1,9 @@
-const createFilesLib = require("./index.js");
-
+import type {
+  PDFDocument,
+  rgb as rgbType,
+  StandardFonts as fonts,
+} from "pdf-lib";
+import { generatedFiles as createFilesLib } from "./index.ts";
 /**
  * Applies AnythingLLM branding to a PDF document.
  * Adds a logo watermark or fallback text to the bottom-right of each page.
@@ -7,7 +11,10 @@ const createFilesLib = require("./index.js");
  * @param {Object} pdfLib - The pdf-lib module exports (rgb, StandardFonts)
  * @returns {Promise<void>}
  */
-async function applyBranding(pdfDoc, { rgb, StandardFonts }) {
+export async function applyBranding(
+  pdfDoc: PDFDocument,
+  { rgb, StandardFonts }: { rgb: typeof rgbType; StandardFonts: typeof fonts }
+) {
   const font = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
   const pages = pdfDoc.getPages();
 
@@ -64,7 +71,3 @@ async function applyBranding(pdfDoc, { rgb, StandardFonts }) {
     }
   }
 }
-
-module.exports = {
-  applyBranding,
-};

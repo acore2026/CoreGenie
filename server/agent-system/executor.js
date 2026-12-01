@@ -12,7 +12,7 @@ const {
 const { AgentRunArtifact } = require("../models/agentRunArtifact.ts");
 const { v4: uuidv4 } = require("uuid");
 const { publicationOutput } = require("../tools/knowledge");
-const filesystem = require("../services/workspaceFiles");
+const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
 const { resolveAgent } = require("../resources/agents");
 const { normalizedHistory } = require("./message");
 const { withAgentTrace } = require("./observability");

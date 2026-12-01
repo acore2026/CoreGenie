@@ -242,7 +242,7 @@ describe("atomic Agent response persistence", () => {
 
   it("preserves downloadable files on failure and registers repeated outputs only once", async () => {
     const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
-    const filesystem = require("../../services/workspaceFiles");
+    const filesystem = require("../../services/workspaceFiles/manager.ts").filesystem;
     const filePath = path.join(directory, "report.md");
     fs.writeFileSync(filePath, "# 已完成的部分结果");
     const manager = jest.spyOn(filesystem, "forWorkspace").mockReturnValue({
@@ -294,7 +294,7 @@ describe("atomic Agent response persistence", () => {
     const {
       attachResultFiles,
     } = require("../../scripts/agent-runs/attach-result-files");
-    const filesystem = require("../../services/workspaceFiles");
+    const filesystem = require("../../services/workspaceFiles/manager.ts").filesystem;
     const filePath = path.join(directory, "final.md");
     const backupPath = path.join(directory, "outputs-backup.jsonl");
     fs.writeFileSync(filePath, "# 报告");

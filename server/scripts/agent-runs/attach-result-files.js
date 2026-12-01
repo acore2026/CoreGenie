@@ -4,7 +4,8 @@ const prisma = require("../../utils/prisma/index.ts").default;
 const { AgentRun } = require("../../models/agentRun.ts");
 const { AgentRunTask } = require("../../models/agentRunTask.ts");
 const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
-const filesystem = require("../../services/workspaceFiles");
+const filesystem =
+  require("../../services/workspaceFiles/manager.ts").filesystem;
 const {
   registerRunArtifacts,
   collectRunOutputs,

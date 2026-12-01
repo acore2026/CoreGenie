@@ -1,7 +1,7 @@
 /* eslint-env jest, node */
 const fs = require("fs/promises");
 const path = require("path");
-const filesystem = require("../../services/workspaceFiles");
+const filesystem = require("../../services/workspaceFiles/manager.ts").filesystem;
 const {
   apiWorkspaceFileEndpoints,
   loadApiWorkspace,

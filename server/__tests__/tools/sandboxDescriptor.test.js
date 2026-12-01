@@ -1,9 +1,11 @@
 /* eslint-env jest, node */
-jest.mock("../../services/sandbox", () => ({
-  run: jest.fn(),
+jest.mock("../../services/sandbox/index.ts", () => ({
+  sandbox: {
+    run: jest.fn(),
+  },
 }));
 
-const sandboxClient = require("../../services/sandbox");
+const sandboxClient = require("../../services/sandbox/index.ts").sandbox;
 const { bash } = require("../../tools/sandbox");
 
 describe("sandbox descriptor broker failures", () => {

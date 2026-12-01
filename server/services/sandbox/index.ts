@@ -1,17 +1,39 @@
-const fs = require("fs");
-const fsp = require("fs/promises");
-const net = require("net");
-const path = require("path");
-const { randomUUID } = require("crypto");
+import { serverRoot } from "../../utils/paths.mts";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import net from "node:net";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
 
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
+export interface SandboxResult {
+  ok: true;
+  exitCode: number;
+  stdout?: string;
+  stderr?: string;
+  timedOut?: boolean;
+  truncated?: boolean;
+}
+interface SandboxRequest {
+  language: string;
+  code: string;
+  workspaceId: number;
+  invocationId?: string;
+  timeoutSeconds?: number;
+  skill?: {
+    name: string;
+    scope: string;
+    revision?: number | string;
+    [key: string]: unknown;
+  } | null;
+}
 class SandboxClient {
   socketPath() {
     return (
       process.env.SANDBOX_BROKER_SOCKET ||
       path.join(
-        process.env.STORAGE_DIR || path.resolve(__dirname, "../../storage"),
+        process.env.STORAGE_DIR || path.resolve(serverRoot, "storage"),
         "sandbox",
         "run.sock"
       )
@@ -22,7 +44,7 @@ class SandboxClient {
     return (
       process.env.SANDBOX_BROKER_TOKEN_FILE ||
       path.join(
-        process.env.STORAGE_DIR || path.resolve(__dirname, "../../storage"),
+        process.env.STORAGE_DIR || path.resolve(serverRoot, "storage"),
         "sandbox",
         "token"
       )
@@ -41,7 +63,7 @@ class SandboxClient {
     invocationId,
     timeoutSeconds,
     skill = null,
-  }) {
+  }: SandboxRequest): Promise<SandboxResult> {
     const token = (await fsp.readFile(this.tokenPath(), "utf8")).trim();
     if (!token) throw new Error("Sandbox broker token is empty");
 
@@ -63,13 +85,13 @@ class SandboxClient {
       skill,
     });
 
-    return new Promise((resolve, reject) => {
+    return new Promise<SandboxResult>((resolve, reject) => {
       const socket = net.createConnection({ path: this.socketPath() });
       let response = "";
       let settled = false;
       const clientTimeoutMs = ((Number(timeoutSeconds) || 900) + 150) * 1_000;
 
-      const finish = (callback, value) => {
+      const finish = <T>(callback: (value: T) => void, value: T) => {
         if (settled) return;
         settled = true;
         socket.destroy();
@@ -78,9 +100,12 @@ class SandboxClient {
 
       socket.setTimeout(clientTimeoutMs);
       socket.on("connect", () => socket.write(`${payload}\n`));
-      socket.on("data", (chunk) => {
-        response += chunk.toString("utf8");
-        if (Buffer.byteLength(response, "utf8") > MAX_RESPONSE_BYTES) {
+      socket.setEncoding("utf8");
+      let bytes = 0;
+      socket.on("data", (chunk: string) => {
+        bytes += Buffer.byteLength(chunk);
+        response += chunk;
+        if (bytes > MAX_RESPONSE_BYTES) {
           finish(
             reject,
             new Error("Sandbox broker response exceeded its limit")
@@ -96,9 +121,10 @@ class SandboxClient {
             const error = new Error(
               result?.error || "Sandbox execution failed"
             );
-            if (typeof result?.code === "string") error.code = result.code;
+            if (typeof result?.code === "string")
+              Object.assign(error, { code: result.code });
             if (typeof result?.retryable === "boolean")
-              error.retryable = result.retryable;
+              Object.assign(error, { retryable: result.retryable });
             return finish(reject, error);
           }
           finish(resolve, result);
@@ -118,4 +144,4 @@ class SandboxClient {
   }
 }
 
-module.exports = new SandboxClient();
+export const sandbox = new SandboxClient();

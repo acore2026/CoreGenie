@@ -1,5 +1,5 @@
-const path = require("path");
-const os = require("os");
+import path from "node:path";
+import os from "node:os";
 
 const SANDBOX_WORKSPACE_ALIAS = "/workspace";
 
@@ -82,7 +82,7 @@ function normalizeLineEndings(text: string): string {
   return text.replace(/\r\n/g, "\n");
 }
 
-module.exports = {
+export {
   SANDBOX_WORKSPACE_ALIAS,
   expandHome,
   normalizePath,

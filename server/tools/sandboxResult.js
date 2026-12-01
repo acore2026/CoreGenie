@@ -1,4 +1,4 @@
-const { formatResult } = require("../services/sandbox/formatResult");
+const { formatResult } = require("../services/sandbox/formatResult.ts");
 
 function sandboxToolResult(result, timeoutSeconds) {
   const output = formatResult(result, timeoutSeconds);

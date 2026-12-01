@@ -1,4 +1,9 @@
-function formatResult(result, timeoutSeconds = null) {
+import type { SandboxResult } from "./index.ts";
+
+export function formatResult(
+  result: SandboxResult,
+  timeoutSeconds: number | null = null
+) {
   const sections = [`Exit code: ${result.exitCode}`];
   if (result.timedOut) {
     sections.push(
@@ -15,5 +20,3 @@ function formatResult(result, timeoutSeconds = null) {
     sections.push("[Output truncated at the sandbox output limit]");
   return sections.join("\n\n");
 }
-
-module.exports = { formatResult };

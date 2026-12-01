@@ -2,7 +2,7 @@ const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
 
-const filesystem = require("../../services/workspaceFiles");
+const filesystem = require("../../services/workspaceFiles/manager.ts").filesystem;
 
 describe("filesystem workspace scoping", () => {
   let storageRoot;
@@ -33,6 +33,14 @@ describe("filesystem workspace scoping", () => {
     expect(sameFile).toContain(
       path.join("anythingllm-fs", "workspaces", "workspace-7")
     );
+  });
+
+  it("matches file names without case sensitivity and respects exclusions", async () => {
+    const manager = filesystem.forWorkspace(7);
+    const root = await manager.validatePath(".");
+    await fs.writeFile(path.join(root, "Meeting.TXT"), "");
+    await fs.writeFile(path.join(root, "private.txt"), "");
+    await expect(manager.searchFilesWithGlob(root, "*.txt", {excludePatterns:["private*"]})).resolves.toEqual([path.join(root, "Meeting.TXT")]);
   });
 
   it("prevents another workspace from accessing the file", async () => {

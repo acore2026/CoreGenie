@@ -11,7 +11,8 @@ const {
 const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { Workspace } = require("../models/workspace.ts");
 const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
-const createFilesLib = require("../services/generatedFiles");
+const createFilesLib =
+  require("../services/generatedFiles/index.ts").generatedFiles;
 
 /**
  * Endpoints for serving agent-generated files (PPTX, etc.) with authentication

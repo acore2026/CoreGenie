@@ -1,52 +1,18 @@
-const path = require("path");
-const fs = require("fs/promises");
-const fsSync = require("fs");
-const { v4: uuidv4 } = require("uuid");
-
+import fs from "node:fs/promises";
+import fsSync from "node:fs";
+import path from "node:path";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { serverRoot } from "../../utils/paths.mts";
 /**
  * Manages file creation operations for binary document formats.
  * Handles both browser download and filesystem write modes.
  * All generated files are saved to storage/generated-files directory.
  */
 class CreateFilesManager {
-  #outputDirectory = null;
-  #isInitialized = false;
+  #outputDirectory: string | null = null;
 
-  /**
-   * Gets the output directory for generated files.
-   * @returns {string} The output directory path (storage/generated-files)
-   */
-  #getOutputDirectory() {
-    const storageRoot =
-      process.env.STORAGE_DIR || path.resolve(__dirname, "../../storage");
-    return path.join(storageRoot, "generated-files");
-  }
-
-  /**
-   * Initializes the create-files manager and ensures output directory exists.
-   * @returns {Promise<string>} The output directory path
-   */
-  async #initialize() {
-    this.#outputDirectory = this.#getOutputDirectory();
-
-    try {
-      await fs.mkdir(this.#outputDirectory, { recursive: true });
-    } catch (error) {
-      console.error(
-        `Warning: Could not create output directory ${this.#outputDirectory}: ${error.message}`
-      );
-    }
-
-    this.#isInitialized = true;
-    return this.#outputDirectory;
-  }
-
-  /**
-   * Ensures the create-files manager is initialized before use.
-   * @returns {Promise<void>}
-   */
   async ensureInitialized() {
-    if (!this.#isInitialized) await this.#initialize();
+    await this.getOutputDirectory();
   }
 
   /**
@@ -63,7 +29,13 @@ class CreateFilesManager {
    * @returns {Promise<string>} The output directory path
    */
   async getOutputDirectory() {
-    await this.ensureInitialized();
+    if (!this.#outputDirectory) {
+      const root =
+        process.env.STORAGE_DIR || path.resolve(serverRoot, "storage");
+      const directory = path.join(root, "generated-files");
+      await fs.mkdir(directory, { recursive: true });
+      this.#outputDirectory = directory;
+    }
     return this.#outputDirectory;
   }
 
@@ -73,7 +45,7 @@ class CreateFilesManager {
    * @param {Buffer} buffer - Binary content to write
    * @returns {Promise<void>}
    */
-  async writeBinaryFile(filePath, buffer) {
+  async writeBinaryFile(filePath: string, buffer: Buffer) {
     const parentDir = path.dirname(filePath);
     const fileSizeBytes = buffer.length;
     const fileSizeKB = (fileSizeBytes / 1024).toFixed(2);
@@ -96,9 +68,9 @@ class CreateFilesManager {
    * @param {string} extension - File extension (with or without dot)
    * @returns {string} MIME type
    */
-  getMimeType(extension) {
+  getMimeType(extension: string) {
     const ext = extension.startsWith(".") ? extension : `.${extension}`;
-    const mimeTypes = {
+    const mimeTypes: Record<string, string> = {
       ".pptx":
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       ".xlsx":
@@ -129,7 +101,7 @@ class CreateFilesManager {
    * @param {string} filePath - Path to check
    * @returns {Promise<boolean>} True if file exists
    */
-  async fileExists(filePath) {
+  async fileExists(filePath: string) {
     try {
       await fs.access(filePath);
       return true;
@@ -143,33 +115,8 @@ class CreateFilesManager {
    * @param {string} filePath - Path to the file
    * @returns {Promise<Buffer>} File content as Buffer
    */
-  async readBinaryFile(filePath) {
+  async readBinaryFile(filePath: string) {
     return await fs.readFile(filePath);
-  }
-
-  /**
-   * Registers an output to be persisted in the chat history.
-   * This allows files and other outputs to be re-rendered when viewing historical messages.
-   * @param {object} aibitat - The aibitat instance to register the output on
-   * @param {string} type - The type of output (e.g., "PptxFileDownload")
-   * @param {object} payload - The output payload data
-   */
-  registerOutput(aibitat, type, payload) {
-    if (!aibitat) {
-      console.warn(
-        "[CreateFilesManager] Cannot register output - aibitat instance not provided"
-      );
-      return;
-    }
-
-    if (!aibitat._pendingOutputs) {
-      aibitat._pendingOutputs = [];
-    }
-
-    aibitat._pendingOutputs.push({ type, payload });
-    console.log(
-      `[CreateFilesManager] Registered output: type=${type}, total pending=${aibitat._pendingOutputs.length}`
-    );
   }
 
   /**
@@ -179,7 +126,7 @@ class CreateFilesManager {
    * @param {string} extension - File extension (without dot)
    * @returns {string} The generated filename
    */
-  generateFilename(fileType, extension) {
+  generateFilename(fileType: string, extension: string) {
     const fileUUID = uuidv4();
     return `${fileType}-${fileUUID}.${extension}`;
   }
@@ -189,7 +136,7 @@ class CreateFilesManager {
    * @param {string} filename - The filename to parse
    * @returns {{fileType: string, fileUUID: string, extension: string} | null}
    */
-  parseFilename(filename) {
+  parseFilename(filename: string) {
     const match = filename.match(/^([a-z]+)-([a-f0-9-]{36})\.(\w+)$/i);
     if (!match) return null;
     return {
@@ -209,11 +156,21 @@ class CreateFilesManager {
    * @param {string} params.displayFilename - The user-friendly filename for display
    * @returns {Promise<{filename: string, displayFilename: string, fileSize: number, storagePath: string}>}
    */
-  async saveGeneratedFile({ fileType, extension, buffer, displayFilename }) {
-    await this.ensureInitialized();
+  async saveGeneratedFile({
+    fileType,
+    extension,
+    buffer,
+    displayFilename,
+  }: {
+    fileType: string;
+    extension: string;
+    buffer: Buffer;
+    displayFilename: string;
+  }) {
+    const directory = await this.getOutputDirectory();
 
     const filename = this.generateFilename(fileType, extension);
-    const storagePath = path.join(this.#outputDirectory, filename);
+    const storagePath = path.join(directory, filename);
 
     await this.writeBinaryFile(storagePath, buffer);
 
@@ -234,8 +191,8 @@ class CreateFilesManager {
    * @param {string} filename - The storage filename (must match {fileType}-{uuid}.{ext} format)
    * @returns {Promise<{buffer: Buffer, storagePath: string} | null>}
    */
-  async getGeneratedFile(filename) {
-    await this.ensureInitialized();
+  async getGeneratedFile(filename: string) {
+    const directory = await this.getOutputDirectory();
 
     // Defense-in-depth: validate filename format to prevent path traversal
     if (!this.parseFilename(filename)) {
@@ -245,7 +202,7 @@ class CreateFilesManager {
       return null;
     }
 
-    const storagePath = path.join(this.#outputDirectory, filename);
+    const storagePath = path.join(directory, filename);
     const exists = await this.fileExists(storagePath);
     if (!exists) return null;
 
@@ -259,7 +216,7 @@ class CreateFilesManager {
    * @param {string} filename - The filename to sanitize
    * @returns {string} Sanitized filename safe for Content-Disposition header
    */
-  sanitizeFilenameForHeader(filename) {
+  sanitizeFilenameForHeader(filename: unknown) {
     if (!filename || typeof filename !== "string") return "download";
     return filename
       .replace(/[\r\n"\\]/g, "_")
@@ -285,14 +242,14 @@ class CreateFilesManager {
    * @param {*} value - A string, or an array/object that may contain strings.
    * @returns {*} The value with all invalid XML characters removed.
    */
-  stripInvalidXmlChars(value) {
+  stripInvalidXmlChars(value: unknown): unknown {
     if (typeof value === "string")
       // eslint-disable-next-line no-control-regex
       return value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
     if (Array.isArray(value))
       return value.map((item) => this.stripInvalidXmlChars(item));
     if (value && typeof value === "object") {
-      const cleaned = {};
+      const cleaned: Record<string, unknown> = {};
       for (const [key, val] of Object.entries(value))
         cleaned[key] = this.stripInvalidXmlChars(val);
       return cleaned;
@@ -307,10 +264,22 @@ class CreateFilesManager {
    * @param {"buffer"|"dataUri"} [options.format="buffer"] - Return format: "buffer" for raw Buffer, "dataUri" for base64 data URI
    * @returns {Buffer|string|null} Logo as Buffer, data URI string, or null if file not found
    */
-  getLogo({ forDarkBackground = false, format = "buffer" } = {}) {
+  getLogo(options?: {
+    forDarkBackground?: boolean;
+    format?: "buffer";
+  }): Buffer | null;
+  getLogo(options: {
+    forDarkBackground?: boolean;
+    format: "dataUri";
+  }): string | null;
+  getLogo({
+    forDarkBackground = false,
+    format = "buffer",
+  }: { forDarkBackground?: boolean; format?: "buffer" | "dataUri" } = {}):
+    Buffer | string | null {
     // On Docker this is pre-packed images local to this lib.
     // Does not honor Whitelabeling changes/preferences right now.
-    const assetsPath = path.join(__dirname, "assets");
+    const assetsPath = path.join(serverRoot, "services/generatedFiles/assets");
     const filename = forDarkBackground
       ? "anything-llm.png"
       : "anything-llm-invert.png";
@@ -329,4 +298,4 @@ class CreateFilesManager {
   }
 }
 
-module.exports = new CreateFilesManager();
+export const generatedFiles = new CreateFilesManager();

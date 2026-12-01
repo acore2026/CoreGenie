@@ -3,8 +3,9 @@ const fs = require("fs/promises");
 const path = require("path");
 const { defineTool } = require("../descriptor");
 const { resolveAvailableSkill } = require("../../agent-skills/registry");
-const filesystem = require("../../services/workspaceFiles");
-const sandbox = require("../../services/sandbox");
+const filesystem =
+  require("../../services/workspaceFiles/manager.ts").filesystem;
+const sandbox = require("../../services/sandbox/index.ts").sandbox;
 const { sandboxToolResult } = require("../sandboxResult");
 const threeGppCatalog = require("../../utils/threeGppCatalog.ts");
 const threeGppDocuments = require("../../utils/threeGppDocuments.ts");

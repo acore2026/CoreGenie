@@ -48,7 +48,7 @@ function normalizeWebSearchResults(value, { query, maxResults = 10 } = {}) {
 }
 
 async function searchWithConfiguredProvider(query) {
-  const { searchWeb } = require("../services/webSearch");
+  const { searchWeb } = require("../services/webSearch/index.ts");
   return searchWeb(query);
 }
 

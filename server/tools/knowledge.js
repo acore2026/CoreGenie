@@ -10,7 +10,7 @@ const {
 } = require("../models/agentReportPublication.ts");
 const { CollectorApi } = require("../utils/collectorApi/index.ts");
 const { directUploadsPath, documentsPath } = require("../utils/files/index.ts");
-const filesystem = require("../services/workspaceFiles");
+const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
 const {
   LLMPerformanceMonitor,
 } = require("../utils/helpers/chat/LLMPerformanceMonitor.ts");

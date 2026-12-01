@@ -11,7 +11,7 @@ const {
 const { SystemSettings } = require("../models/systemSettings.ts");
 const { CollectorApi } = require("../utils/collectorApi/index.ts");
 const { directUploadsPath, documentsPath } = require("../utils/files/index.ts");
-const filesystem = require("../services/workspaceFiles");
+const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
 
 const MAX_GLOBAL_INGEST_FILES = 20;
 const MAX_GLOBAL_SOURCE_BYTES = 100 * 1024 * 1024;

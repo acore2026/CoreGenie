@@ -1,4 +1,24 @@
-const { SystemSettings } = require("../../models/systemSettings.ts");
+import { z } from "zod";
+import { SystemSettings } from "../../models/systemSettings.ts";
+import { errorMessage } from "../../utils/errors/message.ts";
+const hitSchema = z.object({
+  title: z.string().optional(),
+  url: z.string().optional(),
+  content: z.string().optional(),
+  text: z.string().optional(),
+  publishedDate: z.string().optional(),
+  type: z.string().optional(),
+  resource_type: z.string().optional(),
+  web_anchor: z.string().optional(),
+  snippet: z.string().optional(),
+});
+type SearchHit = z.infer<typeof hitSchema>;
+const searchResponse = z.object({
+  results: z.array(hitSchema).nullish(),
+  references: z.array(hitSchema.nullable()).nullish(),
+  code: z.union([z.string(), z.number()]).optional(),
+  message: z.string().optional(),
+});
 
 const SUPPORTED_SEARCH_PROVIDERS = Object.freeze([
   "tavily-search",
@@ -8,14 +28,7 @@ const SUPPORTED_SEARCH_PROVIDERS = Object.freeze([
   "duckduckgo-engine",
 ]);
 
-function middleTruncate(str, length = 5) {
-  const value = String(str || "");
-  if (value.length <= length) return value;
-  const half = Math.floor(length / 2);
-  return `${value.slice(0, half)}...${value.slice(-half)}`;
-}
-
-function extractDuckDuckGoUrl(ddgLink) {
+function extractDuckDuckGoUrl(ddgLink: string) {
   if (!ddgLink) return ddgLink;
   try {
     const fullUrl = ddgLink.startsWith("//") ? `https:${ddgLink}` : ddgLink;
@@ -27,7 +40,7 @@ function extractDuckDuckGoUrl(ddgLink) {
   }
 }
 
-function normalizeBaiduReferences(references = []) {
+function normalizeBaiduReferences(references: SearchHit[] = []) {
   if (!Array.isArray(references)) return [];
   const seenLinks = new Set();
   return references
@@ -47,7 +60,7 @@ function normalizeBaiduReferences(references = []) {
     .filter(Boolean);
 }
 
-async function tavilySearch(query) {
+async function tavilySearch(query: string) {
   if (!process.env.AGENT_TAVILY_API_KEY)
     return "Search is disabled and no content was found. Tavily API key is not configured.";
 
@@ -62,10 +75,10 @@ async function tavilySearch(query) {
     });
     if (!res.ok) {
       throw new Error(
-        `${res.status} - ${res.statusText}. params: ${JSON.stringify({ auth: middleTruncate(process.env.AGENT_TAVILY_API_KEY), q: query })}`
+        `${res.status} - ${res.statusText}. params: ${JSON.stringify({ q: query })}`
       );
     }
-    const response = await res.json();
+    const response = searchResponse.parse(await res.json());
     const data = (response.results || []).map(({ title, url, content }) => ({
       title,
       link: url,
@@ -75,12 +88,12 @@ async function tavilySearch(query) {
       return "No information was found online for the search query.";
     return JSON.stringify(data);
   } catch (error) {
-    console.error(`Tavily Search Error: ${error.message}`);
-    return `There was an error searching for content. ${error.message}`;
+    console.error(`Tavily Search Error: ${errorMessage(error)}`);
+    return `There was an error searching for content. ${errorMessage(error)}`;
   }
 }
 
-async function exaSearch(query) {
+async function exaSearch(query: string) {
   if (!process.env.AGENT_EXA_API_KEY)
     return "Search is disabled and no content was found. Exa API key is not configured.";
 
@@ -100,10 +113,10 @@ async function exaSearch(query) {
     });
     if (!res.ok) {
       throw new Error(
-        `${res.status} - ${res.statusText}. params: ${JSON.stringify({ auth: middleTruncate(process.env.AGENT_EXA_API_KEY), q: query })}`
+        `${res.status} - ${res.statusText}. params: ${JSON.stringify({ q: query })}`
       );
     }
-    const response = await res.json();
+    const response = searchResponse.parse(await res.json());
     const data = (response.results || []).map(
       ({ title, url, text, publishedDate }) => ({
         title,
@@ -116,12 +129,12 @@ async function exaSearch(query) {
       return "No information was found online for the search query.";
     return JSON.stringify(data);
   } catch (error) {
-    console.error(`Exa Search Error: ${error.message}`);
-    return `There was an error searching for content. ${error.message}`;
+    console.error(`Exa Search Error: ${errorMessage(error)}`);
+    return `There was an error searching for content. ${errorMessage(error)}`;
   }
 }
 
-async function baiduSearch(query) {
+async function baiduSearch(query: string) {
   if (!process.env.AGENT_BAIDU_SEARCH_API_KEY)
     return "Search is disabled and no content was found. Baidu Search API key is not configured.";
 
@@ -145,27 +158,28 @@ async function baiduSearch(query) {
       const body = await res.text().catch(() => "");
       throw new Error(
         `${res.status} - ${res.statusText}. params: ${JSON.stringify({
-          auth: middleTruncate(process.env.AGENT_BAIDU_SEARCH_API_KEY),
           q: query,
           body: body.slice(0, 300),
         })}`
       );
     }
-    const response = await res.json();
+    const response = searchResponse.parse(await res.json());
     if ((response?.code || response?.message) && !response?.references)
       return `There was an error searching for content. ${response?.message || response?.code}`;
 
-    const data = normalizeBaiduReferences(response?.references);
+    const data = normalizeBaiduReferences(
+      response.references?.filter((ref) => ref !== null)
+    );
     if (data.length === 0)
       return "No information was found online for the search query.";
     return JSON.stringify(data);
   } catch (error) {
-    console.error(`Baidu Search Error: ${error.message}`);
-    return `There was an error searching for content. ${error.message}`;
+    console.error(`Baidu Search Error: ${errorMessage(error)}`);
+    return `There was an error searching for content. ${errorMessage(error)}`;
   }
 }
 
-async function searxngSearch(query) {
+async function searxngSearch(query: string) {
   if (!process.env.AGENT_SEARXNG_API_URL)
     return "Search is disabled and no content was found. SearXNG API base URL is not configured.";
 
@@ -175,7 +189,7 @@ async function searxngSearch(query) {
     searchURL.searchParams.append("q", query);
     searchURL.searchParams.append("format", "json");
   } catch (error) {
-    console.error(`SearXNG Search: ${error.message}`);
+    console.error(`SearXNG Search: ${errorMessage(error)}`);
     return "Search is disabled and no content was found. SearXNG API base URL is invalid.";
   }
 
@@ -192,7 +206,7 @@ async function searxngSearch(query) {
         `${res.status} - ${res.statusText}. params: ${JSON.stringify({ url: searchURL.toString() })}`
       );
     }
-    const response = await res.json();
+    const response = searchResponse.parse(await res.json());
     const data = (response.results || []).map(
       ({ url, title, content, publishedDate }) => ({
         title,
@@ -205,12 +219,12 @@ async function searxngSearch(query) {
       return "No information was found online for the search query.";
     return JSON.stringify(data);
   } catch (error) {
-    console.error(`SearXNG Search Error: ${error.message}`);
-    return `There was an error searching for content. ${error.message}`;
+    console.error(`SearXNG Search Error: ${errorMessage(error)}`);
+    return `There was an error searching for content. ${errorMessage(error)}`;
   }
 }
 
-async function duckDuckGoSearch(query) {
+async function duckDuckGoSearch(query: string) {
   const searchURL = new URL("https://html.duckduckgo.com/html");
   searchURL.searchParams.append("q", query);
 
@@ -246,12 +260,12 @@ async function duckDuckGoSearch(query) {
       return "No information was found online for the search query.";
     return JSON.stringify(data);
   } catch (error) {
-    console.error(`DuckDuckGo Search Error: ${error.message}`);
+    console.error(`DuckDuckGo Search Error: ${errorMessage(error)}`);
     return "There was an error searching DuckDuckGo.";
   }
 }
 
-const PROVIDERS = {
+const PROVIDERS: Record<string, (query: string) => Promise<string>> = {
   "tavily-search": tavilySearch,
   "exa-search": exaSearch,
   "baidu-search": baiduSearch,
@@ -259,7 +273,7 @@ const PROVIDERS = {
   "duckduckgo-engine": duckDuckGoSearch,
 };
 
-async function searchWeb(query) {
+async function searchWeb(query: string) {
   const provider =
     (await SystemSettings.get({ label: "agent_search_provider" }))?.value ??
     "duckduckgo-engine";
@@ -267,7 +281,4 @@ async function searchWeb(query) {
   return runner(query);
 }
 
-module.exports = {
-  SUPPORTED_SEARCH_PROVIDERS,
-  searchWeb,
-};
+export { SUPPORTED_SEARCH_PROVIDERS, searchWeb };

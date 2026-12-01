@@ -1,6 +1,6 @@
 const { z } = require("zod");
 const { defineTool } = require("./descriptor");
-const sandbox = require("../services/sandbox");
+const sandbox = require("../services/sandbox/index.ts").sandbox;
 const {
   sandboxBrokerErrorResult,
   sandboxToolResult,

@@ -1,5 +1,5 @@
 /* eslint-env jest */
-const createFilesLib = require("../../services/generatedFiles");
+const createFilesLib = require("../../services/generatedFiles/index.ts").generatedFiles;
 
 describe("CreateFilesManager.stripInvalidXmlChars", () => {
   test("removes the form feed produced by a LaTeX backslash sequence", () => {

@@ -14,7 +14,8 @@ const fs = require("fs");
 const path = require("path");
 const { Document } = require("../../../models/documents.ts");
 const { purgeFolder } = require("../../../utils/files/purgeDocument.ts");
-const createFilesLib = require("../../../services/generatedFiles");
+const createFilesLib =
+  require("../../../services/generatedFiles/index.ts").generatedFiles;
 const documentsPath =
   process.env.NODE_ENV === "development"
     ? path.resolve(__dirname, "../../../storage/documents")

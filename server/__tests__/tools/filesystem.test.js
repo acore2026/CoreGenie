@@ -15,8 +15,10 @@ jest.mock("fs/promises", () => ({
   appendFile: jest.fn(),
   readdir: jest.fn(),
 }));
-jest.mock("../../services/workspaceFiles", () => ({
-  forWorkspace: jest.fn(() => mockManager),
+jest.mock("../../services/workspaceFiles/manager.ts", () => ({
+  filesystem: {
+    forWorkspace: jest.fn(() => mockManager),
+  },
 }));
 
 const fs = require("fs/promises");

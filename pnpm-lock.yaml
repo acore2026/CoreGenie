@@ -666,6 +666,9 @@ importers:
       mime:
         specifier: ^3.0.0
         version: 3.0.0
+      minimatch:
+        specifier: 9.0.9
+        version: 9.0.9
       mssql:
         specifier: ^10.0.2
         version: 10.0.6(supports-color@5.5.0)
@@ -754,6 +757,9 @@ importers:
       '@types/cors':
         specifier: ^2.8.0
         version: 2.8.19
+      '@types/diff':
+        specifier: ^7.0.2
+        version: 7.0.2
       '@types/express':
         specifier: ^4.17.0
         version: 4.17.25
@@ -766,6 +772,9 @@ importers:
       '@types/mime':
         specifier: 3.0.4
         version: 3.0.4
+      '@types/mssql':
+        specifier: ^9.1.11
+        version: 9.1.11(supports-color@5.5.0)
       '@types/multer':
         specifier: ^2.0.0
         version: 2.3.0
@@ -4007,6 +4016,9 @@ packages:
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
 
+  '@types/diff@7.0.2':
+    resolution: {integrity: sha512-JSWRMozjFKsGlEjiiKajUjIJVKuKdE3oVy2DNtK+fUo8q82nhFZ2CPQwicAIkXrofahDXrWJ7mjelvZphMS98Q==}
+
   '@types/estree-jsx@1.0.5':
     resolution: {integrity: sha512-52CcUVNFyfb1A2ALocQw/Dd1BQFNmSdkuC3BkZ6iqhdMfQz7JWOFRuJFloOzjk+6WijU56m9oKXFAXc7o3Towg==}
 
@@ -4093,6 +4105,9 @@ packages:
 
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
+
+  '@types/mssql@9.1.11':
+    resolution: {integrity: sha512-vcujgrDbDezCxNDO4KY6gjwduLYOKfrexpRUwhoysRvcXZ3+IgZ/PMYFDgh8c3cQIxZ6skAwYo+H6ibMrBWPjQ==}
 
   '@types/multer@2.3.0':
     resolution: {integrity: sha512-i7STIm9V4K2MPH4ZYMtrZAwNxs3kglk2LgleaTuB9pUXgADBcQYQuYMd7+6xgTIxfoggIkFA/DkkvycdZpIARA==}
@@ -13650,6 +13665,8 @@ snapshots:
 
   '@types/deep-eql@4.0.2': {}
 
+  '@types/diff@7.0.2': {}
+
   '@types/estree-jsx@1.0.5':
     dependencies:
       '@types/estree': 1.0.11
@@ -13739,6 +13756,14 @@ snapshots:
 
   '@types/ms@2.1.0': {}
 
+  '@types/mssql@9.1.11(supports-color@5.5.0)':
+    dependencies:
+      '@types/node': 22.20.7
+      tarn: 3.1.2
+      tedious: 16.7.1(supports-color@5.5.0)
+    transitivePeerDependencies:
+      - supports-color
+
   '@types/multer@2.3.0':
     dependencies:
       '@types/express': 4.17.25
@@ -13810,7 +13835,7 @@ snapshots:
 
   '@types/readable-stream@4.0.25':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 22.20.7
 
   '@types/retry@0.12.0': {}
 

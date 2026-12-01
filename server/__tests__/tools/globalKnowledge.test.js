@@ -20,8 +20,10 @@ jest.mock("fs/promises", () => ({
 jest.mock("../../utils/collectorApi/index.ts", () => ({
   CollectorApi: jest.fn(() => mockCollector),
 }));
-jest.mock("../../services/workspaceFiles", () => ({
-  forWorkspace: jest.fn(() => mockManager),
+jest.mock("../../services/workspaceFiles/manager.ts", () => ({
+  filesystem: {
+    forWorkspace: jest.fn(() => mockManager),
+  },
 }));
 jest.mock("../../models/globalDocuments.ts", () => ({
   GlobalDocument: {

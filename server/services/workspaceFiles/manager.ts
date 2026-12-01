@@ -1,18 +1,17 @@
-const fs = require("fs/promises");
-const path = require("path");
-const { humanFileSize } = require("../../utils/helpers/index.ts");
-const {
-  workspaceFilesystemRoot,
-} = require("../../utils/workspaceAgentInstructions.ts");
-const {
+import { minimatch } from "minimatch";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { humanFileSize } from "../../utils/helpers/index.ts";
+import { workspaceFilesystemRoot } from "../../utils/workspaceAgentInstructions.ts";
+import {
   expandHome,
   normalizePath,
   isPathWithinAllowedDirectories,
   resolveRelativePathAgainstAllowedDirectories,
   resolveSandboxWorkspaceAlias,
   normalizeLineEndings,
-} = require("./pathSecurity.ts");
-const {
+} from "./pathSecurity.ts";
+import {
   FILE_READ_CHUNK_SIZE,
   CONTEXT_RESERVE_RATIO,
   IMAGE_EXTENSIONS,
@@ -26,7 +25,7 @@ const {
   isImageFile,
   getImageMimeType,
   readImageAsAttachment,
-} = require("./fileIo.ts");
+} from "./fileIo.ts";
 
 type FileEdit = import("./fileIo.ts").FileEdit;
 
@@ -54,15 +53,12 @@ class FilesystemManager {
   }
 
   #getDefaultFilesystemRoot(): string {
-    if (
-      this.workspaceId === null ||
-      !Number.isInteger(this.workspaceId) ||
-      this.workspaceId < 1
-    )
+    const root = workspaceFilesystemRoot(this.workspaceId);
+    if (!root)
       throw new Error(
         "Authenticated workspace is required for filesystem access."
       );
-    return workspaceFilesystemRoot(this.workspaceId);
+    return root;
   }
 
   forWorkspace(workspaceId: number | string): FilesystemManager {
@@ -337,7 +333,6 @@ class FilesystemManager {
     pattern: string,
     options: { excludePatterns?: string[] } = {}
   ): Promise<string[]> {
-    const minimatch = require("minimatch");
     const { excludePatterns = [] } = options;
     const results: string[] = [];
     const matchOptions = { dot: true, nocase: true };
@@ -395,4 +390,6 @@ class FilesystemManager {
   }
 }
 
-module.exports = { FilesystemManager };
+export { FilesystemManager };
+
+export const filesystem = new FilesystemManager();

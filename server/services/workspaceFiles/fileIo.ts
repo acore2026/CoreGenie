@@ -1,8 +1,8 @@
-const fs = require("fs/promises");
-const path = require("path");
-const { randomBytes } = require("crypto");
-const { createTwoFilesPatch } = require("diff");
-const { normalizeLineEndings } = require("./pathSecurity.ts");
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomBytes } from "node:crypto";
+import { createTwoFilesPatch } from "diff";
+import { normalizeLineEndings } from "./pathSecurity.ts";
 
 const FILE_READ_CHUNK_SIZE = 1024;
 const CONTEXT_RESERVE_RATIO = 0.25;
@@ -65,7 +65,7 @@ async function parseFileWithCollector(
   filePath: string
 ): Promise<{ content: string | null; parsed: boolean; error?: string }> {
   try {
-    const { CollectorApi } = require("../../utils/collectorApi/index.ts");
+    const { CollectorApi } = await import("../../utils/collectorApi/index.ts");
     const collectorApi = new CollectorApi();
 
     const isOnline = await collectorApi.online();
@@ -86,11 +86,16 @@ async function parseFileWithCollector(
       return {
         content: null,
         parsed: false,
-        error: result?.reason || "Failed to parse document",
+        error: (result && result.reason) || "Failed to parse document",
       };
     }
 
-    if (result.content) return { content: result.content, parsed: true };
+    if (
+      "content" in result &&
+      typeof result.content === "string" &&
+      result.content
+    )
+      return { content: result.content, parsed: true };
     if (result.documents && result.documents.length > 0) {
       const content = result.documents
         .map(
@@ -291,7 +296,7 @@ async function readImageAsAttachment(
   }
 }
 
-module.exports = {
+export {
   FILE_READ_CHUNK_SIZE,
   CONTEXT_RESERVE_RATIO,
   IMAGE_EXTENSIONS,

@@ -3,7 +3,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const net = require("net");
-const client = require("../../services/sandbox");
+const client = require("../../services/sandbox/index.ts").sandbox;
 
 it("accepts a fully escaped 1 MiB output and requests a capacity wait", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sandbox-client-"));

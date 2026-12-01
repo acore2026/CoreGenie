@@ -14,7 +14,8 @@ function agentSkillWhitelistEndpoints(app) {
     [validatedRequest],
     async (_request, response) => {
       try {
-        const filesystemTool = require("../services/workspaceFiles");
+        const filesystemTool =
+          require("../services/workspaceFiles/manager.ts").filesystem;
         return response
           .status(200)
           .json({ available: filesystemTool.isToolAvailable() });
@@ -32,7 +33,7 @@ function agentSkillWhitelistEndpoints(app) {
     [validatedRequest],
     async (_request, response) => {
       try {
-        const sandbox = require("../services/sandbox");
+        const sandbox = require("../services/sandbox/index.ts").sandbox;
         return response
           .status(200)
           .json({ available: sandbox.isToolAvailable() });
@@ -50,7 +51,8 @@ function agentSkillWhitelistEndpoints(app) {
     [validatedRequest],
     async (_request, response) => {
       try {
-        const createFilesTool = require("../services/generatedFiles");
+        const createFilesTool =
+          require("../services/generatedFiles/index.ts").generatedFiles;
         return response
           .status(200)
           .json({ available: createFilesTool.isToolAvailable() });
