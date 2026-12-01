@@ -2,14 +2,14 @@ jest.mock("@langchain/openai", () => ({
   ChatOpenAICompletions: class {},
   ChatOpenAI: jest.fn().mockImplementation((options) => ({ options })),
 }));
-jest.mock("../../models/systemSettings", () => ({
+jest.mock("../../models/systemSettings.ts", () => ({
   SystemSettings: { getValueOrFallback: jest.fn() },
 }));
 jest.mock("../../utils/AiProviders/genericOpenAi", () => ({
   GenericOpenAiLLM: { parseCustomHeaders: () => ({}) },
 }));
 const { ChatOpenAI } = require("@langchain/openai");
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const {
   createChatModel,
   createLightweightChatModel,

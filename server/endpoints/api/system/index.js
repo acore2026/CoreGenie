@@ -1,5 +1,5 @@
 const { EventLogs } = require("../../../models/eventLogs.ts");
-const { SystemSettings } = require("../../../models/systemSettings");
+const { SystemSettings } = require("../../../models/systemSettings.ts");
 const { purgeDocument } = require("../../../utils/files/purgeDocument");
 const { getVectorDbClass } = require("../../../utils/helpers");
 const {

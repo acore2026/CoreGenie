@@ -1,5 +1,5 @@
 const { log, conclude } = require("./helpers/index.js");
-const { SystemSettings } = require("../models/systemSettings.js");
+const { SystemSettings } = require("../models/systemSettings.ts");
 const { Memory } = require("../models/memory.ts");
 const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { Workspace } = require("../models/workspace.ts");

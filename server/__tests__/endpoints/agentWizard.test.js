@@ -10,7 +10,7 @@ const {
 const {
   PredefinedAgent,
   normalizeAgent,
-} = require("../../models/predefinedAgent");
+} = require("../../models/predefinedAgent.ts");
 const config = YAML.parse(
   fs.readFileSync(
     path.resolve(__dirname, "../../../agent-config/agents/3gpp-review.yaml"),

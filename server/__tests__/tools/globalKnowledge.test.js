@@ -35,7 +35,7 @@ jest.mock("../../utils/files", () => ({
   directUploadsPath: "/storage/direct-uploads",
   documentsPath: "/storage/documents",
 }));
-jest.mock("../../models/systemSettings", () => ({ SystemSettings: { isMultiUserMode: jest.fn(async () => true) } }));
+jest.mock("../../models/systemSettings.ts", () => ({ SystemSettings: { isMultiUserMode: jest.fn(async () => true) } }));
 
 const fs = require("fs/promises");
 const { GlobalDocument } = require("../../models/globalDocuments.ts");

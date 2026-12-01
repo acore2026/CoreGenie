@@ -1,9 +1,12 @@
-const path = require("path");
-const slugify = require("slugify");
-const { v4: uuidv4 } = require("uuid");
-const prisma = require("../utils/prisma");
-const { safeJsonParse } = require("../utils/http");
-const {
+import path from "node:path";
+import slugify from "slugify";
+import { randomUUID } from "node:crypto";
+import type { predefined_agent_skills } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { synchronizeWrites } from "../config-sync/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
+import {
   SKILL_NAME_PATTERN,
   globalRevisionRoot,
   globalSkillsRoot,
@@ -13,13 +16,22 @@ const {
   saveGlobalRevision,
   skillMarkdown,
   workspaceSkillNameExists,
-} = require("../agent-skills/package");
+} from "../agent-skills/package.js";
+export interface SkillPackageInput {
+  skillMd: string;
+  provenance?: Record<string, unknown> | null;
+  directoryName?: string;
+  deletedPaths?: string[];
+  files?: { path: string; content?: string; encoding?: string }[];
+}
+type SavedRevision = Awaited<ReturnType<typeof saveGlobalRevision>> &
+  Pick<SkillPackageInput, "provenance">;
 
-function relativePackagePath(skillId, sha256) {
+function relativePackagePath(skillId: number, sha256: string) {
   return path.join(String(skillId), "revisions", sha256);
 }
 
-function normalizedLegacyName(value, id) {
+function normalizedLegacyName(value: string, id: number) {
   const raw = String(value || "")
     .trim()
     .toLowerCase();
@@ -35,20 +47,24 @@ function normalizedLegacyName(value, id) {
   return `${generated || "legacy-skill"}-${id}`;
 }
 
-async function revisionRecord(skillId, sha256) {
+async function revisionRecord(skillId: number, sha256: string) {
   return prisma.agent_skill_revisions.findUnique({
     where: { skillId_sha256: { skillId: Number(skillId), sha256 } },
   });
 }
 
-async function createRevisionRecord(skillId, pkg, createdBy = null) {
+async function createRevisionRecord(
+  skillId: number,
+  pkg: SavedRevision,
+  createdBy: number | null = null
+) {
   return prisma.agent_skill_revisions.upsert({
     where: {
       skillId_sha256: { skillId: Number(skillId), sha256: pkg.sha256 },
     },
     update: {},
     create: {
-      id: uuidv4(),
+      id: randomUUID(),
       skillId: Number(skillId),
       sha256: pkg.sha256,
       manifest: JSON.stringify({
@@ -62,7 +78,9 @@ async function createRevisionRecord(skillId, pkg, createdBy = null) {
   });
 }
 
-async function ensurePackaged(record) {
+async function ensurePackaged(
+  record: predefined_agent_skills | null | undefined
+) {
   if (!record) return null;
   if (record.activeRevision) {
     const revision = await revisionRecord(record.id, record.activeRevision);
@@ -95,7 +113,10 @@ async function ensurePackaged(record) {
   });
 }
 
-async function hydrate(record, { editor = false } = {}) {
+async function hydrate(
+  record: predefined_agent_skills | null | undefined,
+  { editor = false } = {}
+) {
   const packaged = await ensurePackaged(record);
   if (!packaged?.activeRevision) return null;
   const root = globalRevisionRoot(packaged.id, packaged.activeRevision);
@@ -119,7 +140,7 @@ async function hydrate(record, { editor = false } = {}) {
 }
 
 const PredefinedAgentSkill = {
-  getRevision: async function (id, sha256) {
+  getRevision: async function (id: number, sha256: string) {
     if (!/^[a-f0-9]{64}$/.test(String(sha256))) return null;
     const revision = await revisionRecord(id, sha256);
     if (!revision) return null;
@@ -153,12 +174,15 @@ const PredefinedAgentSkill = {
         await Promise.all(records.map((item) => hydrate(item, { editor })))
       ).filter(Boolean);
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  get: async function (id, { editor = false, includeArchived = false } = {}) {
+  get: async function (
+    id: number,
+    { editor = false, includeArchived = false } = {}
+  ) {
     try {
       const record = await prisma.predefined_agent_skills.findFirst({
         where: {
@@ -168,12 +192,15 @@ const PredefinedAgentSkill = {
       });
       return hydrate(record, { editor });
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  whereIds: async function (ids = [], options = {}) {
+  whereIds: async function (
+    ids: number[] = [],
+    options: { editor?: boolean } = {}
+  ) {
     const normalized = [...new Set(ids.map(Number).filter(Number.isInteger))];
     if (!normalized.length) return [];
     try {
@@ -190,12 +217,15 @@ const PredefinedAgentSkill = {
       );
       return values.filter(Boolean);
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  createPackage: async function (input, createdBy = null) {
+  createPackage: async function (
+    input: SkillPackageInput,
+    createdBy: number | null = null
+  ) {
     let record;
     try {
       const parsed = parseSkillMarkdown(input.skillMd);
@@ -221,8 +251,11 @@ const PredefinedAgentSkill = {
         },
       });
       const pkg = await saveGlobalRevision(record.id, input);
-      pkg.provenance = input.provenance || null;
-      await createRevisionRecord(record.id, pkg, createdBy);
+      await createRevisionRecord(
+        record.id,
+        { ...pkg, provenance: input.provenance || null },
+        createdBy
+      );
       const updated = await prisma.predefined_agent_skills.update({
         where: { id: record.id },
         data: { activeRevision: pkg.sha256 },
@@ -233,11 +266,15 @@ const PredefinedAgentSkill = {
         await prisma.predefined_agent_skills
           .delete({ where: { id: record.id } })
           .catch(() => null);
-      return { skill: null, error: error.message };
+      return { skill: null, error: errorMessage(error) };
     }
   },
 
-  updatePackage: async function (id, input, createdBy = null) {
+  updatePackage: async function (
+    id: number,
+    input: SkillPackageInput,
+    createdBy: number | null = null
+  ) {
     try {
       const current = await this.get(id);
       if (!current) return { skill: null, error: "Skill not found." };
@@ -264,8 +301,11 @@ const PredefinedAgentSkill = {
           error: "A global skill with this name already exists.",
         };
       const pkg = await saveGlobalRevision(id, input, current.root);
-      pkg.provenance = input.provenance || null;
-      await createRevisionRecord(id, pkg, createdBy);
+      await createRevisionRecord(
+        id,
+        { ...pkg, provenance: input.provenance || null },
+        createdBy
+      );
       const updated = await prisma.predefined_agent_skills.update({
         where: { id: Number(id) },
         data: {
@@ -278,16 +318,29 @@ const PredefinedAgentSkill = {
       });
       return { skill: await hydrate(updated, { editor: true }), error: null };
     } catch (error) {
-      return { skill: null, error: error.message };
+      return { skill: null, error: errorMessage(error) };
     }
   },
 
-  create: async function ({ name, description = "", instructions }) {
+  create: async function ({
+    name,
+    description = "",
+    instructions,
+  }: {
+    name: string;
+    description?: string;
+    instructions: string;
+  }) {
     const markdown = skillMarkdown({ name, description, body: instructions });
     return (await this.createPackage({ skillMd: markdown })).skill;
   },
 
-  update: async function (id, data = {}) {
+  update: async function (
+    id: number,
+    data: Partial<
+      Pick<predefined_agent_skills, "name" | "description" | "instructions">
+    > = {}
+  ) {
     const current = await this.get(id, { editor: true });
     if (!current) return null;
     const markdown = skillMarkdown({
@@ -299,7 +352,7 @@ const PredefinedAgentSkill = {
     return (await this.updatePackage(id, { skillMd: markdown })).skill;
   },
 
-  delete: async function (id) {
+  delete: async function (id: number) {
     try {
       await prisma.predefined_agent_skills.update({
         where: { id: Number(id) },
@@ -307,17 +360,17 @@ const PredefinedAgentSkill = {
       });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
-  activeRoot: async function (id) {
+  activeRoot: async function (id: number) {
     const skill = await this.get(id);
     return skill?.root || null;
   },
 
-  revisions: async function (id) {
+  revisions: async function (id: number) {
     try {
       const records = await prisma.agent_skill_revisions.findMany({
         where: { skillId: Number(id) },
@@ -330,16 +383,16 @@ const PredefinedAgentSkill = {
         activeRoot: path.join(globalSkillsRoot(), record.packagePath),
       }));
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 };
 
-require("../config-sync").synchronizeWrites(PredefinedAgentSkill, [
+synchronizeWrites(PredefinedAgentSkill, [
   "createPackage",
   "updatePackage",
   "delete",
 ]);
 
-module.exports = { PredefinedAgentSkill, normalizedLegacyName };
+export { PredefinedAgentSkill, normalizedLegacyName };

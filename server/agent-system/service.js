@@ -4,7 +4,7 @@ const { agentRunSupervisor } = require("./supervisor");
 const { resolveAgent } = require("../resources/agents");
 const { createRuntimeSnapshot } = require("./runtimeSnapshot");
 const { agentMaxConcurrency } = require("./concurrency");
-const { SystemSettings } = require("../models/systemSettings");
+const { SystemSettings } = require("../models/systemSettings.ts");
 const { acceptThreadSubmission } = require("../models/threadLifecycle.ts");
 
 const DEFAULT_TIMEOUT_MS = 24 * 60 * 60 * 1_000;

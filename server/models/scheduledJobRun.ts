@@ -1,4 +1,8 @@
-const prisma = require("../utils/prisma");
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+
+import { runConversations } from "./scheduledJob/conversations.ts";
 
 const ScheduledJobRun = {
   statuses: {
@@ -29,7 +33,7 @@ const ScheduledJobRun = {
    * @returns {Promise<object|null>} The created run row, or null if a run is
    *   already in progress for this job (or on failure).
    */
-  start: async function (jobId) {
+  start: async function (jobId: number) {
     try {
       return await prisma.$transaction(async (tx) => {
         const existing = await tx.scheduled_job_runs.findFirst({
@@ -49,7 +53,10 @@ const ScheduledJobRun = {
         });
       });
     } catch (error) {
-      console.error("Failed to enqueue scheduled job run:", error.message);
+      console.error(
+        "Failed to enqueue scheduled job run:",
+        errorMessage(error)
+      );
       return null;
     }
   },
@@ -64,7 +71,7 @@ const ScheduledJobRun = {
    * @param {number} id - scheduled_job_runs.id
    * @returns {Promise<boolean>} true if the row transitioned, false otherwise
    */
-  markRunning: async function (id) {
+  markRunning: async function (id: number) {
     try {
       const result = await prisma.scheduled_job_runs.updateMany({
         where: { id: Number(id), status: this.statuses.queued },
@@ -77,7 +84,7 @@ const ScheduledJobRun = {
     } catch (error) {
       console.error(
         "Failed to transition scheduled job run to running:",
-        error.message
+        errorMessage(error)
       );
       return false;
     }
@@ -92,7 +99,7 @@ const ScheduledJobRun = {
    * @param {number} id - scheduled_job_runs.id
    * @param {string} errorMsg
    */
-  failIfNotTerminal: async function (id, errorMsg) {
+  failIfNotTerminal: async function (id: number, errorMsg: string) {
     try {
       const result = await prisma.scheduled_job_runs.updateMany({
         where: {
@@ -109,13 +116,13 @@ const ScheduledJobRun = {
     } catch (error) {
       console.error(
         "Failed to conditionally fail scheduled job run:",
-        error.message
+        errorMessage(error)
       );
       return false;
     }
   },
 
-  complete: async function (id, { result } = {}) {
+  complete: async function (id: number, { result }: { result?: unknown } = {}) {
     try {
       const run = await prisma.scheduled_job_runs.update({
         where: { id: Number(id) },
@@ -127,12 +134,18 @@ const ScheduledJobRun = {
       });
       return run;
     } catch (error) {
-      console.error("Failed to complete scheduled job run:", error.message);
+      console.error(
+        "Failed to complete scheduled job run:",
+        errorMessage(error)
+      );
       return null;
     }
   },
 
-  fail: async function (id, { error: errorMsg } = {}) {
+  fail: async function (
+    id: number,
+    { error: errorMsg }: { error?: unknown } = {}
+  ) {
     try {
       // Use updateMany with a filter to avoid overwriting a run that was
       // already moved to a terminal state (e.g., killed by user).
@@ -152,13 +165,13 @@ const ScheduledJobRun = {
     } catch (error) {
       console.error(
         "Failed to mark scheduled job run as failed:",
-        error.message
+        errorMessage(error)
       );
       return null;
     }
   },
 
-  timeout: async function (id) {
+  timeout: async function (id: number) {
     try {
       // Use updateMany with a filter to avoid overwriting a run that was
       // already moved to a terminal state (e.g., killed by user).
@@ -178,7 +191,7 @@ const ScheduledJobRun = {
     } catch (error) {
       console.error(
         "Failed to mark scheduled job run as timed out:",
-        error.message
+        errorMessage(error)
       );
       return null;
     }
@@ -192,7 +205,7 @@ const ScheduledJobRun = {
    * @param {number} id - scheduled_job_runs.id
    * @returns {Promise<object|null>} The updated run row, or null if not killable
    */
-  kill: async function (id) {
+  kill: async function (id: number) {
     try {
       const result = await prisma.scheduled_job_runs.updateMany({
         where: {
@@ -209,29 +222,32 @@ const ScheduledJobRun = {
       if (result.count === 0) return null;
       return await this.get({ id: Number(id) });
     } catch (error) {
-      console.error("Failed to kill scheduled job run:", error.message);
+      console.error("Failed to kill scheduled job run:", errorMessage(error));
       return null;
     }
   },
 
-  get: async function (clause = {}, include = {}) {
+  get: async function <I extends Prisma.scheduled_job_runsInclude = {}>(
+    clause: Prisma.scheduled_job_runsWhereInput = {},
+    include: I = {} as I
+  ) {
     try {
       const run = await prisma.scheduled_job_runs.findFirst({
         where: clause,
-        ...(Object.keys(include).length > 0 ? { include } : {}),
+        include,
       });
       return run || null;
     } catch (error) {
-      console.error("Failed to get scheduled job run:", error.message);
+      console.error("Failed to get scheduled job run:", errorMessage(error));
       return null;
     }
   },
 
   where: async function (
-    clause = {},
-    limit = null,
-    orderBy = null,
-    include = {},
+    clause: Prisma.scheduled_job_runsWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.scheduled_job_runsFindManyArgs["orderBy"] | null = null,
+    include: Prisma.scheduled_job_runsInclude = {},
     offset = 0
   ) {
     try {
@@ -246,12 +262,12 @@ const ScheduledJobRun = {
       });
       return results;
     } catch (error) {
-      console.error("Failed to query scheduled job runs:", error.message);
+      console.error("Failed to query scheduled job runs:", errorMessage(error));
       return [];
     }
   },
 
-  markRead: async function (id) {
+  markRead: async function (id: number) {
     try {
       await prisma.scheduled_job_runs.update({
         where: { id: Number(id) },
@@ -259,17 +275,20 @@ const ScheduledJobRun = {
       });
       return true;
     } catch (error) {
-      console.error("Failed to mark run as read:", error.message);
+      console.error("Failed to mark run as read:", errorMessage(error));
       return false;
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.scheduled_job_runsWhereInput = {}) {
     try {
       await prisma.scheduled_job_runs.deleteMany({ where: clause });
       return true;
     } catch (error) {
-      console.error("Failed to delete scheduled job runs:", error.message);
+      console.error(
+        "Failed to delete scheduled job runs:",
+        errorMessage(error)
+      );
       return false;
     }
   },
@@ -290,107 +309,12 @@ const ScheduledJobRun = {
       });
       return result.count;
     } catch (error) {
-      console.error("Failed to fail orphaned runs:", error.message);
+      console.error("Failed to fail orphaned runs:", errorMessage(error));
       return 0;
     }
   },
 
-  /**
-   * Continue a run in a workspace thread.
-   * This will create a new workspace and thread specific for the run if they do not exist, and add the run's response to the thread.
-   * @param {number} runId - The ID of the run to continue.
-   * @returns {Promise<{workspace: import("@prisma/client").workspaces | null, thread: import("@prisma/client").workspace_threads | null, error: string | null}>} A promise that resolves to an object containing the workspace, thread, and an error message if applicable.
-   */
-  continueInThread: async function (runId) {
-    try {
-      const { Workspace } = require("./workspace.ts");
-      const { WorkspaceThread } = require("./workspaceThread.ts");
-      const { WorkspaceChats } = require("./workspaceChats.ts");
-      const { safeJsonParse } = require("../utils/http");
-
-      const run = await this.get({ id: Number(runId) }, { job: true });
-      if (!run) throw new Error("Run not found");
-
-      const result = safeJsonParse(run.result, {});
-      const responseText = result?.text || "No response was generated.";
-
-      // Get or create the "Scheduled Jobs" workspace
-      const { workspace, error: workspaceError } = await Workspace.upsert(
-        { slug: "scheduled-jobs" },
-        {
-          name: "Scheduled Jobs",
-          slug: "scheduled-jobs",
-          chatMode: "automatic",
-        }
-      );
-      if (workspaceError)
-        throw new Error(workspaceError || "Failed to create workspace");
-
-      const { thread, message: threadError } =
-        await WorkspaceThread.new(workspace);
-      if (threadError)
-        throw new Error(threadError || "Failed to create thread");
-
-      await WorkspaceChats.new({
-        workspaceId: workspace.id,
-        prompt: run.job.prompt,
-        response: {
-          text: responseText,
-          sources: result.sources || [],
-          outputs: result.outputs || [],
-          type: "chat",
-        },
-        threadId: thread.id,
-        include: true,
-      });
-
-      return {
-        workspace,
-        thread,
-        error: null,
-      };
-    } catch (error) {
-      return {
-        workspace: null,
-        thread: null,
-        error: error.message ?? "Unknown error",
-      };
-    }
-  },
-
-  continueInWorkspace: async function (runId, workspace, user = null) {
-    try {
-      const { WorkspaceThread } = require("./workspaceThread.ts");
-      const { WorkspaceChats } = require("./workspaceChats.ts");
-      const { safeJsonParse } = require("../utils/http");
-      const run = await this.get({ id: Number(runId) }, { job: true });
-      if (!run || run.job.workspace_id !== workspace.id)
-        throw new Error("Run not found");
-      const result = safeJsonParse(run.result, {});
-      const { thread, message } = await WorkspaceThread.new(
-        workspace,
-        user?.id || null,
-        { name: run.job.name }
-      );
-      if (!thread) throw new Error(message || "Failed to create thread");
-      await WorkspaceChats.new({
-        workspaceId: workspace.id,
-        prompt: run.job.prompt,
-        response: {
-          text: result?.text || "这次运行没有生成可保存的回复。",
-          sources: result?.sources || [],
-          outputs: result?.outputs || [],
-          type: "chat",
-        },
-        user: user || null,
-        threadId: thread.id,
-        include: true,
-      });
-      return { workspace, thread, error: null };
-    } catch (error) {
-      return { workspace: null, thread: null, error: error.message };
-    }
-  },
+  ...runConversations,
 };
 
-module.exports = { ScheduledJobRun };
+export { ScheduledJobRun };

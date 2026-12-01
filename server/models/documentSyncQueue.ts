@@ -6,7 +6,7 @@ import type {
 } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
-import { SystemSettings } from "./systemSettings.js";
+import { SystemSettings } from "./systemSettings.ts";
 
 const DocumentSyncQueue = {
   featureKey: "experimental_live_file_sync",

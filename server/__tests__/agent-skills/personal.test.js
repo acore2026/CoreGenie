@@ -13,7 +13,7 @@ jest.mock(
   "../../utils/prisma",
   () => new Proxy({}, { get: (_target, key) => key === "__esModule" ? false : mockPrisma[key] })
 );
-jest.mock("../../models/predefinedAgentSkill", () => ({
+jest.mock("../../models/predefinedAgentSkill.ts", () => ({
   PredefinedAgentSkill: {
     whereIds: jest.fn(async () => []),
     all: jest.fn(async () => []),
@@ -21,8 +21,8 @@ jest.mock("../../models/predefinedAgentSkill", () => ({
 }));
 const {
   PersonalAgentSkill: skills,
-} = require("../../models/personalAgentSkill");
-const { PredefinedAgentSkill } = require("../../models/predefinedAgentSkill");
+} = require("../../models/personalAgentSkill.ts");
+const { PredefinedAgentSkill } = require("../../models/predefinedAgentSkill.ts");
 const {
   availableSkills,
   resolveAvailableSkill,

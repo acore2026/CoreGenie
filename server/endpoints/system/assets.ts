@@ -6,7 +6,7 @@ const {
   handleAssetUpload,
   handlePfpUpload,
 } = require("../../utils/files/multer");
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const { User } = require("../../models/user.ts");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const {

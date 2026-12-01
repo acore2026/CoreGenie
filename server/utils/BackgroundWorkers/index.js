@@ -105,8 +105,8 @@ class BackgroundService {
 
   async boot() {
     const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
-    const { SystemSettings } = require("../../models/systemSettings");
-    const { ScheduledJobRun } = require("../../models/scheduledJobRun");
+    const { SystemSettings } = require("../../models/systemSettings.ts");
+    const { ScheduledJobRun } = require("../../models/scheduledJobRun.ts");
 
     this.documentSyncEnabled = await DocumentSyncQueue.enabled();
     this.memoryExtractionEnabled = await SystemSettings.autoMemoriesEnabled();
@@ -272,7 +272,7 @@ class BackgroundService {
    * Register cron timers for all enabled scheduled jobs on startup.
    */
   async #bootScheduledJobs() {
-    const { ScheduledJob } = require("../../models/scheduledJob");
+    const { ScheduledJob } = require("../../models/scheduledJob.ts");
     const enabledJobs = await ScheduledJob.allEnabled();
 
     for (const job of enabledJobs) {
@@ -301,7 +301,7 @@ class BackgroundService {
       const target = job.nextRunAt ? new Date(job.nextRunAt).getTime() : 0;
       const delay = Math.min(Math.max(target - Date.now(), 0), 2_147_000_000);
       const timeout = setTimeout(async () => {
-        const { ScheduledJob } = require("../../models/scheduledJob");
+        const { ScheduledJob } = require("../../models/scheduledJob.ts");
         const claimed = await ScheduledJob.claimScheduledTrigger(job.id);
         if (claimed) {
           const run = await this.enqueueScheduledJob(job.id);
@@ -361,7 +361,7 @@ class BackgroundService {
    * @param {number} jobId - scheduled_jobs.id
    */
   async syncScheduledJob(jobId) {
-    const { ScheduledJob } = require("../../models/scheduledJob");
+    const { ScheduledJob } = require("../../models/scheduledJob.ts");
     this.removeScheduledJob(jobId, { killWorkers: false });
     const job = await ScheduledJob.get({ id: Number(jobId) });
     if (job && job.enabled) {
@@ -405,7 +405,7 @@ class BackgroundService {
    *   because a run is already in flight for this job.
    */
   async enqueueScheduledJob(jobId) {
-    const { ScheduledJobRun } = require("../../models/scheduledJobRun");
+    const { ScheduledJobRun } = require("../../models/scheduledJobRun.ts");
 
     const run = await ScheduledJobRun.start(jobId);
     // if start returns null, skip enqueuing, schueduled job already has a run in flight

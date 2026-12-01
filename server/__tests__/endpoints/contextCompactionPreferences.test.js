@@ -4,7 +4,7 @@ jest.mock("../../utils/http", () => ({
   reqBody: (request) => request.body,
 }));
 const { userFromSession } = require("../../utils/http");
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const { adminEndpoints } = require("../../endpoints/admin");
 const key = "agent_context_compaction_enabled";
 const routes = new Map();

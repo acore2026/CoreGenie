@@ -1,7 +1,7 @@
 const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
 const { Document } = require("../../models/documents.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const { reqBody } = require("../../utils/http");
 const {
   featureFlagEnabled,

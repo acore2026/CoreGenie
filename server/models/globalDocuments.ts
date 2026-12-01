@@ -5,7 +5,7 @@ import { errorMessage } from "../utils/errors/message.ts";
 import { getVectorDbClass } from "../utils/helpers/index.js";
 import { fileData } from "../utils/files/index.js";
 import { EventLogs } from "./eventLogs.ts";
-import { SystemSettings } from "./systemSettings.js";
+import { SystemSettings } from "./systemSettings.ts";
 import { canDeleteGlobalDocument } from "../utils/globalKnowledgeAccess.js";
 import {
   GLOBAL_KNOWLEDGE_NAMESPACE,

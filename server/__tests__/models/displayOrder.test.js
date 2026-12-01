@@ -57,7 +57,7 @@ it("applies roster and task order to the public Agent wizard without changing bi
     { id: 10, definition: '{"id":"download"}' },
     { id: 20, definition: '{"id":"compare"}' },
   ]);
-  const { PredefinedAgent } = require("../../models/predefinedAgent");
+  const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
   const agents = await PredefinedAgent.all();
   expect(agents.map((agent) => agent.id)).toEqual([2, 1]);
   expect(agents[1].quickTaskIds).toEqual([10, 20]);

@@ -1,17 +1,8 @@
+import type { ChatInput } from "./workspace/chatInput.ts";
 import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
 import { safeJSONStringify } from "../utils/helpers/chat/responses.js";
-
-interface ChatInput {
-  workspaceId: number;
-  prompt: string;
-  response?: unknown;
-  user?: { id: number } | null;
-  threadId?: number | null;
-  include?: boolean;
-  apiSessionId?: string | null;
-}
 
 const WorkspaceChats = {
   new: async function ({
@@ -168,13 +159,6 @@ const WorkspaceChats = {
     }
   },
 
-  /**
-   * @description This function is used to mark a thread's history as invalid.
-   * and works with an arbitrary where clause.
-   * @param {Object} whereClause - The where clause to update the chats.
-   * @param {Object} data - The data to update the chats with.
-   * @returns {Promise<void>}
-   */
   markThreadHistoryInvalidV2: async function (
     whereClause: Prisma.workspace_chatsWhereInput = {}
   ) {

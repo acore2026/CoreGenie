@@ -1,4 +1,4 @@
-const { PredefinedAgentSkill } = require("../models/predefinedAgentSkill");
+const { PredefinedAgentSkill } = require("../models/predefinedAgentSkill.ts");
 const { listWorkspacePackages, resolveWorkspacePackage } = require("./package");
 
 function descriptor(skill, scope) {
@@ -58,7 +58,7 @@ async function availableSkills(
   });
   const values = [...globals, ...workspaceSkills];
   if (userId) {
-    const { PersonalAgentSkill } = require("../models/personalAgentSkill");
+    const { PersonalAgentSkill } = require("../models/personalAgentSkill.ts");
     const used = new Set(values.map((skill) => skill.name));
     for (const skill of await PersonalAgentSkill.available(userId)) {
       const base = `personal-${skill.id}`;
@@ -99,7 +99,7 @@ async function resolveActivatedSkillSnapshot(
 ) {
   if (!snapshot?.name || !snapshot?.scope) return null;
   if (snapshot.scope === "personal") {
-    const { PersonalAgentSkill } = require("../models/personalAgentSkill");
+    const { PersonalAgentSkill } = require("../models/personalAgentSkill.ts");
     const skill = await PersonalAgentSkill.resolve(
       snapshot.id,
       userId,

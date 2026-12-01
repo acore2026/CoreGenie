@@ -29,7 +29,7 @@ jest.mock("../../models/eventLogs.ts", () => ({
   EventLogs: { logEvent: jest.fn(async () => null) },
 }));
 jest.mock("../../models/vectors.ts", () => ({ DocumentVectors: {} }));
-jest.mock("../../models/systemSettings", () => ({ SystemSettings: { isMultiUserMode: jest.fn(async () => true) } }));
+jest.mock("../../models/systemSettings.ts", () => ({ SystemSettings: { isMultiUserMode: jest.fn(async () => true) } }));
 
 const { GlobalDocument } = require("../../models/globalDocuments.ts");
 const {

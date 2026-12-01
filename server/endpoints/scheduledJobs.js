@@ -1,5 +1,5 @@
-const { ScheduledJob } = require("../models/scheduledJob");
-const { ScheduledJobRun } = require("../models/scheduledJobRun");
+const { ScheduledJob } = require("../models/scheduledJob.ts");
+const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
 const { isSingleUserMode } = require("../utils/middleware/multiUserProtected");
 const { reqBody, safeJsonParse } = require("../utils/http");

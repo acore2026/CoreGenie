@@ -12,7 +12,7 @@
  * original prompt unchanged when memories are disabled or the user has none.
  */
 const { Memory } = require("../../models/memory.ts");
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 
 /**
  * Fetches and formats relevant memories for injection into the system prompt.

@@ -1,3 +1,4 @@
+import { parseJsonObject } from "../utils/http/jsonObject.ts";
 import { randomUUID } from "node:crypto";
 import type { agent_runs, Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
@@ -28,12 +29,6 @@ type JsonField =
   "attachments" | "configuration" | "runtimeSnapshot" | "policySnapshot";
 type RunUpdate = Omit<Prisma.agent_runsUncheckedUpdateManyInput, JsonField> &
   Partial<Record<JsonField, unknown>>;
-function readObject(encoded: string): Record<string, unknown> {
-  const value = safeJsonParse(encoded, {});
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? { ...value }
-    : {};
-}
 
 const TERMINAL_STATUSES = new Set([
   "completed",
@@ -47,7 +42,7 @@ function normalizeRun(run: agent_runs | null) {
   return {
     ...run,
     attachments: safeJsonParse(run.attachments, []),
-    configuration: readObject(run.configuration),
+    configuration: parseJsonObject(run.configuration),
     runtimeKey: run.runtimeKey || "governed-agent",
     runtimeVersion: Number(run.runtimeVersion) || 1,
     runtimeSnapshot: safeJsonParse(run.runtimeSnapshot, {}),
@@ -239,7 +234,7 @@ const AgentRun = {
                 },
               });
             } else {
-              const { text } = readObject(chat.response);
+              const { text } = parseJsonObject(chat.response);
               run.finalResponse = typeof text === "string" ? text : "";
               await tx.agent_runs.update({
                 where: { id: run.id },

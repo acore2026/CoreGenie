@@ -1,8 +1,31 @@
-const prisma = require("../utils/prisma");
-const later = require("@breejs/later");
-const cronValidate = require("cron-validate").default;
-const { safeJsonParse } = require("../utils/http");
-const { nextRunAt: nextVisualRunAt } = require("../utils/scheduleRules");
+import type { Prisma, scheduled_jobs } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import later from "@breejs/later";
+import cronValidate from "cron-validate";
+import { scheduledJobTools } from "./scheduledJob/tools.ts";
+import { parseJsonObject } from "../utils/http/jsonObject.ts";
+import { nextRunAt as nextVisualRunAt } from "../utils/scheduleRules.js";
+
+type ScheduleConfig = {
+  type?: string;
+  scheduledAt?: string;
+  [key: string]: unknown;
+};
+type JobInput = Partial<
+  Pick<
+    scheduled_jobs,
+    | "name"
+    | "prompt"
+    | "schedule"
+    | "enabled"
+    | "workspace_id"
+    | "agent_id"
+    | "scheduleType"
+    | "timezone"
+    | "created_by"
+  >
+> & { tools?: string[] | null; scheduleConfig?: ScheduleConfig | null };
 
 // Use UTC time for cron interpretation. This ensures consistent behavior
 // regardless of server timezone (e.g., when running in containers).
@@ -24,7 +47,7 @@ const ScheduledJob = {
     "scheduleConfig",
     "timezone",
     "created_by",
-  ],
+  ] as const,
 
   /**
    * Maximum number of scheduled jobs that can be enabled at once.
@@ -33,7 +56,7 @@ const ScheduledJob = {
    * @todo: add a configuration option for this
    * @type {number|null}
    */
-  MAX_ACTIVE: null,
+  MAX_ACTIVE: null as number | null,
 
   /**
    * Compute the next run time from a cron expression.
@@ -42,13 +65,13 @@ const ScheduledJob = {
    * @returns {Date|null}
    */
   computeNextRunAt: function (
-    cronExpression,
-    scheduleConfig = null,
+    cronExpression: string,
+    scheduleConfig: ScheduleConfig | string | null = null,
     after = new Date()
   ) {
     const visualConfig =
       typeof scheduleConfig === "string"
-        ? safeJsonParse(scheduleConfig, null)
+        ? parseJsonObject(scheduleConfig)
         : scheduleConfig;
     if (visualConfig?.type) return nextVisualRunAt(visualConfig, after);
     try {
@@ -58,7 +81,7 @@ const ScheduledJob = {
     } catch (error) {
       console.error(
         "Failed to compute next run time from cron:",
-        error.message
+        errorMessage(error)
       );
       return null;
     }
@@ -70,7 +93,7 @@ const ScheduledJob = {
    * @param {string} cronExpression
    * @returns {boolean}
    */
-  isValidCron: function (cronExpression) {
+  isValidCron: function (cronExpression: string) {
     try {
       return cronValidate(cronExpression).isValid();
     } catch {
@@ -89,7 +112,7 @@ const ScheduledJob = {
     scheduleConfig = null,
     timezone = "UTC",
     created_by = null,
-  } = {}) {
+  }: JobInput = {}) {
     try {
       const serializedConfig = scheduleConfig
         ? JSON.stringify(scheduleConfig)
@@ -113,24 +136,21 @@ const ScheduledJob = {
       });
       return { job, error: null };
     } catch (error) {
-      console.error("Failed to create scheduled job:", error.message);
-      return { job: null, error: error.message };
+      console.error("Failed to create scheduled job:", errorMessage(error));
+      return { job: null, error: errorMessage(error) };
     }
   },
 
-  update: async function (id, data = {}) {
+  update: async function (id: number, data: JobInput = {}) {
     try {
-      const updates = {};
+      const updates: Partial<scheduled_jobs> = {};
       for (const key of this.writable) {
-        if (data.hasOwnProperty(key)) {
-          if (key === "tools") {
-            updates[key] = data[key] ? JSON.stringify(data[key]) : null;
-          } else if (key === "scheduleConfig") {
-            updates[key] = JSON.stringify(data[key] || {});
-          } else {
-            updates[key] = data[key];
-          }
-        }
+        if (!Object.hasOwn(data, key)) continue;
+        if (key === "tools")
+          updates.tools = data.tools ? JSON.stringify(data.tools) : null;
+        else if (key === "scheduleConfig")
+          updates.scheduleConfig = JSON.stringify(data.scheduleConfig || {});
+        else Object.assign(updates, { [key]: data[key] });
       }
 
       // Recompute nextRunAt if schedule changed
@@ -139,7 +159,10 @@ const ScheduledJob = {
         const schedule = updates.schedule ?? current?.schedule;
         const scheduleConfig =
           updates.scheduleConfig ?? current?.scheduleConfig;
-        updates.nextRunAt = this.computeNextRunAt(schedule, scheduleConfig);
+        updates.nextRunAt = this.computeNextRunAt(
+          schedule ?? "",
+          scheduleConfig
+        );
       }
 
       updates.updatedAt = new Date();
@@ -150,26 +173,26 @@ const ScheduledJob = {
       });
       return { job, error: null };
     } catch (error) {
-      console.error("Failed to update scheduled job:", error.message);
-      return { job: null, error: error.message };
+      console.error("Failed to update scheduled job:", errorMessage(error));
+      return { job: null, error: errorMessage(error) };
     }
   },
 
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.scheduled_jobsWhereInput = {}) {
     try {
       const job = await prisma.scheduled_jobs.findFirst({ where: clause });
       return job || null;
     } catch (error) {
-      console.error("Failed to get scheduled job:", error.message);
+      console.error("Failed to get scheduled job:", errorMessage(error));
       return null;
     }
   },
 
   where: async function (
-    clause = {},
-    limit = null,
-    orderBy = null,
-    include = {}
+    clause: Prisma.scheduled_jobsWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.scheduled_jobsFindManyArgs["orderBy"] | null = null,
+    include: Prisma.scheduled_jobsInclude = {}
   ) {
     try {
       const results = await prisma.scheduled_jobs.findMany({
@@ -182,17 +205,17 @@ const ScheduledJob = {
       });
       return results;
     } catch (error) {
-      console.error("Failed to query scheduled jobs:", error.message);
+      console.error("Failed to query scheduled jobs:", errorMessage(error));
       return [];
     }
   },
 
-  delete: async function (id) {
+  delete: async function (id: number) {
     try {
       await prisma.scheduled_jobs.delete({ where: { id: Number(id) } });
       return true;
     } catch (error) {
-      console.error("Failed to delete scheduled job:", error.message);
+      console.error("Failed to delete scheduled job:", errorMessage(error));
       return false;
     }
   },
@@ -203,7 +226,10 @@ const ScheduledJob = {
         where: { enabled: true },
       });
     } catch (error) {
-      console.error("Failed to get enabled scheduled jobs:", error.message);
+      console.error(
+        "Failed to get enabled scheduled jobs:",
+        errorMessage(error)
+      );
       return [];
     }
   },
@@ -215,7 +241,7 @@ const ScheduledJob = {
    * @param {number|null} excludeId
    * @returns {Promise<number>}
    */
-  countActive: async function (excludeId = null) {
+  countActive: async function (excludeId: number | null = null) {
     try {
       return await prisma.scheduled_jobs.count({
         where: {
@@ -224,7 +250,10 @@ const ScheduledJob = {
         },
       });
     } catch (error) {
-      console.error("Failed to count active scheduled jobs:", error.message);
+      console.error(
+        "Failed to count active scheduled jobs:",
+        errorMessage(error)
+      );
       return 0;
     }
   },
@@ -235,7 +264,9 @@ const ScheduledJob = {
    * @param {{ excludeId?: number|null }} [opts]
    * @returns {Promise<{ allowed: boolean, limit: number|null, current: number }>}
    */
-  canActivate: async function ({ excludeId = null } = {}) {
+  canActivate: async function ({
+    excludeId = null,
+  }: { excludeId?: number | null } = {}) {
     const limit = this.MAX_ACTIVE;
     if (limit == null) {
       return { allowed: true, limit: null, current: 0 };
@@ -249,7 +280,7 @@ const ScheduledJob = {
    * Used on cold startup to correct stale nextRunAt values.
    * @param {number} id
    */
-  recomputeNextRunAt: async function (id) {
+  recomputeNextRunAt: async function (id: number) {
     try {
       const job = await this.get({ id: Number(id) });
       if (!job) return;
@@ -263,7 +294,7 @@ const ScheduledJob = {
         data: { nextRunAt, updatedAt: new Date() },
       });
     } catch (error) {
-      console.error("Failed to recompute nextRunAt:", error.message);
+      console.error("Failed to recompute nextRunAt:", errorMessage(error));
     }
   },
 
@@ -271,11 +302,11 @@ const ScheduledJob = {
    * Update lastRunAt and nextRunAt after a job run.
    * @param {number} id
    */
-  markRunStarted: async function (id) {
+  markRunStarted: async function (id: number) {
     try {
       const job = await this.get({ id: Number(id) });
       if (!job) return;
-      const visualConfig = safeJsonParse(job.scheduleConfig, null);
+      const visualConfig = parseJsonObject(job.scheduleConfig);
       await prisma.scheduled_jobs.update({
         where: { id: Number(id) },
         data: {
@@ -287,11 +318,14 @@ const ScheduledJob = {
         },
       });
     } catch (error) {
-      console.error("Failed to update scheduled job timestamp:", error.message);
+      console.error(
+        "Failed to update scheduled job timestamp:",
+        errorMessage(error)
+      );
     }
   },
 
-  claimScheduledTrigger: async function (id, now = new Date()) {
+  claimScheduledTrigger: async function (id: number, now = new Date()) {
     try {
       return await prisma.$transaction(async (tx) => {
         const job = await tx.scheduled_jobs.findFirst({
@@ -319,12 +353,15 @@ const ScheduledJob = {
         });
       });
     } catch (error) {
-      console.error("Failed to claim scheduled job trigger:", error.message);
+      console.error(
+        "Failed to claim scheduled job trigger:",
+        errorMessage(error)
+      );
       return null;
     }
   },
 
-  deferOneTimeTrigger: async function (id, delayMs = 60_000) {
+  deferOneTimeTrigger: async function (id: number, delayMs = 60_000) {
     try {
       return await prisma.scheduled_jobs.update({
         where: { id: Number(id) },
@@ -335,57 +372,15 @@ const ScheduledJob = {
         },
       });
     } catch (error) {
-      console.error("Failed to defer one-time scheduled job:", error.message);
+      console.error(
+        "Failed to defer one-time scheduled job:",
+        errorMessage(error)
+      );
       return null;
     }
   },
 
-  toolsForRun: function (storedTools) {
-    if (storedTools === null) return undefined;
-    const tools = safeJsonParse(storedTools, []);
-    if (
-      Array.isArray(tools) &&
-      tools.some((id) =>
-        /^(gmail|google-calendar|outlook)-agent(?:#|$)/.test(id)
-      )
-    ) {
-      throw new Error(
-        "此定时任务使用了已移除的邮件或日历工具。请编辑任务并重新选择工具。"
-      );
-    }
-    return tools;
-  },
-
-  availableTools: async function () {
-    const { toolRegistry } = require("../tools");
-    const MCPCompatibilityLayer = require("../utils/MCP");
-    const categories = [
-      {
-        category: "agent-tools",
-        name: "Agent Tools",
-        items: toolRegistry
-          .list()
-          .filter((tool) => tool.id !== "schedule.create")
-          .map((tool) => ({
-            id: tool.id,
-            name: tool.name,
-            description: tool.description,
-          })),
-      },
-    ];
-    const servers = await new MCPCompatibilityLayer().servers().catch(() => []);
-    if (servers.length)
-      categories.push({
-        category: "mcp-servers",
-        name: "MCP Servers",
-        items: servers.map((server) => ({
-          id: `@@mcp_${server.name}`,
-          name: server.name,
-          description: `${server.tools?.length || 0} tools available`,
-        })),
-      });
-    return categories;
-  },
+  ...scheduledJobTools,
 };
 
-module.exports = { ScheduledJob };
+export { ScheduledJob };

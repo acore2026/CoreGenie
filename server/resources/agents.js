@@ -1,4 +1,4 @@
-const { PredefinedAgent } = require("../models/predefinedAgent");
+const { PredefinedAgent } = require("../models/predefinedAgent.ts");
 
 async function resolveAgent(agentId = null) {
   await require("../agent-skills/seed").seedBuiltinSkills();

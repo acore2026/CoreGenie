@@ -2,13 +2,13 @@
 const mockCreate = jest.fn();
 const mockAddScheduledJob = jest.fn();
 
-jest.mock("../../models/scheduledJob", () => ({
+jest.mock("../../models/scheduledJob.ts", () => ({
   ScheduledJob: {
     create: (...args) => mockCreate(...args),
     canActivate: jest.fn(async () => ({ allowed: true, limit: null })),
   },
 }));
-jest.mock("../../models/predefinedAgent", () => ({
+jest.mock("../../models/predefinedAgent.ts", () => ({
   PredefinedAgent: {
     get: jest.fn(async (id) => ({ id: Number(id), name: "研究助手" })),
     all: jest.fn(async () => []),

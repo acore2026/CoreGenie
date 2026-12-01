@@ -1,11 +1,11 @@
-jest.mock("../../models/predefinedAgentSkill", () => ({
+jest.mock("../../models/predefinedAgentSkill.ts", () => ({
   PredefinedAgentSkill: {
     getRevision: jest.fn(),
     whereIds: jest.fn(),
     all: jest.fn(),
   },
 }));
-const { PredefinedAgentSkill } = require("../../models/predefinedAgentSkill");
+const { PredefinedAgentSkill } = require("../../models/predefinedAgentSkill.ts");
 const {
   availableSkills,
   resolveAvailableSkill,

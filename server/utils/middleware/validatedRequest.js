@@ -1,4 +1,4 @@
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const { User } = require("../../models/user.ts");
 const { EncryptionManager } = require("../EncryptionManager");
 const { decodeJWT } = require("../http");

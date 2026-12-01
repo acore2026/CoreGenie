@@ -1,18 +1,43 @@
-const prisma = require("../utils/prisma");
-const { DisplayOrder, sortItems } = require("./displayOrder.ts");
-const { safeJsonParse } = require("../utils/http");
-const { PredefinedAgentSkill } = require("./predefinedAgentSkill");
-const { SystemSettings } = require("./systemSettings");
-const { DEFAULT_RUNTIME_KEY } = require("../agent-system/runtimes/registry");
+import type { Prisma, predefined_agents } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { DisplayOrder, sortItems } from "./displayOrder.ts";
+import { safeJsonParse } from "../utils/http/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { PredefinedAgentSkill } from "./predefinedAgentSkill.ts";
+import {
+  PredefinedQuickTask,
+  prepareBindings,
+  type Bindings,
+} from "./predefinedQuickTask.ts";
+import { SystemSettings } from "./systemSettings.ts";
+import { DEFAULT_RUNTIME_KEY } from "../agent-system/runtimes/registry.js";
+import { enabled, synchronizeWrites } from "../config-sync/index.js";
 
-function normalizeAgent(agent) {
+type AgentInput = Partial<
+  Omit<
+    predefined_agents,
+    | "wizard"
+    | "tools"
+    | "examplePrompts"
+    | "skillIds"
+    | "quickTaskIds"
+    | "runtimeConfig"
+  >
+> &
+  Bindings & {
+    tools?: string[] | null;
+    examplePrompts?: unknown[];
+    skillIds?: number[];
+    runtimeConfig?: Record<string, unknown>;
+  };
+function parseIds(value: string | null) {
+  const ids = safeJsonParse(value, []);
+  return Array.isArray(ids) ? ids.map(Number).filter(Number.isInteger) : [];
+}
+function normalizeAgent(agent: predefined_agents | null) {
   if (!agent) return null;
-  const skillIds = safeJsonParse(agent.skillIds, [])
-    .map(Number)
-    .filter(Number.isInteger);
-  const quickTaskIds = safeJsonParse(agent.quickTaskIds, [])
-    .map(Number)
-    .filter(Number.isInteger);
+  const skillIds = parseIds(agent.skillIds);
+  const quickTaskIds = parseIds(agent.quickTaskIds);
   return {
     ...agent,
     tools: agent.tools === null ? null : safeJsonParse(agent.tools, []),
@@ -30,10 +55,9 @@ function normalizeAgent(agent) {
   };
 }
 
-async function resolveQuickTasks(agents) {
+async function resolveQuickTasks(agents: ReturnType<typeof normalizeAgent>[]) {
   if (!agents.some((agent) => agent?.quickTaskIds.length)) return agents;
-  const tasks =
-    await require("./predefinedQuickTask").PredefinedQuickTask.all();
+  const tasks = await PredefinedQuickTask.all();
   const order = await DisplayOrder.ids("quick-tasks");
   return agents.map((agent) =>
     agent
@@ -43,7 +67,7 @@ async function resolveQuickTasks(agents) {
             ? sortItems(
                 agent.quickTaskIds
                   .map((id) => tasks.find((task) => task.id === id))
-                  .filter(Boolean),
+                  .filter((item) => item != null),
                 order
               ).map((task) => task.definition)
             : agent.wizard,
@@ -64,16 +88,19 @@ const PredefinedAgent = {
         orderBy: [{ isBuiltinDefault: "desc" }, { name: "asc" }, { id: "asc" }],
       });
       return await resolveQuickTasks(
-        await DisplayOrder.apply("agents", agents.map(normalizeAgent))
+        await DisplayOrder.apply(
+          "agents",
+          agents.map(normalizeAgent).filter((agent) => agent !== null)
+        )
       );
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
   get: async function (
-    id,
+    id: number,
     {
       enabledOnly = false,
       rosterOnly = false,
@@ -98,27 +125,26 @@ const PredefinedAgent = {
           : {}),
         ...(withQuickTasks
           ? {
-              quickTasks: await require("./predefinedQuickTask")
-                .PredefinedQuickTask.all({ includeArchived: true })
-                .then((tasks) =>
-                  tasks.filter((task) => agent.quickTaskIds.includes(task.id))
-                ),
+              quickTasks: await PredefinedQuickTask.all({
+                includeArchived: true,
+              }).then((tasks) =>
+                tasks.filter((task) => agent.quickTaskIds.includes(task.id))
+              ),
             }
           : {}),
       };
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  create: async function (data = {}) {
+  create: async function (
+    data: AgentInput & Pick<predefined_agents, "name" | "systemPrompt">
+  ) {
     try {
       const agent = await prisma.$transaction(async (client) => {
-        const bindings = await require("./predefinedQuickTask").prepareBindings(
-          client,
-          data
-        );
+        const bindings = await prepareBindings(client, data);
         return client.predefined_agents.create({
           data: {
             name: data.name,
@@ -141,34 +167,47 @@ const PredefinedAgent = {
       });
       return (await resolveQuickTasks([normalizeAgent(agent)]))[0];
     } catch (error) {
-      if (error.code === "INVALID_QUICK_TASK") throw error;
-      console.error(error.message);
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "INVALID_QUICK_TASK"
+      )
+        throw error;
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  update: async function (id, data = {}) {
+  update: async function (id: number, data: AgentInput = {}) {
     try {
-      const updates = { ...data, lastUpdatedAt: new Date() };
-      if (Object.prototype.hasOwnProperty.call(updates, "wizard"))
-        updates.wizard =
-          updates.wizard == null ? null : JSON.stringify(updates.wizard);
-      if (Object.prototype.hasOwnProperty.call(updates, "tools"))
-        updates.tools =
-          updates.tools === null ? null : JSON.stringify(updates.tools || []);
-      if (Object.prototype.hasOwnProperty.call(updates, "examplePrompts"))
-        updates.examplePrompts = JSON.stringify(updates.examplePrompts || []);
-      if (Object.prototype.hasOwnProperty.call(updates, "skillIds"))
-        updates.skillIds = JSON.stringify(updates.skillIds || []);
-      if (Object.prototype.hasOwnProperty.call(updates, "quickTaskIds"))
-        updates.quickTaskIds = JSON.stringify(updates.quickTaskIds || []);
-      if (Object.prototype.hasOwnProperty.call(updates, "runtimeConfig"))
-        updates.runtimeConfig = JSON.stringify(updates.runtimeConfig || {});
+      const {
+        wizard,
+        tools,
+        examplePrompts,
+        skillIds,
+        quickTaskIds,
+        runtimeConfig,
+        ...columns
+      } = data;
+      const updates: Prisma.predefined_agentsUncheckedUpdateInput = {
+        ...columns,
+        lastUpdatedAt: new Date(),
+      };
+      if (Object.hasOwn(data, "wizard"))
+        updates.wizard = wizard == null ? null : JSON.stringify(wizard);
+      if (Object.hasOwn(data, "tools"))
+        updates.tools = tools === null ? null : JSON.stringify(tools || []);
+      if (Object.hasOwn(data, "examplePrompts"))
+        updates.examplePrompts = JSON.stringify(examplePrompts || []);
+      if (Object.hasOwn(data, "skillIds"))
+        updates.skillIds = JSON.stringify(skillIds || []);
+      if (Object.hasOwn(data, "quickTaskIds"))
+        updates.quickTaskIds = JSON.stringify(quickTaskIds || []);
+      if (Object.hasOwn(data, "runtimeConfig"))
+        updates.runtimeConfig = JSON.stringify(runtimeConfig || {});
       const agent = await prisma.$transaction(async (client) => {
-        const bindings = await require("./predefinedQuickTask").prepareBindings(
-          client,
-          data
-        );
+        const bindings = await prepareBindings(client, data);
         return client.predefined_agents.update({
           where: { id: Number(id) },
           data: { ...updates, ...bindings },
@@ -176,23 +215,29 @@ const PredefinedAgent = {
       });
       return (await resolveQuickTasks([normalizeAgent(agent)]))[0];
     } catch (error) {
-      if (error.code === "INVALID_QUICK_TASK") throw error;
-      console.error(error.message);
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "INVALID_QUICK_TASK"
+      )
+        throw error;
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  delete: async function (id) {
+  delete: async function (id: number) {
     try {
       const agent = await this.get(id);
       if (!agent || agent.isBuiltinDefault) return false;
-      if (require("../config-sync").enabled()) {
+      if (enabled()) {
         return !!(await this.update(id, { enabled: false }));
       }
       await prisma.predefined_agents.delete({ where: { id: Number(id) } });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
@@ -218,7 +263,7 @@ const PredefinedAgent = {
     return builtin?.id || null;
   },
 
-  setDefault: async function (id) {
+  setDefault: async function (id: number) {
     const agent = await this.get(id, {
       enabledOnly: true,
       rosterOnly: true,
@@ -231,10 +276,6 @@ const PredefinedAgent = {
   },
 };
 
-require("../config-sync").synchronizeWrites(PredefinedAgent, [
-  "create",
-  "update",
-  "delete",
-]);
+synchronizeWrites(PredefinedAgent, ["create", "update", "delete"]);
 
-module.exports = { PredefinedAgent, normalizeAgent };
+export { PredefinedAgent, normalizeAgent };

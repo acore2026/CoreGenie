@@ -32,7 +32,7 @@ jest.mock("../../agent-system/runtimeSnapshot", () => ({
 jest.mock("../../agent-system/concurrency", () => ({
   agentMaxConcurrency: jest.fn().mockReturnValue(6),
 }));
-jest.mock("../../models/systemSettings", () => ({
+jest.mock("../../models/systemSettings.ts", () => ({
   SystemSettings: {
     agentExecutionLimitsDisabled: jest.fn().mockResolvedValue(true),
     agentSkillToolRestrictionsEnabled: jest.fn().mockResolvedValue(false),
@@ -42,7 +42,7 @@ jest.mock("../../models/systemSettings", () => ({
 
 const { submitAgentRun } = require("../../agent-system/service");
 const { resolveAgent } = require("../../resources/agents");
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const { acceptThreadSubmission } = require("../../models/threadLifecycle.ts");
 
 describe("submitAgentRun execution limit override", () => {

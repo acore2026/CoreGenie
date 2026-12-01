@@ -50,7 +50,7 @@ async function validateTablePragmas(force = false) {
       );
       return;
     }
-    const { SystemSettings } = require("../../models/systemSettings");
+    const { SystemSettings } = require("../../models/systemSettings.ts");
     const { User } = require("../../models/user.ts");
     const { Workspace } = require("../../models/workspace.ts");
     const { WorkspaceUser } = require("../../models/workspaceUsers.ts");

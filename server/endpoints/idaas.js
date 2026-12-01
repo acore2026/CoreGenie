@@ -4,7 +4,7 @@ const { resolveOAuthUser } = require("../models/oauthUser.ts");
 const { makeJWT, decodeJWT } = require("../utils/http");
 const { User } = require("../models/user.ts");
 const prisma = require("../utils/prisma");
-const { SystemSettings } = require("../models/systemSettings");
+const { SystemSettings } = require("../models/systemSettings.ts");
 
 const COOKIE = "coregenie_oauth";
 const LOGIN_TTL_MS = 30 * 60_000;

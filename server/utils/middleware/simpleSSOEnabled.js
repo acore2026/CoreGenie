@@ -1,4 +1,4 @@
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 
 /**
  * Checks if simple SSO is enabled for issuance of temporary auth tokens.

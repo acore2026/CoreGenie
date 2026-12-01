@@ -2,7 +2,7 @@ const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
 
-jest.mock("../../models/systemSettings", () => ({
+jest.mock("../../models/systemSettings.ts", () => ({
   SystemSettings: {
     getValueOrFallback: jest.fn(),
   },
@@ -13,7 +13,7 @@ jest.mock("../../models/systemPromptVariables.ts", () => ({
   },
 }));
 
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const { SystemPromptVariables } = require("../../models/systemPromptVariables.ts");
 const { composeSystemPrompt } = require("../../utils/systemPrompt");
 const {

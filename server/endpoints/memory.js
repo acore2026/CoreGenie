@@ -1,5 +1,5 @@
 const { Memory } = require("../models/memory.ts");
-const { SystemSettings } = require("../models/systemSettings");
+const { SystemSettings } = require("../models/systemSettings.ts");
 const { userFromSession, reqBody } = require("../utils/http");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
 const {

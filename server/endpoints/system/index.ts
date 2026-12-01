@@ -4,7 +4,7 @@ process.env.NODE_ENV === "development"
 
 const { updateENV, dumpENV } = require("../../utils/helpers/updateENV");
 const { reqBody } = require("../../utils/http");
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const {
   flexUserRoleValid,

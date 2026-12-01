@@ -3,8 +3,8 @@ const {
   SCHEDULED_JOB_TIMEOUT_MS,
   sendWebPushNotification,
 } = require("./helpers/scheduled-job-helper.js");
-const { ScheduledJob } = require("../models/scheduledJob.js");
-const { ScheduledJobRun } = require("../models/scheduledJobRun.js");
+const { ScheduledJob } = require("../models/scheduledJob.ts");
+const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
 const { Workspace } = require("../models/workspace.ts");
 const { runAgentToCompletion } = require("../agent-system/service.js");
 

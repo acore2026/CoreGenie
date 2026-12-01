@@ -3,7 +3,7 @@
 
 const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
 const { safeJsonParse } = require("../../http");
-const { SystemSettings } = require("../../../models/systemSettings");
+const { SystemSettings } = require("../../../models/systemSettings.ts");
 
 async function convertToCSV(preparedData) {
   const headers = new Set(["id", "workspace", "prompt", "response", "sent_at"]);

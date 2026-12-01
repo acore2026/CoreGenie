@@ -1,4 +1,4 @@
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 
 const SUPPORTED_SEARCH_PROVIDERS = Object.freeze([
   "tavily-search",

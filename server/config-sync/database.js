@@ -120,7 +120,7 @@ class ConfigDatabase {
   async list(state, disk = {}) {
     const prisma = this.prisma;
     await prisma.$transaction((client) =>
-      require("../models/predefinedQuickTask").migrateLegacy(client)
+      require("../models/predefinedQuickTask.ts").migrateLegacy(client)
     );
     const agents = await prisma.predefined_agents.findMany();
     const skills = await prisma.predefined_agent_skills.findMany();
@@ -162,7 +162,7 @@ class ConfigDatabase {
       // Read directly; list methods that swallow DB/filesystem errors must not drive sync.
       const {
         PredefinedAgentSkill,
-      } = require("../models/predefinedAgentSkill");
+      } = require("../models/predefinedAgentSkill.ts");
       const skill = record.activeRevision
         ? await PredefinedAgentSkill.getRevision(
             record.id,
@@ -286,13 +286,16 @@ class ConfigDatabase {
         return entry.id;
       });
       const bindings =
-        await require("../models/predefinedQuickTask").prepareBindings(prisma, {
-          ...(agent.wizard ? { wizard: agent.wizard } : {}),
-          ...(!agent.wizard ||
-          Object.prototype.hasOwnProperty.call(value, "quickTasks")
-            ? { quickTaskIds }
-            : {}),
-        });
+        await require("../models/predefinedQuickTask.ts").prepareBindings(
+          prisma,
+          {
+            ...(agent.wizard ? { wizard: agent.wizard } : {}),
+            ...(!agent.wizard ||
+            Object.prototype.hasOwnProperty.call(value, "quickTasks")
+              ? { quickTaskIds }
+              : {}),
+          }
+        );
       const { skills: _skills, quickTasks: _quickTasks, ...data } = agent;
       Object.assign(data, {
         showInRoster: agent.showInRoster !== false,
@@ -333,7 +336,7 @@ class ConfigDatabase {
         });
         if (current && current.key !== task.id)
           throw new Error("快捷任务标识不能修改。");
-        await require("../models/predefinedQuickTask").validateTaskEdit(
+        await require("../models/predefinedQuickTask.ts").validateTaskEdit(
           prisma,
           { id, ...data }
         );

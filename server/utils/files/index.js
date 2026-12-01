@@ -1,8 +1,6 @@
 const fs = require("fs");
 const path = require("path");
 const { v5: uuidv5 } = require("uuid");
-const { Document } = require("../../models/documents.ts");
-const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
 const documentsPath =
   process.env.NODE_ENV === "development"
     ? path.resolve(__dirname, `../../storage/documents`)
@@ -34,6 +32,7 @@ async function fileData(filePath = null) {
 }
 
 async function viewLocalFiles() {
+  const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
   if (!fs.existsSync(documentsPath)) fs.mkdirSync(documentsPath);
   const liveSyncAvailable = await DocumentSyncQueue.enabled();
   const directory = {
@@ -330,6 +329,7 @@ function hasVectorCachedFiles() {
  * @returns {Promise<Record<string, string[]>>} - a record of filenames and their corresponding workspaceIds
  */
 async function getPinnedWorkspacesByDocument(filenames = []) {
+  const { Document } = require("../../models/documents.ts");
   return (
     await Document.where(
       {
@@ -362,6 +362,7 @@ async function getPinnedWorkspacesByDocument(filenames = []) {
  * @returns {Promise<Record<string, string[]>>} - a record of filenames and their corresponding workspaceIds
  */
 async function getWatchedDocumentFilenames(filenames = []) {
+  const { Document } = require("../../models/documents.ts");
   return (
     await Document.where(
       {
@@ -412,6 +413,7 @@ async function fileToPickerData({
   liveSyncAvailable = false,
   cachefilename = null,
 }) {
+  const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
   let metadata = {};
   const filename = path.basename(pathToFile);
   const fileStats = fs.statSync(pathToFile);

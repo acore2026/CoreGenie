@@ -587,7 +587,7 @@ class PGVector extends VectorDatabase {
       // We have to do this manually as opposed to using LangChains `xyz.fromDocuments`
       // because we then cannot atomically control our namespace to granularly find/remove documents
       // from vectordb.
-      const { SystemSettings } = require("../../../models/systemSettings");
+      const { SystemSettings } = require("../../../models/systemSettings.ts");
       const EmbedderEngine = getEmbeddingEngineSelection();
       const textSplitter = new TextSplitter({
         chunkSize: TextSplitter.determineMaxChunkSize(

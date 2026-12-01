@@ -11,7 +11,7 @@ const {
   predefinedAgentEndpoints,
   validateAgentPayload,
 } = require("../../endpoints/predefinedAgents");
-const { PredefinedAgent } = require("../../models/predefinedAgent");
+const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -152,7 +152,7 @@ describe("predefined Agent availability", () => {
 
   it("falls back to the enabled built-in default agent when no valid default setting exists", async () => {
     const prisma = require("../../utils/prisma");
-    const { SystemSettings } = require("../../models/systemSettings");
+    const { SystemSettings } = require("../../models/systemSettings.ts");
     jest.spyOn(SystemSettings, "getValueOrFallback").mockResolvedValue("99");
     jest.spyOn(PredefinedAgent, "get").mockResolvedValue(null);
     jest

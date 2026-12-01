@@ -1,19 +1,48 @@
-const prisma = require("../utils/prisma");
-const { DisplayOrder } = require("./displayOrder.ts");
-const { validateWizard } = require("../utils/agentWizard");
-const { createHash } = require("crypto");
+import type { Prisma, predefined_quick_tasks } from "@prisma/client";
+import type { AgentWizardConfig } from "@coregenie/contracts/predefinedAgents";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { synchronizeWrites } from "../config-sync/index.js";
+import { quickTaskValue } from "../config-sync/database.js";
+type Db = Prisma.TransactionClient;
+type Replacement = Pick<predefined_quick_tasks, "id" | "definition">;
+interface TaskInput {
+  key: string;
+  title: string;
+  description?: string;
+  archived?: boolean;
+  definition: AgentWizardConfig;
+}
+export interface Bindings {
+  quickTaskIds?: number[];
+  wizard?: AgentWizardConfig | AgentWizardConfig[] | null;
+}
+import { DisplayOrder } from "./displayOrder.ts";
+import { validateWizard } from "../utils/agentWizard.js";
+import { createHash } from "node:crypto";
 
-function normalize(record) {
+function normalize(record: predefined_quick_tasks): Omit<
+  predefined_quick_tasks,
+  "definition"
+> & {
+  definition: AgentWizardConfig;
+};
+function normalize(record: predefined_quick_tasks | null):
+  | (Omit<predefined_quick_tasks, "definition"> & {
+      definition: AgentWizardConfig;
+    })
+  | null;
+function normalize(record: predefined_quick_tasks | null) {
   return record
     ? { ...record, definition: JSON.parse(record.definition) }
     : null;
 }
 
-function dataFor(input) {
+function dataFor(input: TaskInput) {
   const definition = { ...input.definition, id: input.key, title: input.title };
   if (input.description) definition.description = input.description;
   else delete definition.description;
-  const value = require("../config-sync/database").quickTaskValue({
+  const value = quickTaskValue({
     ...definition,
     archived: input.archived === true,
   });
@@ -27,12 +56,14 @@ function dataFor(input) {
   };
 }
 
-async function validateBindings(client, ids, replacement = null) {
-  const fail = (message) => {
-    const error = new Error(message);
-    error.code = "INVALID_QUICK_TASK";
-    throw error;
-  };
+async function validateBindings(
+  client: Db,
+  ids: number[],
+  replacement: Replacement | null = null
+) {
+  function fail(message: string): never {
+    throw Object.assign(new Error(message), { code: "INVALID_QUICK_TASK" });
+  }
   if (
     !Array.isArray(ids) ||
     ids.length > 12 ||
@@ -49,17 +80,18 @@ async function validateBindings(client, ids, replacement = null) {
     validateWizard(
       ids.map((id) => {
         const task = records.find((record) => record.id === id);
+        if (!task) fail("绑定的快捷任务不存在。");
         return replacement?.id === id
           ? JSON.parse(replacement.definition)
           : JSON.parse(task.definition);
       })
     );
   } catch (error) {
-    fail(error.message);
+    fail(errorMessage(error));
   }
 }
 
-async function validateTaskEdit(client, replacement) {
+async function validateTaskEdit(client: Db, replacement: Replacement) {
   const agents = await client.predefined_agents.findMany();
   for (const agent of agents) {
     const ids = JSON.parse(agent.quickTaskIds || "[]");
@@ -68,13 +100,13 @@ async function validateTaskEdit(client, replacement) {
   }
 }
 
-async function importLegacy(client, wizard) {
+async function importLegacy(client: Db, wizard: Bindings["wizard"]) {
   validateWizard(wizard);
   const tasks = wizard == null ? [] : Array.isArray(wizard) ? wizard : [wizard];
-  const ids = [];
+  const ids: number[] = [];
   for (const task of tasks) {
     const { id: oldId, ...content } = task;
-    const matches = (record) => {
+    const matches = (record: predefined_quick_tasks | null) => {
       if (!record || record.archived) return false;
       const { id: _id, ...saved } = JSON.parse(record.definition);
       return JSON.stringify(saved) === JSON.stringify(content);
@@ -84,7 +116,7 @@ async function importLegacy(client, wizard) {
           where: { key: oldId },
         })
       : null;
-    if (matches(existing)) {
+    if (existing && matches(existing)) {
       ids.push(existing.id);
       continue;
     }
@@ -121,7 +153,7 @@ async function importLegacy(client, wizard) {
 }
 
 // Explicit bindings take precedence over the compatibility wizard returned to clients.
-async function prepareBindings(client, data) {
+async function prepareBindings(client: Db, data: Bindings) {
   let ids = data.quickTaskIds;
   if (ids === undefined && Object.prototype.hasOwnProperty.call(data, "wizard"))
     ids = await importLegacy(client, data.wizard);
@@ -131,13 +163,16 @@ async function prepareBindings(client, data) {
 }
 
 // Content-derived keys make legacy imports repeatable without losing edits.
-async function migrateLegacy(client = prisma) {
+async function migrateLegacy(client: Db = prisma) {
   const agents = await client.predefined_agents.findMany({
     where: { wizard: { not: null } },
   });
   for (const agent of agents) {
     const ids = JSON.parse(agent.quickTaskIds || "[]");
-    for (const id of await importLegacy(client, JSON.parse(agent.wizard)))
+    for (const id of await importLegacy(
+      client,
+      JSON.parse(agent.wizard ?? "null")
+    ))
       if (!ids.includes(id)) ids.push(id);
     await validateBindings(client, ids);
     await client.predefined_agents.update({
@@ -156,19 +191,19 @@ const PredefinedQuickTask = {
           where: includeArchived ? undefined : { archived: false },
           orderBy: [{ title: "asc" }, { id: "asc" }],
         })
-      ).map(normalize)
+      ).map((record) => normalize(record))
     ),
-  get: async (id) =>
+  get: async (id: number) =>
     normalize(
       await prisma.predefined_quick_tasks.findUnique({
         where: { id: Number(id) },
       })
     ),
-  create: async (input) =>
+  create: async (input: TaskInput) =>
     normalize(
       await prisma.predefined_quick_tasks.create({ data: dataFor(input) })
     ),
-  update: async (id, input) => {
+  update: async (id: number, input: TaskInput) => {
     const current = await PredefinedQuickTask.get(id);
     if (!current) return null;
     if (input.key !== current.key) throw new Error("快捷任务标识不能修改。");
@@ -183,15 +218,13 @@ const PredefinedQuickTask = {
       );
     });
   },
-  validateDefinition: (definition) => validateWizard([definition])[0],
+  validateDefinition: (definition: AgentWizardConfig) =>
+    validateWizard([definition])[0],
   migrateLegacy,
 };
 
-require("../config-sync").synchronizeWrites(PredefinedQuickTask, [
-  "create",
-  "update",
-]);
-module.exports = {
+synchronizeWrites(PredefinedQuickTask, ["create", "update"]);
+export {
   PredefinedQuickTask,
   migrateLegacy,
   prepareBindings,

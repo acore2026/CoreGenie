@@ -183,7 +183,7 @@ class MetaGenerator {
 
   async #fetchConfg() {
     this.#log(`fetching custom meta tag settings...`);
-    const { SystemSettings } = require("../../models/systemSettings");
+    const { SystemSettings } = require("../../models/systemSettings.ts");
     const customTitle = await SystemSettings.getValueOrFallback(
       { label: "meta_page_title" },
       null
@@ -304,7 +304,7 @@ class MetaGenerator {
    */
   async generateManifest(response) {
     try {
-      const { SystemSettings } = require("../../models/systemSettings");
+      const { SystemSettings } = require("../../models/systemSettings.ts");
       const manifestName = await SystemSettings.getValueOrFallback(
         { label: "meta_page_title" },
         DEFAULT_PRODUCT_NAME

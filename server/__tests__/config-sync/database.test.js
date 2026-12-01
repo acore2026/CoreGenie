@@ -133,8 +133,8 @@ describe("configuration sync with an isolated database", () => {
     expect(
       (await sync.reconcile()).items.filter((item) => item.status === "error")
     ).toEqual([]);
-    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask");
-    const { PredefinedAgent } = require("../../models/predefinedAgent");
+    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
+    const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
     const record = (await PredefinedQuickTask.all())[0];
     await PredefinedQuickTask.update(record.id, {
       ...record,
@@ -175,7 +175,7 @@ describe("configuration sync with an isolated database", () => {
         wizard: JSON.stringify(task),
       },
     });
-    const { migrateLegacy } = require("../../models/predefinedQuickTask");
+    const { migrateLegacy } = require("../../models/predefinedQuickTask.ts");
     await mockPrisma.$transaction((client) => migrateLegacy(client));
     await mockPrisma.$transaction((client) => migrateLegacy(client));
     expect(await mockPrisma.predefined_quick_tasks.count()).toBe(1);
@@ -185,7 +185,7 @@ describe("configuration sync with an isolated database", () => {
     expect(updated.wizard).toBeNull();
     expect(JSON.parse(updated.quickTaskIds)).toHaveLength(1);
     const result =
-      await require("../../models/predefinedAgent").PredefinedAgent.get(
+      await require("../../models/predefinedAgent.ts").PredefinedAgent.get(
         agent.id
       );
     expect(result.wizard[0]).toEqual(expect.objectContaining(task));
@@ -257,7 +257,7 @@ describe("configuration sync with an isolated database", () => {
   }
 
   it("rejects invalid forms, immutable keys and missing bindings through the API", async () => {
-    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask");
+    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
     const invalid = {
       ...taskInput("invalid"),
       definition: { version: 1, fields: [] },
@@ -305,7 +305,7 @@ describe("configuration sync with an isolated database", () => {
   });
 
   it("distinguishes omitted and empty bindings and migrates old-client updates immediately", async () => {
-    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask");
+    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
     const task = await PredefinedQuickTask.create(taskInput("shared"));
     const body = { name: "API", systemPrompt: "test" };
     const created = await request("post", "/admin/predefined-agents", {
@@ -356,7 +356,7 @@ describe("configuration sync with an isolated database", () => {
   });
 
   it("preserves legacy submissions after the migrated shared task was edited", async () => {
-    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask");
+    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
     const body = {
       name: "Legacy",
       systemPrompt: "test",
@@ -380,7 +380,7 @@ describe("configuration sync with an isolated database", () => {
   });
 
   it("rejects oversized combinations on binding and shared-task edits without partial writes", async () => {
-    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask");
+    const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
     const tasks = [];
     for (let index = 0; index < 6; index++)
       tasks.push(
@@ -465,7 +465,7 @@ describe("configuration sync with an isolated database", () => {
     expect(updated.activeRevision).not.toBe(original.activeRevision);
     const {
       PredefinedAgentSkill,
-    } = require("../../models/predefinedAgentSkill");
+    } = require("../../models/predefinedAgentSkill.ts");
     const historic = await PredefinedAgentSkill.getRevision(
       original.id,
       original.activeRevision

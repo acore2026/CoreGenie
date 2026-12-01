@@ -4,7 +4,7 @@ import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
 import { WorkspaceUser } from "./workspaceUsers.ts";
 import { PromptHistory } from "./promptHistory.ts";
-import { SystemSettings } from "./systemSettings.js";
+import { SystemSettings } from "./systemSettings.ts";
 import { workspaceFields } from "./workspace/fields.ts";
 import { workspaceQueries } from "./workspace/queries.ts";
 

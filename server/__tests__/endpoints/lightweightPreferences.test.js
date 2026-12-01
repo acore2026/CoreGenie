@@ -1,6 +1,6 @@
 jest.mock('../../utils/http', () => ({ ...jest.requireActual('../../utils/http'), userFromSession: jest.fn(), reqBody: request => request.body }));
 const { userFromSession } = require('../../utils/http');
-const { SystemSettings } = require('../../models/systemSettings');
+const { SystemSettings } = require('../../models/systemSettings.ts');
 const { adminEndpoints } = require('../../endpoints/admin');
 const routes = new Map();
 const register = method => (path,...handlers)=>routes.set(`${method} ${path}`,handlers.at(-1));

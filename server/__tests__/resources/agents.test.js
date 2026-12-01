@@ -1,11 +1,11 @@
 /* eslint-env jest, node */
-jest.mock("../../models/predefinedAgent", () => ({
+jest.mock("../../models/predefinedAgent.ts", () => ({
   PredefinedAgent: {
     all: jest.fn(),
   },
 }));
 
-const { PredefinedAgent } = require("../../models/predefinedAgent");
+const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
 const { agentListForPrompt } = require("../../resources/agents");
 
 describe("Agent delegation roster", () => {

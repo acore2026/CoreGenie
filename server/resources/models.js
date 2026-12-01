@@ -72,7 +72,7 @@ function createChatModel({
 
 // Explicit opt-in for short auxiliary calls; normal Agent calls keep their model.
 async function createLightweightChatModel(options = {}) {
-  const { SystemSettings } = require("../models/systemSettings");
+  const { SystemSettings } = require("../models/systemSettings.ts");
   const [provider, model] = await Promise.all([
     SystemSettings.getValueOrFallback(
       { label: "lightweight_model_provider" },

@@ -1,6 +1,6 @@
-const { ScheduledJob } = require("../models/scheduledJob");
-const { ScheduledJobRun } = require("../models/scheduledJobRun");
-const { PredefinedAgent } = require("../models/predefinedAgent");
+const { ScheduledJob } = require("../models/scheduledJob.ts");
+const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
+const { PredefinedAgent } = require("../models/predefinedAgent.ts");
 const { User } = require("../models/user.ts");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
 const {

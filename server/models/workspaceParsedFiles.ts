@@ -1,3 +1,4 @@
+import { parseJsonObject } from "../utils/http/jsonObject.ts";
 import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
@@ -11,12 +12,6 @@ import type { workspaces } from "@prisma/client";
 
 type Id = number | string;
 type Entity = { id: number };
-function parseMetadata(encoded: string | null): Record<string, unknown> {
-  const data = safeJsonParse(encoded, {});
-  return data && typeof data === "object" && !Array.isArray(data)
-    ? { ...data }
-    : {};
-}
 
 const WorkspaceParsedFiles = {
   create: async function ({
@@ -147,7 +142,7 @@ const WorkspaceParsedFiles = {
       if (!parsedFile) throw new Error("File not found");
 
       // Get file location from metadata
-      const metadata = parseMetadata(parsedFile.metadata);
+      const metadata = parseJsonObject(parsedFile.metadata);
       const location = metadata.location;
       if (typeof location !== "string" || !location)
         throw new Error("No file location in metadata");
@@ -213,7 +208,7 @@ const WorkspaceParsedFiles = {
       let totalTokens = 0;
 
       for (const file of files) {
-        const metadata = parseMetadata(file.metadata);
+        const metadata = parseJsonObject(file.metadata);
         totalTokens += file.tokenCountEstimate || 0;
         results.push({
           id: file.id,
@@ -252,7 +247,7 @@ const WorkspaceParsedFiles = {
 
       const results = [];
       for (const file of files) {
-        const metadata = parseMetadata(file.metadata);
+        const metadata = parseJsonObject(file.metadata);
         const location = metadata.location;
         if (typeof location !== "string" || !location) continue;
 

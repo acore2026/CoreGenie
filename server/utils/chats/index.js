@@ -90,7 +90,7 @@ async function recentChatHistory({
  * @returns {Promise<string>}
  */
 async function chatPrompt(workspace, user = null, opts = {}) {
-  const { SystemSettings } = require("../../models/systemSettings");
+  const { SystemSettings } = require("../../models/systemSettings.ts");
   const { promptWithMemories } = require("../memories");
   const basePrompt = opts.basePrompt ?? SystemSettings.saneDefaultSystemPrompt;
   const systemPrompt = await composeSystemPrompt({

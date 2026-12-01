@@ -1,6 +1,6 @@
 const { EventLogs } = require("../../../models/eventLogs.ts");
 const { Invite } = require("../../../models/invite.ts");
-const { SystemSettings } = require("../../../models/systemSettings");
+const { SystemSettings } = require("../../../models/systemSettings.ts");
 const { User } = require("../../../models/user.ts");
 const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceChats } = require("../../../models/workspaceChats.ts");

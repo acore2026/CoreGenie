@@ -1,3 +1,4 @@
+import { memoryFields } from "./memory/fields.ts";
 import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
@@ -10,36 +11,11 @@ interface ExtractedMemory {
   updateId?: number;
 }
 
-function toInt(v: unknown) {
-  const n = Number(v);
-  if (!Number.isInteger(n))
-    throw new Error(`Expected integer, got ${JSON.stringify(v)}`);
-  return n;
-}
-
 const Memory = {
   GLOBAL_LIMIT: 5,
   WORKSPACE_LIMIT: 20,
   MAX_INJECTED_WORKSPACE_LIMIT: 5,
-  VALID_SCOPES: ["workspace", "global"],
-
-  validations: {
-    id: (v: unknown) => toInt(v),
-    userId: (v: unknown = null) =>
-      v === null || v === undefined ? null : toInt(v),
-    workspaceId: (v: unknown = null) =>
-      v === null || v === undefined ? null : toInt(v),
-    scope: (v = "workspace") => {
-      if (!Memory.VALID_SCOPES.includes(v))
-        throw new Error(`Invalid scope: ${JSON.stringify(v)}`);
-      return v;
-    },
-    content: (v: string) => {
-      if (typeof v !== "string" || v.trim().length === 0)
-        throw new Error("Content must be a non-empty string");
-      return v;
-    },
-  },
+  ...memoryFields,
 
   /**
    * List a user's workspace-scoped memories, newest first.

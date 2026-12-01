@@ -1,6 +1,6 @@
 const fs = require("fs/promises");
 const path = require("path");
-const { PredefinedAgentSkill } = require("../models/predefinedAgentSkill");
+const { PredefinedAgentSkill } = require("../models/predefinedAgentSkill.ts");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
 const {
   flexUserRoleValid,

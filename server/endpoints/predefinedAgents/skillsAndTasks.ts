@@ -1,6 +1,8 @@
-const { PredefinedAgent } = require("../../models/predefinedAgent");
-const { PredefinedAgentSkill } = require("../../models/predefinedAgentSkill");
-const { PredefinedQuickTask } = require("../../models/predefinedQuickTask");
+const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
+const {
+  PredefinedAgentSkill,
+} = require("../../models/predefinedAgentSkill.ts");
+const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
 const { reqBody } = require("../../utils/http");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const {

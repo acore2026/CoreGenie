@@ -89,7 +89,7 @@ async function sendWebPushNotification(job, runId, textResponse, logFn) {
     // if the response is longer than 100 characters.
     let notificationBody = stripThinkingFromText(textResponse);
     notificationBody = truncateNotificationBody(notificationBody);
-    const { SystemSettings } = require("../../models/systemSettings");
+    const { SystemSettings } = require("../../models/systemSettings.ts");
     const { Workspace } = require("../../models/workspace.ts");
     const multiUserMode = await SystemSettings.isMultiUserMode();
     const workspace = job.workspace_id

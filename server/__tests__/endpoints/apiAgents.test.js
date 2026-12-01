@@ -2,18 +2,18 @@
 jest.mock("../../agent-skills/seed", () => ({
   seedBuiltinSkills: jest.fn(),
 }));
-jest.mock("../../models/predefinedAgent", () => ({
+jest.mock("../../models/predefinedAgent.ts", () => ({
   PredefinedAgent: {
     all: jest.fn(),
     defaultId: jest.fn(),
   },
 }));
-jest.mock("../../models/predefinedAgentSkill", () => ({
+jest.mock("../../models/predefinedAgentSkill.ts", () => ({
   PredefinedAgentSkill: { whereIds: jest.fn() },
 }));
 
-const { PredefinedAgent } = require("../../models/predefinedAgent");
-const { PredefinedAgentSkill } = require("../../models/predefinedAgentSkill");
+const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
+const { PredefinedAgentSkill } = require("../../models/predefinedAgentSkill.ts");
 const { listAgents } = require("../../endpoints/api/agents");
 
 describe("developer Agent catalog", () => {

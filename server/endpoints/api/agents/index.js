@@ -1,9 +1,9 @@
 const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceThread } = require("../../../models/workspaceThread.ts");
-const { PredefinedAgent } = require("../../../models/predefinedAgent");
+const { PredefinedAgent } = require("../../../models/predefinedAgent.ts");
 const {
   PredefinedAgentSkill,
-} = require("../../../models/predefinedAgentSkill");
+} = require("../../../models/predefinedAgentSkill.ts");
 const { validApiKey } = require("../../../utils/middleware/validApiKey");
 const {
   commandRun,

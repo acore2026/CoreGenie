@@ -2,7 +2,7 @@
 jest.mock("../../utils/middleware/validatedRequest", () => ({
   validatedRequest: jest.fn(),
 }));
-jest.mock("../../models/systemSettings", () => ({
+jest.mock("../../models/systemSettings.ts", () => ({
   SystemSettings: { isMultiUserMode: jest.fn() },
 }));
 jest.mock("../../utils/http", () => ({

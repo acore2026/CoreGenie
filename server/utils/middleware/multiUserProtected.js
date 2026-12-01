@@ -1,4 +1,4 @@
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const { userFromSession } = require("../http");
 const ROLES = {
   all: "<all>",

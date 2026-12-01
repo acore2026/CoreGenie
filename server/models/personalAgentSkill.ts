@@ -1,33 +1,37 @@
-const prisma = require("../utils/prisma");
-const {
+import type { Prisma, personal_agent_skills } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import type { SkillPackageInput } from "./predefinedAgentSkill.ts";
+import {
   parseSkillMarkdown,
   packageForEditor,
   loadPackage,
   personalRevisionRoot,
   savePersonalRevision,
-} = require("../agent-skills/package");
+} from "../agent-skills/package.js";
 
-function fail(status, message) {
-  const error = new Error(message);
-  error.status = status;
-  throw error;
+function fail(status: number, message: string): never {
+  throw Object.assign(new Error(message), { status });
 }
-function userId(value) {
+function userId(value: number) {
   if (!Number.isSafeInteger(value) || value < 1)
     fail(401, "请登录个人账号后使用 Skill。");
   return value;
 }
-function skillId(value) {
+function skillId(value: number) {
   const id = Number(value);
   if (!Number.isSafeInteger(id) || id < 1)
     fail(404, "Skill 不存在或无权访问。");
   return id;
 }
-const visibleTo = (uid) => ({ OR: [{ ownerId: uid }, { isShared: true }] });
-const author = { select: { id: true, username: true } };
+const visibleTo = (uid: number) => ({
+  OR: [{ ownerId: uid }, { isShared: true }],
+});
+const author = { select: { id: true, username: true } } as const;
 
 // Serialize sharing changes against subscriptions, including PostgreSQL.
-async function transaction(action) {
+async function transaction<T>(
+  action: (db: Prisma.TransactionClient) => Promise<T>
+) {
   for (let attempt = 0; ; attempt++) {
     try {
       return await prisma.$transaction(action, {
@@ -35,11 +39,25 @@ async function transaction(action) {
         timeout: 30000,
       });
     } catch (error) {
-      if (error.code !== "P2034" || attempt >= 2) throw error;
+      if (
+        !error ||
+        typeof error !== "object" ||
+        !("code" in error) ||
+        error.code !== "P2034" ||
+        attempt >= 2
+      )
+        throw error;
     }
   }
 }
-async function accessible(id, uid, { enabled = false, db = prisma } = {}) {
+async function accessible(
+  id: number,
+  uid: number,
+  {
+    enabled = false,
+    db = prisma,
+  }: { enabled?: boolean; db?: Prisma.TransactionClient } = {}
+) {
   userId(uid);
   const row = await db.personal_agent_skills.findFirst({
     where: {
@@ -58,7 +76,11 @@ async function accessible(id, uid, { enabled = false, db = prisma } = {}) {
   if (!row) fail(404, "Skill 不存在或无权访问。");
   return row;
 }
-async function owned(id, uid, db = prisma) {
+async function owned(
+  id: number,
+  uid: number,
+  db: Prisma.TransactionClient = prisma
+) {
   userId(uid);
   const row = await db.personal_agent_skills.findFirst({
     where: { id: skillId(id), ownerId: uid },
@@ -66,8 +88,8 @@ async function owned(id, uid, db = prisma) {
   if (!row) fail(404, "Skill 不存在或无权修改。");
   return row;
 }
-async function hydrate(
-  row,
+async function hydrate<T extends personal_agent_skills>(
+  row: T,
   { editor = false, revision = row.activeRevision } = {}
 ) {
   const root = personalRevisionRoot(row.ownerId, row.id, revision);
@@ -85,7 +107,7 @@ async function hydrate(
   };
 }
 const PersonalAgentSkill = {
-  async list(uid, view = "mine") {
+  async list(uid: number, view = "mine") {
     userId(uid);
     const where =
       view === "mine"
@@ -109,7 +131,7 @@ const PersonalAgentSkill = {
       enabled: row.ownerId === uid || subscriptions.length > 0,
     }));
   },
-  async get(id, uid) {
+  async get(id: number, uid: number) {
     const row = await accessible(id, uid);
     const subscription = await prisma.personal_skill_subscriptions.findUnique({
       where: { userId_skillId: { userId: uid, skillId: row.id } },
@@ -120,7 +142,11 @@ const PersonalAgentSkill = {
       enabled: row.ownerId === uid || !!subscription,
     };
   },
-  async save(uid, id, input) {
+  async save(
+    uid: number,
+    id: number | null,
+    input: SkillPackageInput & { revision?: string; isShared?: boolean }
+  ) {
     userId(uid);
     const previous = id == null ? null : await owned(id, uid);
     if (previous && input.revision !== previous.activeRevision)
@@ -188,12 +214,17 @@ const PersonalAgentSkill = {
       });
       return await this.get(previous.id, uid);
     } catch (error) {
-      if (error.code === "P2002")
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "P2002"
+      )
         fail(409, "你已创建过同名 Skill，请使用其他名称。");
       throw error;
     }
   },
-  async share(id, uid, isShared) {
+  async share(id: number, uid: number, isShared: boolean) {
     userId(uid);
     if (typeof isShared !== "boolean") fail(400, "共享开关必须为布尔值。");
     await transaction(async (db) => {
@@ -208,7 +239,7 @@ const PersonalAgentSkill = {
         });
     });
   },
-  async enable(id, uid, enabled) {
+  async enable(id: number, uid: number, enabled: boolean) {
     userId(uid);
     if (typeof enabled !== "boolean") fail(400, "启用开关必须为布尔值。");
     const sid = skillId(id);
@@ -228,12 +259,12 @@ const PersonalAgentSkill = {
       });
     });
   },
-  async remove(id, uid) {
+  async remove(id: number, uid: number) {
     const row = await owned(id, uid);
     await prisma.personal_agent_skills.delete({ where: { id: row.id } });
     // Immutable files remain for audit; deleted rows cannot be resolved or reused.
   },
-  async available(uid) {
+  async available(uid: number) {
     if (!Number.isSafeInteger(uid) || uid < 1) return [];
     const rows = await prisma.personal_agent_skills.findMany({
       where: {
@@ -248,14 +279,20 @@ const PersonalAgentSkill = {
     });
     return Promise.all(rows.map((row) => hydrate(row)));
   },
-  async resolve(id, uid, revision) {
+  async resolve(id: number, uid: number, revision?: string) {
     try {
       const row = await accessible(id, uid, { enabled: true });
       return await hydrate(row, { revision: revision || row.activeRevision });
     } catch (error) {
-      if (error.status === 404 || error.status === 401) return null;
+      if (
+        error &&
+        typeof error === "object" &&
+        "status" in error &&
+        (error.status === 404 || error.status === 401)
+      )
+        return null;
       throw error;
     }
   },
 };
-module.exports = { PersonalAgentSkill };
+export { PersonalAgentSkill };

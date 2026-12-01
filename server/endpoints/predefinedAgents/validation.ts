@@ -1,5 +1,5 @@
 const path = require("path");
-const { PredefinedQuickTask } = require("../../models/predefinedQuickTask");
+const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
 const { ROLES } = require("../../utils/middleware/multiUserProtected");
 const { normalizePath, isWithin } = require("../../utils/files");
 const { toolRegistry } = require("../../tools");

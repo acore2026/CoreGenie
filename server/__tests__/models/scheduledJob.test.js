@@ -13,7 +13,7 @@ const mockPrisma = {
 
 jest.mock("../../utils/prisma", () => mockPrisma);
 
-const { ScheduledJob } = require("../../models/scheduledJob");
+const { ScheduledJob } = require("../../models/scheduledJob.ts");
 
 describe("ScheduledJob structured schedules", () => {
   beforeEach(() => jest.clearAllMocks());

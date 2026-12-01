@@ -3,9 +3,11 @@ const path = require("path");
 const { z } = require("zod");
 const { getType, getExtension } = require("mime");
 const { v4 } = require("uuid");
-const { PredefinedAgent } = require("../../models/predefinedAgent");
-const { PredefinedAgentSkill } = require("../../models/predefinedAgentSkill");
-const { PredefinedQuickTask } = require("../../models/predefinedQuickTask");
+const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
+const {
+  PredefinedAgentSkill,
+} = require("../../models/predefinedAgentSkill.ts");
+const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
 const { reqBody } = require("../../utils/http");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");

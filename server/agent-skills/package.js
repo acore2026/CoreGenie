@@ -304,6 +304,7 @@ async function applyPackageInput(stage, input, baseRoot = null) {
   );
 }
 
+/** @param {string | null} baseRoot */
 async function saveGlobalRevision(skillId, input, baseRoot = null) {
   const root = globalSkillsRoot();
   const stagingRoot = path.join(root, ".staging");
@@ -521,6 +522,7 @@ function personalRevisionRoot(ownerId, skillId, revision) {
   );
 }
 
+/** @param {string | null} baseRoot */
 async function savePersonalRevision(ownerId, skillId, input, baseRoot = null) {
   // Validate IDs before creating anything on disk.
   personalRevisionRoot(ownerId, skillId, "0".repeat(64));

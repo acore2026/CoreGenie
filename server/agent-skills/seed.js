@@ -146,7 +146,7 @@ async function seedRepositoryConfig() {
           }
         }
       }
-      await require("../models/predefinedQuickTask").migrateLegacy(client);
+      await require("../models/predefinedQuickTask.ts").migrateLegacy(client);
       const generalAssistantId = state.entries["agents/general-assistant"]?.id;
       if (generalAssistantId) {
         const existingDefault = await client.system_settings.findUnique({

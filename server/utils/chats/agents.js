@@ -1,6 +1,6 @@
 const { writeResponseChunk } = require("../helpers/chat/responses");
 const { Workspace } = require("../../models/workspace.ts");
-const { PredefinedAgent } = require("../../models/predefinedAgent");
+const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
 
 const { submitAgentRun } = require("../../agent-system/service");
 const { AgentSkillWhitelist } = require("../../models/agentSkillWhitelist.ts");

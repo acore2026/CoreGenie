@@ -6,7 +6,7 @@ const {
   userFromSession,
   multiUserMode,
 } = require("../../utils/http");
-const { SystemSettings } = require("../../models/systemSettings");
+const { SystemSettings } = require("../../models/systemSettings.ts");
 const { User } = require("../../models/user.ts");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
