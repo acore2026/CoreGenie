@@ -7,7 +7,7 @@ const {
   loadApiWorkspace,
   registerWorkspaceFileRoutes,
   safeWorkspaceEntryName,
-} = require("../../endpoints/workspaceFiles");
+} = require("../../endpoints/workspaceFiles.ts");
 const { Workspace } = require("../../models/workspace.ts");
 
 describe("developer workspace file API", () => {

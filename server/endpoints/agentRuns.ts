@@ -1,38 +1,38 @@
-const { AgentRun } = require("../models/agentRun.ts");
-const { AgentRunEvent } = require("../models/agentRunEvent.ts");
-const { AgentRunTask } = require("../models/agentRunTask.ts");
-const { AgentRunEvidence } = require("../models/agentRunEvidence.ts");
-const { AgentRunCommand } = require("../models/agentRunCommand.ts");
-const { AgentRunArtifact } = require("../models/agentRunArtifact.ts");
-const { normalizeExecution } = require("../models/agentToolExecution.ts");
-const prisma = require("../utils/prisma/index.ts").default;
-const { Workspace } = require("../models/workspace.ts");
-const { WorkspaceThread } = require("../models/workspaceThread.ts");
-const { User } = require("../models/user.ts");
-const {
-  reqBody,
-  userFromSession,
-  multiUserMode,
-} = require("../utils/http/index.ts");
-const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
-const {
+import { z } from "zod";
+import { typedHandler } from "../utils/http/typedHandler.ts";
+import { record } from "../agent-system/message.ts";
+import type { RunEvent } from "../agent-system/submission.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+import type { Router, Request, Response } from "express";
+import { AgentRun } from "../models/agentRun.ts";
+import { AgentRunEvent } from "../models/agentRunEvent.ts";
+import { AgentRunTask } from "../models/agentRunTask.ts";
+import { AgentRunEvidence } from "../models/agentRunEvidence.ts";
+import { AgentRunCommand } from "../models/agentRunCommand.ts";
+import { AgentRunArtifact } from "../models/agentRunArtifact.ts";
+import { normalizeExecution } from "../models/agentToolExecution.ts";
+import prisma from "../utils/prisma/index.ts";
+import { Workspace } from "../models/workspace.ts";
+import { WorkspaceThread } from "../models/workspaceThread.ts";
+import { User } from "../models/user.ts";
+import { userFromSession, multiUserMode } from "../utils/http/index.ts";
+import { validatedRequest } from "../utils/middleware/validatedRequest.ts";
+import {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected.ts");
-const {
+} from "../utils/middleware/multiUserProtected.ts";
+import {
   validWorkspaceSlug,
   validWorkspaceAndThreadSlug,
   manageWorkspaceThread,
-} = require("../utils/middleware/validWorkspace.ts");
-const { agentRunEventBus } = require("../agent-system/eventBus.ts");
-const { agentRunSupervisor } = require("../agent-system/supervisor.ts");
-const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
-const { submitAgentRun } = require("../agent-system/service.ts");
-const { agentTraceId } = require("../agent-system/observability.ts");
-const { isTransientPrismaError } = require("../utils/prismaRetry.ts");
-const {
-  canCollaborateOnThread,
-} = require("../utils/workspaceCollaboration.ts");
+} from "../utils/middleware/validWorkspace.ts";
+import { agentRunEventBus } from "../agent-system/eventBus.ts";
+import { agentRunSupervisor } from "../agent-system/supervisor.ts";
+import { AgentSkillWhitelist } from "../models/agentSkillWhitelist.ts";
+import { submitAgentRun } from "../agent-system/service.ts";
+import { agentTraceId } from "../agent-system/observability.ts";
+import { isTransientPrismaError } from "../utils/prismaRetry.ts";
+import { canCollaborateOnThread } from "../utils/workspaceCollaboration.ts";
 
 const ACTIVE_STATUSES = [
   "queued",
@@ -42,8 +42,8 @@ const ACTIVE_STATUSES = [
 ];
 
 async function authorizedRun(
-  request,
-  response,
+  request: Request,
+  response: Response,
   { requireManage = false } = {}
 ) {
   const run = await AgentRun.get(request.params.runId);
@@ -66,6 +66,7 @@ async function authorizedRun(
   if (requireManage) {
     if (access === "public_readonly") return null;
     if (
+      run.thread_id &&
       canCollaborateOnThread(user, workspace, {
         id: run.thread_id,
         workspace_id: run.workspace_id,
@@ -91,9 +92,9 @@ async function authorizedRun(
   return run;
 }
 
-function sanitizeEvaluation(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const bounded = (field, maxLength = 128) => {
+function sanitizeEvaluation(value: unknown) {
+  if (!record(value)) return null;
+  const bounded = (field: string, maxLength = 128) => {
     const normalized = String(value[field] || "").trim();
     return normalized ? normalized.slice(0, maxLength) : null;
   };
@@ -108,65 +109,90 @@ function sanitizeEvaluation(value) {
     : null;
 }
 
-async function createRun(request, response) {
-  const body = reqBody(request);
-  const prompt = String(body?.message || body?.prompt || "").trim();
-  if (!prompt)
-    return response.status(400).json({ error: "Message is required." });
-  const developerApi = Boolean(response.locals.apiKey);
-  const user = developerApi ? null : await userFromSession(request, response);
-  const workspace = response.locals.workspace;
-  const thread = response.locals.thread || null;
-  const evaluation = sanitizeEvaluation(body?.evaluation);
-  const approvalMode = developerApi
-    ? "always_allow"
-    : body?.approvalMode || (await AgentSkillWhitelist.getApprovalMode());
-  if (
-    !developerApi &&
-    multiUserMode(response) &&
-    !(await User.canSendChat(user))
-  )
-    return response.status(429).json({ error: "Daily chat quota reached." });
+const id = z.coerce.number().int().positive().nullish();
+const createRun = typedHandler(
+  {
+    body: z.object({
+      message: z.string().optional(),
+      prompt: z.string().optional(),
+      agentId: id,
+      predefinedAgentId: id,
+      mode: z.string().optional(),
+      approvalMode: z.enum(["ask", "always_allow"]).optional(),
+      attachments: z
+        .array(
+          z.looseObject({
+            mime: z.string().optional(),
+            name: z.string().optional(),
+            contentString: z.string().optional(),
+          })
+        )
+        .optional(),
+      evaluation: z.record(z.string(), z.unknown()).nullish(),
+      maxToolCalls: z.coerce.number().optional(),
+      maxRuntimeMs: z.coerce.number().optional(),
+      maxModelCallsPerTask: z.coerce.number().optional(),
+    }),
+  },
+  async ({ raw: request, body }, response) => {
+    const prompt = String(body?.message || body?.prompt || "").trim();
+    if (!prompt)
+      return response.status(400).json({ error: "Message is required." });
+    const developerApi = Boolean(response.locals.apiKey);
+    const user = developerApi ? null : await userFromSession(request, response);
+    const workspace = response.locals.workspace;
+    const thread = response.locals.thread || null;
+    const evaluation = sanitizeEvaluation(body?.evaluation);
+    const approvalMode = developerApi
+      ? "always_allow"
+      : body?.approvalMode || (await AgentSkillWhitelist.getApprovalMode());
+    if (
+      !developerApi &&
+      multiUserMode(response) &&
+      !(await User.canSendChat(user))
+    )
+      return response.status(429).json({ error: "Daily chat quota reached." });
 
-  try {
-    const run = await submitAgentRun({
-      workspace,
-      thread,
-      user,
-      agentId: body?.predefinedAgentId || body?.agentId || null,
-      source: evaluation ? "evaluation" : developerApi ? "api" : "workspace",
-      mode: body?.mode || workspace.chatMode || "automatic",
-      prompt,
-      attachments: Array.isArray(body?.attachments) ? body.attachments : [],
-      configuration: {
-        approvalMode,
-        maxToolCalls: Math.min(Number(body?.maxToolCalls) || 10_000, 10_000),
-        ...(body?.maxRuntimeMs
-          ? { maxRuntimeMs: Number(body.maxRuntimeMs) }
-          : {}),
-        ...(body?.maxModelCallsPerTask
-          ? { maxModelCallsPerTask: Number(body.maxModelCallsPerTask) }
-          : {}),
-        ...(evaluation ? { evaluation } : {}),
-      },
-    });
-    return response.status(202).json({ run });
-  } catch (error) {
-    if (error.code === "AGENT_RUN_ACTIVE")
-      return response
-        .status(409)
-        .json({ error: error.message, run: error.run });
-    throw error;
+    try {
+      const run = await submitAgentRun({
+        workspace,
+        thread,
+        user,
+        agentId: body?.predefinedAgentId || body?.agentId || null,
+        source: evaluation ? "evaluation" : developerApi ? "api" : "workspace",
+        mode: body?.mode || workspace.chatMode || "automatic",
+        prompt,
+        attachments: Array.isArray(body?.attachments) ? body.attachments : [],
+        configuration: {
+          approvalMode,
+          maxToolCalls: Math.min(Number(body?.maxToolCalls) || 10_000, 10_000),
+          ...(body?.maxRuntimeMs
+            ? { maxRuntimeMs: Number(body.maxRuntimeMs) }
+            : {}),
+          ...(body?.maxModelCallsPerTask
+            ? { maxModelCallsPerTask: Number(body.maxModelCallsPerTask) }
+            : {}),
+          ...(evaluation ? { evaluation } : {}),
+        },
+      });
+      return response.status(202).json({ run });
+    } catch (error) {
+      if (record(error) && error.code === "AGENT_RUN_ACTIVE")
+        return response
+          .status(409)
+          .json({ error: errorMessage(error), run: error.run });
+      throw error;
+    }
   }
-}
+);
 
-function sendSSE(response, event) {
+function sendSSE(response: Response, event: RunEvent) {
   response.write(`id: ${event.id}\n`);
   response.write(`event: ${event.type}\n`);
   response.write(`data: ${JSON.stringify(event)}\n\n`);
 }
 
-async function streamEvents(request, response) {
+async function streamEvents(request: Request, response: Response) {
   const run = await authorizedRun(request, response);
   if (!run) return response.status(404).json({ error: "Agent run not found." });
 
@@ -179,7 +205,7 @@ async function streamEvents(request, response) {
   let cursor = Number(
     request.headers["last-event-id"] || request.query.after || 0
   );
-  const pending = [];
+  const pending: RunEvent[] = [];
   let replaying = true;
   const unsubscribe = agentRunEventBus.subscribe(run.id, (event) => {
     if (event.id <= cursor) return;
@@ -187,7 +213,12 @@ async function streamEvents(request, response) {
     else {
       sendSSE(response, event);
       cursor = event.id;
-      if (AgentRun.isTerminal(event.payload?.status)) cleanup();
+      if (
+        record(event.payload) &&
+        typeof event.payload.status === "string" &&
+        AgentRun.isTerminal(event.payload.status)
+      )
+        cleanup();
     }
   });
   const heartbeat = setInterval(
@@ -212,10 +243,10 @@ async function streamEvents(request, response) {
     cursor = event.id;
   }
   const current = await AgentRun.get(run.id);
-  if (AgentRun.isTerminal(current?.status)) cleanup();
+  if (!current || AgentRun.isTerminal(current.status)) cleanup();
 }
 
-async function activeRun(request, response) {
+async function activeRun(request: Request, response: Response) {
   const user = await userFromSession(request, response);
   const workspace = response.locals.workspace;
   const thread = response.locals.thread || null;
@@ -230,7 +261,7 @@ async function activeRun(request, response) {
   });
 }
 
-async function snapshotRun(request, response) {
+async function snapshotRun(request: Request, response: Response) {
   const run = await authorizedRun(request, response);
   if (!run) return response.status(404).json({ error: "Agent run not found." });
   const railView = request.query.view === "rail";
@@ -288,12 +319,25 @@ async function snapshotRun(request, response) {
   });
 }
 
-async function handleCommandRun(request, response) {
+const commandSchema = z.looseObject({
+  type: z.string(),
+  commandId: z.string().optional(),
+  taskId: z.string().optional(),
+  requestId: z.string().optional(),
+  approved: z.boolean().optional(),
+  skipped: z.boolean().optional(),
+  answers: z.array(z.unknown()).optional(),
+});
+async function handleCommandRun(
+  request: Request,
+  response: Response,
+  command: z.infer<typeof commandSchema>
+) {
   const run = await authorizedRun(request, response, {
     requireManage: true,
   });
   if (!run) return response.status(404).json({ error: "Agent run not found." });
-  const command = reqBody(request);
+
   const commandType = command?.type === "cancel" ? "run.cancel" : command?.type;
   const persistedCommand = await AgentRunCommand.create({
     id: command?.commandId,
@@ -302,6 +346,7 @@ async function handleCommandRun(request, response) {
     type: commandType || "unknown",
     payload: command,
   });
+  if (!persistedCommand) throw new Error("Failed to persist Agent command.");
   if (persistedCommand.status === "completed")
     return response.status(202).json({
       success: true,
@@ -323,10 +368,12 @@ async function handleCommandRun(request, response) {
     const approval = events
       .filter((event) => event.type === "approval.requested")
       .at(-1);
-    const actionCount = Math.max(
-      approval?.payload?.actionRequests?.length || 1,
-      1
-    );
+    const requests = record(approval?.payload)
+      ? approval.payload.actionRequests
+      : null;
+    const actionCount = Array.isArray(requests)
+      ? Math.max(requests.length, 1)
+      : 1;
     const resumed = await AgentRun.update(
       run.id,
       {
@@ -390,7 +437,7 @@ async function handleCommandRun(request, response) {
     return response.status(202).json({ success: true });
   }
   if (["task.cancel", "task.skip"].includes(commandType)) {
-    const task = await AgentRunTask.get(command.taskId);
+    const task = command.taskId ? await AgentRunTask.get(command.taskId) : null;
     if (!task || task.run_id !== run.id)
       return response.status(404).json({ error: "Agent task not found." });
     if (["completed", "failed", "cancelled", "skipped"].includes(task.status))
@@ -419,21 +466,24 @@ async function handleCommandRun(request, response) {
     .json({ error: "This run is not waiting for that command." });
 }
 
-async function commandRun(request, response) {
-  try {
-    return await handleCommandRun(request, response);
-  } catch (error) {
-    console.error(`[AgentRunCommand] ${error.message}`);
-    if (response.headersSent) return;
-    return response.status(isTransientPrismaError(error) ? 503 : 500).json({
-      error: isTransientPrismaError(error)
-        ? "Agent command storage is busy. Please retry."
-        : "Agent command failed.",
-    });
+const commandRun = typedHandler(
+  { body: commandSchema },
+  async ({ raw: request, body }, response) => {
+    try {
+      return await handleCommandRun(request, response, body);
+    } catch (error) {
+      console.error(`[AgentRunCommand] ${errorMessage(error)}`);
+      if (response.headersSent) return;
+      return response.status(isTransientPrismaError(error) ? 503 : 500).json({
+        error: isTransientPrismaError(error)
+          ? "Agent command storage is busy. Please retry."
+          : "Agent command failed.",
+      });
+    }
   }
-}
+);
 
-function agentRunEndpoints(app) {
+function agentRunEndpoints(app: Router) {
   if (!app) return;
   app.post(
     "/workspace/:slug/agent-runs",
@@ -469,7 +519,7 @@ function agentRunEndpoints(app) {
   );
 }
 
-module.exports = {
+export {
   agentRunEndpoints,
   ACTIVE_STATUSES,
   authorizedRun,

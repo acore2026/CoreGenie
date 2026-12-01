@@ -1,18 +1,22 @@
-const { Workspace } = require("../../../models/workspace.ts");
-const { WorkspaceThread } = require("../../../models/workspaceThread.ts");
-const { PredefinedAgent } = require("../../../models/predefinedAgent.ts");
-const {
-  PredefinedAgentSkill,
-} = require("../../../models/predefinedAgentSkill.ts");
-const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
-const {
+import type { Router, Request, Response, NextFunction } from "express";
+import { seedBuiltinSkills } from "../../../agent-skills/seed.ts";
+import { Workspace } from "../../../models/workspace.ts";
+import { WorkspaceThread } from "../../../models/workspaceThread.ts";
+import { PredefinedAgent } from "../../../models/predefinedAgent.ts";
+import { PredefinedAgentSkill } from "../../../models/predefinedAgentSkill.ts";
+import { validApiKey } from "../../../utils/middleware/validApiKey.ts";
+import {
   commandRun,
   createRun,
   snapshotRun,
   streamEvents,
-} = require("../../agentRuns");
+} from "../../agentRuns.ts";
 
-async function loadApiConversation(request, response, next) {
+async function loadApiConversation(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const workspace = await Workspace.get({ slug: String(request.params.slug) });
   if (!workspace)
     return response.status(404).json({ error: "Workspace not found." });
@@ -32,30 +36,34 @@ async function loadApiConversation(request, response, next) {
   next();
 }
 
-async function listAgents(_request, response) {
-  await require("../../../agent-skills/seed.ts").seedBuiltinSkills();
+async function listAgents(_request: Request, response: Response) {
+  await seedBuiltinSkills();
   const [agents, defaultAgentId] = await Promise.all([
     PredefinedAgent.all({ enabledOnly: true, rosterOnly: true }),
     PredefinedAgent.defaultId(),
   ]);
   const safeAgents = await Promise.all(
-    agents.map(async (agent) => {
-      const skills = await PredefinedAgentSkill.whereIds(agent.skillIds || []);
-      return {
-        id: agent.id,
-        name: agent.name,
-        description: agent.description,
-        default: agent.id === defaultAgentId,
-        runtime: agent.runtimeKey,
-        skillNames: skills.map((skill) => skill.name),
-        attachmentMode: agent.runtimeConfig?.attachmentMode || "parsed",
-      };
-    })
+    agents
+      .filter((agent) => agent !== null)
+      .map(async (agent) => {
+        const skills = await PredefinedAgentSkill.whereIds(
+          agent.skillIds || []
+        );
+        return {
+          id: agent.id,
+          name: agent.name,
+          description: agent.description,
+          default: agent.id === defaultAgentId,
+          runtime: agent.runtimeKey,
+          skillNames: skills.map((skill) => skill.name),
+          attachmentMode: agent.runtimeConfig?.attachmentMode || "parsed",
+        };
+      })
   );
   return response.status(200).json({ agents: safeAgents, defaultAgentId });
 }
 
-function apiAgentEndpoints(app) {
+function apiAgentEndpoints(app: Router) {
   if (!app) return;
   app.get("/v1/agents", [validApiKey], listAgents);
   app.post(
@@ -73,4 +81,4 @@ function apiAgentEndpoints(app) {
   app.post("/v1/agent-runs/:runId/commands", [validApiKey], commandRun);
 }
 
-module.exports = { apiAgentEndpoints, listAgents, loadApiConversation };
+export { apiAgentEndpoints, listAgents, loadApiConversation };

@@ -56,7 +56,7 @@ const {
   sanitizeEvaluation,
   snapshotRun,
   authorizedRun,
-} = require("../../endpoints/agentRuns");
+} = require("../../endpoints/agentRuns.ts");
 
 describe("public workspace run visibility", () => {
   const { Workspace } = require("../../models/workspace.ts");

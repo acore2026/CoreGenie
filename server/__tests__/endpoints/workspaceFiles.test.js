@@ -3,7 +3,7 @@ const {
   safeWorkspaceFileName,
   isInboxFilePath,
   isRemovableUploadPath,
-} = require("../../endpoints/workspaceFiles");
+} = require("../../endpoints/workspaceFiles.ts");
 
 describe("workspace files", () => {
   it("normalizes filenames while preserving supported file types", () => {

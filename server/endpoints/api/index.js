@@ -7,8 +7,8 @@ const { apiWorkspaceEndpoints } = require("./workspace");
 const { apiWorkspaceThreadEndpoints } = require("./workspaceThread");
 const { apiUserManagementEndpoints } = require("./userManagement");
 const { apiOpenAICompatibleEndpoints } = require("./openai");
-const { apiAgentEndpoints } = require("./agents");
-const { apiWorkspaceFileEndpoints } = require("../workspaceFiles");
+const { apiAgentEndpoints } = require("./agents/index.ts");
+const { apiWorkspaceFileEndpoints } = require("../workspaceFiles.ts");
 
 // All endpoints must be documented and pass through the validApiKey Middleware.
 // How to JSDoc an endpoint

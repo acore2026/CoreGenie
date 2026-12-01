@@ -24,7 +24,7 @@ const { extensionEndpoints } = require("./endpoints/extensions/index.ts");
 const { bootHTTP, bootSSL } = require("./utils/boot/index.ts");
 const { workspaceThreadEndpoints } = require("./endpoints/workspaceThreads.ts");
 const { documentEndpoints } = require("./endpoints/document.ts");
-const { agentRunEndpoints } = require("./endpoints/agentRuns");
+const { agentRunEndpoints } = require("./endpoints/agentRuns.ts");
 const {
   agentSkillWhitelistEndpoints,
 } = require("./endpoints/agentSkillWhitelist.ts");
@@ -38,7 +38,7 @@ const {
 } = require("./endpoints/workspaceScheduledJobs.ts");
 const { memoryEndpoints } = require("./endpoints/memory.ts");
 const { publicChatShareEndpoints } = require("./endpoints/publicChatShare.ts");
-const { workspaceFileEndpoints } = require("./endpoints/workspaceFiles");
+const { workspaceFileEndpoints } = require("./endpoints/workspaceFiles.ts");
 const { predefinedAgentEndpoints } = require("./endpoints/predefinedAgents/index.ts");
 const { workspaceSkillEndpoints } = require("./endpoints/agentSkills.ts");
 const { agentFeedbackEndpoints } = require("./endpoints/agentFeedback.ts");

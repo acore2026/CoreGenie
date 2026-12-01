@@ -14,7 +14,7 @@ jest.mock("../../models/predefinedAgentSkill.ts", () => ({
 
 const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
 const { PredefinedAgentSkill } = require("../../models/predefinedAgentSkill.ts");
-const { listAgents } = require("../../endpoints/api/agents");
+const { listAgents } = require("../../endpoints/api/agents/index.ts");
 
 describe("developer Agent catalog", () => {
   it("returns only safe Agent metadata and Skill names", async () => {
