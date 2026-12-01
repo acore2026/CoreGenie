@@ -15,7 +15,7 @@ const {
   traceAttributes,
   withAgentToolTrace,
   withLangfuseModel,
-} = require("../../agent-system/observability");
+} = require("../../agent-system/observability.ts");
 
 describe("Langfuse Agent observability", () => {
   it("stays disabled until both credentials are configured", () => {

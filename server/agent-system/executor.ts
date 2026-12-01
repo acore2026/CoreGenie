@@ -21,7 +21,7 @@ import { publicationOutput } from "../tools/knowledge.ts";
 import { filesystem } from "../services/workspaceFiles/manager.ts";
 import { resolveAgent } from "../resources/agents.ts";
 import { normalizedHistory } from "./message.ts";
-import { withAgentTrace } from "./observability.js";
+import { withAgentTrace } from "./observability.ts";
 import { requireRuntime } from "./runtimes/registry.ts";
 import { consumeGraphStream } from "./runtimes/stream.ts";
 import { deleteCheckpointThread } from "./checkpointer.ts";

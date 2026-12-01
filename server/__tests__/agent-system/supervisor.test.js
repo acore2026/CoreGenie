@@ -23,7 +23,7 @@ jest.mock("../../agent-system/executor.ts", () => ({
   executeAgentRun: jest.fn(),
   persistFailedAgentRun: jest.fn(),
 }));
-jest.mock("../../agent-system/observability", () => ({
+jest.mock("../../agent-system/observability.ts", () => ({
   flushLangfuse: jest.fn().mockResolvedValue(null),
 }));
 jest.mock("../../agent-system/checkpointer.ts", () => ({

@@ -1,8 +1,21 @@
-const crypto = require("crypto");
-const {
-  LLMPerformanceMonitor,
-} = require("../utils/helpers/chat/LLMPerformanceMonitor.ts");
-const { version: packageVersion } = require("../package.json");
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { serverRoot } from "../utils/paths.mts";
+import { record } from "./message.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+import type { ToolRun } from "../tools/context.ts";
+import type { RunnableConfig } from "@langchain/core/runnables";
+import type { LLMResult } from "@langchain/core/outputs";
+import type { NodeSDK } from "@opentelemetry/sdk-node";
+import type { SpanExporter, ReadableSpan } from "@opentelemetry/sdk-trace-base";
+import type { LangfuseSpanProcessor } from "@langfuse/otel" with {
+  "resolution-mode": "import",
+};
+import crypto from "node:crypto";
+import { LLMPerformanceMonitor } from "../utils/helpers/chat/LLMPerformanceMonitor.ts";
+const { version: packageVersion } = JSON.parse(
+  readFileSync(path.join(serverRoot, "package.json"), "utf8")
+);
 
 const LOG_PREFIX = "\x1b[36m[Langfuse]\x1b[0m";
 const REDACTED = "[REDACTED]";
@@ -22,16 +35,26 @@ const NOISY_LANGCHAIN_SPANS = new Set([
   "ModelCallLimitMiddleware.before_model",
 ]);
 
-let runtime = null;
-let initialized = false;
+type Configuration = ReturnType<typeof langfuseConfiguration>;
+let runtime: {
+  configuration: Configuration;
+  processor: LangfuseSpanProcessor;
+  sdk: NodeSDK;
+} | null = null;
+let initialization: ReturnType<typeof startTracing> | undefined;
 let shutdownRegistered = false;
 
-function envBoolean(value, fallback = false) {
+function envBoolean(value: unknown, fallback = false) {
   if (value === undefined || value === null || value === "") return fallback;
   return !["0", "false", "no", "off"].includes(String(value).toLowerCase());
 }
 
-function numberBetween(value, fallback, minimum, maximum) {
+function numberBetween(
+  value: unknown,
+  fallback: number,
+  minimum: number,
+  maximum: number
+) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < minimum || parsed > maximum)
     return fallback;
@@ -42,7 +65,7 @@ function normalizedBaseUrl(value = DEFAULT_LANGFUSE_BASE_URL) {
   return String(value || DEFAULT_LANGFUSE_BASE_URL).replace(/\/+$/, "");
 }
 
-function noProxyMatches(url, noProxy = "") {
+function noProxyMatches(url: string, noProxy = "") {
   const target = new URL(url);
   const hostname = target.hostname.toLowerCase();
   const port = target.port || (target.protocol === "https:" ? "443" : "80");
@@ -59,7 +82,7 @@ function noProxyMatches(url, noProxy = "") {
     });
 }
 
-function resolveProxyUrl(baseUrl, environment = process.env) {
+function resolveProxyUrl(baseUrl: string, environment = process.env) {
   if (
     noProxyMatches(baseUrl, environment.NO_PROXY || environment.no_proxy || "")
   )
@@ -74,11 +97,14 @@ function resolveProxyUrl(baseUrl, environment = process.env) {
   );
 }
 
-function isDataUri(value) {
+function isDataUri(value: string) {
   return /^data:[^;,]+(?:;[^,]*)?,/i.test(value);
 }
 
-function transformValue(value, { redact = false, key = "" } = {}) {
+function transformValue(
+  value: unknown,
+  { redact = false, key = "" } = {}
+): unknown {
   if (typeof value === "string") {
     if (isDataUri(value)) return MEDIA_OMITTED;
     if (!redact) return value;
@@ -106,7 +132,7 @@ function transformValue(value, { redact = false, key = "" } = {}) {
   }
   if (Array.isArray(value))
     return value.map((entry) => transformValue(entry, { redact, key }));
-  if (value && typeof value === "object")
+  if (record(value))
     return Object.fromEntries(
       Object.entries(value).map(([entryKey, entry]) => [
         entryKey,
@@ -116,7 +142,7 @@ function transformValue(value, { redact = false, key = "" } = {}) {
   return value;
 }
 
-function maskTraceData(data, { captureContent = true } = {}) {
+function maskTraceData(data: unknown, { captureContent = true } = {}) {
   if (typeof data !== "string")
     return transformValue(data, { redact: !captureContent });
   try {
@@ -150,11 +176,14 @@ function langfuseConfiguration(environment = process.env) {
   };
 }
 
-function createProxyExporter(configuration) {
-  const {
-    OTLPTraceExporter,
-  } = require("@opentelemetry/exporter-trace-otlp-http");
-  const { HttpsProxyAgent } = require("https-proxy-agent");
+async function createProxyExporter(
+  configuration: Configuration,
+  proxyUrl: string
+): Promise<SpanExporter> {
+  const [{ OTLPTraceExporter }, { HttpsProxyAgent }] = await Promise.all([
+    import("@opentelemetry/exporter-trace-otlp-http"),
+    import("https-proxy-agent"),
+  ]);
   const authorization = Buffer.from(
     `${configuration.publicKey}:${configuration.secretKey}`
   ).toString("base64");
@@ -162,11 +191,11 @@ function createProxyExporter(configuration) {
     url: `${configuration.baseUrl}/api/public/otel/v1/traces`,
     headers: {
       Authorization: `Basic ${authorization}`,
-      "x-langfuse-public-key": configuration.publicKey,
+      "x-langfuse-public-key": configuration.publicKey ?? "",
       "x-langfuse-sdk-name": "anythingllm",
     },
     timeoutMillis: configuration.timeoutSeconds * 1_000,
-    httpAgentOptions: () => new HttpsProxyAgent(configuration.proxyUrl),
+    httpAgentOptions: () => new HttpsProxyAgent(proxyUrl),
   });
   return {
     export(spans, callback) {
@@ -182,14 +211,19 @@ function createProxyExporter(configuration) {
   };
 }
 
-function shouldExportLangfuseSpan(otelSpan, defaultFilter) {
+function shouldExportLangfuseSpan(
+  otelSpan: ReadableSpan,
+  defaultFilter: (span: ReadableSpan) => boolean
+) {
   if (NOISY_LANGCHAIN_SPANS.has(otelSpan?.name)) return false;
   return defaultFilter(otelSpan);
 }
 
 function initializeLangfuse(environment = process.env) {
-  if (initialized) return runtime;
-  initialized = true;
+  return (initialization ??= startTracing(environment));
+}
+
+async function startTracing(environment: NodeJS.ProcessEnv) {
   const configuration = langfuseConfiguration(environment);
   if (!configuration.enabled) {
     console.log(`${LOG_PREFIX} Agent tracing disabled.`);
@@ -197,14 +231,15 @@ function initializeLangfuse(environment = process.env) {
   }
 
   try {
-    const { NodeSDK } = require("@opentelemetry/sdk-node");
-    const {
-      TraceIdRatioBasedSampler,
-    } = require("@opentelemetry/sdk-trace-base");
-    const {
-      LangfuseSpanProcessor,
-      isDefaultExportSpan,
-    } = require("@langfuse/otel");
+    const [
+      { NodeSDK },
+      { TraceIdRatioBasedSampler },
+      { LangfuseSpanProcessor, isDefaultExportSpan },
+    ] = await Promise.all([
+      import("@opentelemetry/sdk-node"),
+      import("@opentelemetry/sdk-trace-base"),
+      import("@langfuse/otel"),
+    ]);
     const processor = new LangfuseSpanProcessor({
       publicKey: configuration.publicKey,
       secretKey: configuration.secretKey,
@@ -213,7 +248,7 @@ function initializeLangfuse(environment = process.env) {
       environment: configuration.environment,
       release: configuration.release,
       exporter: configuration.proxyUrl
-        ? createProxyExporter(configuration)
+        ? await createProxyExporter(configuration, configuration.proxyUrl)
         : undefined,
       mask: ({ data }) =>
         maskTraceData(data, {
@@ -248,7 +283,9 @@ function initializeLangfuse(environment = process.env) {
     );
     return runtime;
   } catch (error) {
-    console.error(`${LOG_PREFIX} Initialization failed: ${error.message}`);
+    console.error(
+      `${LOG_PREFIX} Initialization failed: ${errorMessage(error)}`
+    );
     runtime = null;
     return null;
   }
@@ -258,7 +295,7 @@ function langfuseEnabled() {
   return Boolean(runtime);
 }
 
-function compactIdentifier(value, prefix) {
+function compactIdentifier(value: unknown, prefix: string) {
   const normalized = String(value || "anonymous")
     .replace(/[^\x20-\x7E]/g, "_")
     .slice(0, 1_000);
@@ -267,9 +304,9 @@ function compactIdentifier(value, prefix) {
   return `${prefix}:sha256:${crypto.createHash("sha256").update(candidate).digest("hex")}`;
 }
 
-function stableSerialize(value) {
+function stableSerialize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stableSerialize);
-  if (value && typeof value === "object")
+  if (record(value))
     return Object.fromEntries(
       Object.keys(value)
         .sort()
@@ -278,7 +315,7 @@ function stableSerialize(value) {
   return value;
 }
 
-function agentConfigRevision(runtimeSnapshot = {}) {
+function agentConfigRevision(runtimeSnapshot: Record<string, unknown> = {}) {
   const comparable = {
     agent: runtimeSnapshot.agent || null,
     provider: runtimeSnapshot.provider || null,
@@ -292,12 +329,12 @@ function agentConfigRevision(runtimeSnapshot = {}) {
     .digest("hex");
 }
 
-async function agentTraceId(runId) {
-  const { createTraceId } = require("@langfuse/tracing");
+async function agentTraceId(runId: string) {
+  const { createTraceId } = await import("@langfuse/tracing");
   return createTraceId(`anythingllm-agent-run:${runId}`);
 }
 
-function traceAttributes(run) {
+function traceAttributes(run: ToolRun) {
   const apiSessionId = run.configuration?.apiSessionId;
   const conversation = apiSessionId
     ? `api:${apiSessionId}:workspace:${run.workspace_id}:user:${run.user_id || "anonymous"}`
@@ -309,15 +346,19 @@ function traceAttributes(run) {
     : run.configuration?.resume
       ? "resume"
       : "initial";
-  const skills = Array.isArray(run.runtimeSnapshot?.agent?.skills)
-    ? run.runtimeSnapshot.agent.skills
-    : [];
+  const agent = run.runtimeSnapshot?.agent;
+  const skills =
+    record(agent) && Array.isArray(agent.skills)
+      ? agent.skills.filter(record)
+      : [];
   const skillNames = skills
     .map((skill) => String(skill?.name || "").trim())
     .filter(Boolean);
   const is3gppReview = skillNames.includes("3gpp-review");
   const configRevision = agentConfigRevision(run.runtimeSnapshot);
-  const evaluation = run.configuration?.evaluation || null;
+  const evaluation = record(run.configuration?.evaluation)
+    ? run.configuration.evaluation
+    : null;
   return {
     userId: compactIdentifier(run.user_id || "anonymous", "user"),
     sessionId: compactIdentifier(conversation, "conversation"),
@@ -373,7 +414,7 @@ function traceAttributes(run) {
   };
 }
 
-function stringContent(value) {
+function stringContent(value: unknown): string {
   if (typeof value === "string") return value;
   if (value === null || value === undefined) return "";
   try {
@@ -383,7 +424,7 @@ function stringContent(value) {
   }
 }
 
-function hasReportedTokenUsage(output) {
+function hasReportedTokenUsage(output: LLMResult) {
   const tokenUsage = output?.llmOutput?.tokenUsage;
   if (
     tokenUsage &&
@@ -394,7 +435,8 @@ function hasReportedTokenUsage(output) {
     return true;
   return (output?.generations || []).some((group) =>
     (group || []).some((generation) => {
-      const usage = generation?.message?.usage_metadata;
+      const message = "message" in generation ? generation.message : null;
+      const usage = record(message) ? message.usage_metadata : null;
       return (
         usage &&
         Object.values(usage).some(
@@ -405,14 +447,23 @@ function hasReportedTokenUsage(output) {
   );
 }
 
-function estimateTokenUsage(inputs = [], output = null) {
+function estimateTokenUsage(
+  inputs: unknown[] = [],
+  output: LLMResult | null = null
+) {
   const promptTokens = LLMPerformanceMonitor.countTokens(
     inputs.map((content) => ({ content: stringContent(content) }))
   );
   const completionText = (output?.generations || [])
     .flatMap((group) => group || [])
     .map((generation) =>
-      stringContent(generation?.message?.content ?? generation?.text ?? "")
+      stringContent(
+        ("message" in generation && record(generation.message)
+          ? generation.message.content
+          : null) ??
+          generation?.text ??
+          ""
+      )
     )
     .join("\n");
   const completionTokens = LLMPerformanceMonitor.countTokens([
@@ -425,17 +476,20 @@ function estimateTokenUsage(inputs = [], output = null) {
   };
 }
 
-function rootInput(run) {
+function rootInput(run: ToolRun) {
   return {
     prompt: run.prompt,
-    attachments: (run.attachments || []).map((attachment) => ({
+    attachments: (Array.isArray(run.attachments)
+      ? run.attachments.filter(record)
+      : []
+    ).map((attachment) => ({
       name: attachment?.name || attachment?.filename || null,
       type: attachment?.mime || attachment?.type || null,
     })),
   };
 }
 
-function subagentObservationName(input) {
+function subagentObservationName(input: unknown) {
   try {
     const parsed = typeof input === "string" ? JSON.parse(input) : input;
     const agentId = parsed?.agent_id;
@@ -445,10 +499,9 @@ function subagentObservationName(input) {
   }
 }
 
-function compactAgentToolOutput(result) {
-  if (!result || typeof result !== "object") return result;
-  const data =
-    result.data && typeof result.data === "object" ? result.data : {};
+function compactAgentToolOutput(result: unknown) {
+  if (!record(result)) return result;
+  const data = record(result.data) ? result.data : {};
   const usefulData = Object.fromEntries(
     [
       "name",
@@ -480,19 +533,25 @@ function compactAgentToolOutput(result) {
 }
 
 function withLangfuseModel(
-  extraParams,
-  metadata,
-  serializedModel = null,
-  fallbackModel = null
+  extraParams: Record<string, unknown> | undefined,
+  metadata: Record<string, unknown> | undefined,
+  serializedModel: unknown = null,
+  fallbackModel: unknown = null
 ) {
-  const invocationParams = extraParams?.invocation_params || {};
+  const invocationParams = record(extraParams?.invocation_params)
+    ? extraParams.invocation_params
+    : {};
+  const kwargs =
+    record(serializedModel) && record(serializedModel.kwargs)
+      ? serializedModel.kwargs
+      : {};
   const model =
     invocationParams.model ||
     invocationParams.model_name ||
     metadata?.ls_model_name ||
-    serializedModel?.kwargs?.model ||
-    serializedModel?.kwargs?.modelName ||
-    serializedModel?.kwargs?.model_name ||
+    kwargs.model ||
+    kwargs.modelName ||
+    kwargs.model_name ||
     fallbackModel;
   if (!model) return extraParams;
   return {
@@ -501,51 +560,65 @@ function withLangfuseModel(
   };
 }
 
-function ensureLangfuseResponseModel(output, model) {
+function ensureLangfuseResponseModel(output: LLMResult, model: unknown) {
   if (!model) return output;
   const generation = output?.generations?.at?.(-1)?.at?.(-1);
-  const message = generation?.message;
-  if (!message) return output;
+  const message =
+    generation && "message" in generation ? generation.message : null;
+  if (!record(message)) return output;
+  const metadata = record(message.response_metadata)
+    ? message.response_metadata
+    : {};
   message.response_metadata = {
-    ...(message.response_metadata || {}),
-    model_name: message.response_metadata?.model_name || model,
+    ...metadata,
+    model_name: metadata.model_name || model,
   };
   return output;
 }
 
-function createAgentCallbackHandler({
+async function createAgentCallbackHandler({
   defaultModel = null,
   roleModels = {},
-} = {}) {
-  const { CallbackHandler } = require("@langfuse/langchain");
-  const { startActiveObservation } = require("@langfuse/tracing");
+}: { defaultModel?: unknown; roleModels?: Record<string, unknown> } = {}) {
+  const { CallbackHandler } = await import("@langfuse/langchain");
+  type Handler = InstanceType<typeof CallbackHandler>;
+  const { startActiveObservation } = await import("@langfuse/tracing");
 
   return new (class AgentCallbackHandler extends CallbackHandler {
-    tokenInputs = new Map();
+    // Langfuse tracks callback parents in runMap. Sharing it keeps delegated spans nested.
+    tokenInputs = new Map<
+      string,
+      { inputs: unknown[]; metadata: Record<string, unknown>; model: unknown }
+    >();
 
     async handleChatModelStart(
-      llm,
-      messages,
-      runId,
-      parentRunId,
-      extraParams,
-      tags,
-      metadata,
-      name
+      ...args: Parameters<Handler["handleChatModelStart"]>
     ) {
+      const [
+        llm,
+        messages,
+        runId,
+        parentRunId,
+        extraParams,
+        tags,
+        metadata,
+        name,
+      ] = args;
       const role = metadata?.role || (metadata?.taskId ? "worker" : null);
       const normalizedParams = withLangfuseModel(
         extraParams,
         metadata,
         llm,
-        roleModels?.[role] || defaultModel
+        (typeof role === "string" ? roleModels[role] : null) || defaultModel
       );
       this.tokenInputs.set(runId, {
         inputs: (messages || []).flatMap((group) =>
           (group || []).map((message) => message?.content ?? message)
         ),
         metadata: metadata || {},
-        model: normalizedParams?.invocation_params?.model,
+        model: record(normalizedParams?.invocation_params)
+          ? normalizedParams.invocation_params.model
+          : null,
       });
       return super.handleChatModelStart(
         llm,
@@ -559,27 +632,30 @@ function createAgentCallbackHandler({
       );
     }
 
-    async handleLLMStart(
-      llm,
-      prompts,
-      runId,
-      parentRunId,
-      extraParams,
-      tags,
-      metadata,
-      name
-    ) {
+    async handleLLMStart(...args: Parameters<Handler["handleLLMStart"]>) {
+      const [
+        llm,
+        prompts,
+        runId,
+        parentRunId,
+        extraParams,
+        tags,
+        metadata,
+        name,
+      ] = args;
       const role = metadata?.role || (metadata?.taskId ? "worker" : null);
       const normalizedParams = withLangfuseModel(
         extraParams,
         metadata,
         llm,
-        roleModels?.[role] || defaultModel
+        (typeof role === "string" ? roleModels[role] : null) || defaultModel
       );
       this.tokenInputs.set(runId, {
         inputs: prompts || [],
         metadata: metadata || {},
-        model: normalizedParams?.invocation_params?.model,
+        model: record(normalizedParams?.invocation_params)
+          ? normalizedParams.invocation_params.model
+          : null,
       });
       return super.handleLLMStart(
         llm,
@@ -593,7 +669,8 @@ function createAgentCallbackHandler({
       );
     }
 
-    async handleLLMEnd(output, runId, parentRunId) {
+    async handleLLMEnd(...args: Parameters<Handler["handleLLMEnd"]>) {
+      const [output, runId, parentRunId] = args;
       const captured = this.tokenInputs.get(runId);
       this.tokenInputs.delete(runId);
       ensureLangfuseResponseModel(output, captured?.model || defaultModel);
@@ -602,7 +679,7 @@ function createAgentCallbackHandler({
           ...(output.llmOutput || {}),
           tokenUsage: estimateTokenUsage(captured.inputs, output),
         };
-        this.runMap.get(runId)?.update({
+        this["runMap"].get(runId)?.update({
           metadata: {
             ...captured.metadata,
             usageEstimated: true,
@@ -613,15 +690,8 @@ function createAgentCallbackHandler({
       return super.handleLLMEnd(output, runId, parentRunId);
     }
 
-    async handleToolStart(
-      tool,
-      input,
-      runId,
-      parentRunId,
-      tags,
-      metadata,
-      name
-    ) {
+    async handleToolStart(...args: Parameters<Handler["handleToolStart"]>) {
+      const [tool, input, runId, parentRunId, tags, metadata, name] = args;
       const toolName = name ?? tool?.id?.at?.(-1)?.toString();
       if (toolName !== "call_agent")
         return super.handleToolStart(
@@ -636,7 +706,7 @@ function createAgentCallbackHandler({
 
       try {
         const parentSpanContext = parentRunId
-          ? this.runMap.get(parentRunId)?.otelSpan.spanContext()
+          ? this["runMap"].get(parentRunId)?.otelSpan.spanContext()
           : undefined;
         const observation = startActiveObservation(
           subagentObservationName(input),
@@ -653,26 +723,26 @@ function createAgentCallbackHandler({
           },
           { asType: "agent", parentSpanContext, endOnExit: false }
         );
-        this.runMap.set(runId, observation);
+        this["runMap"].set(runId, observation);
       } catch (error) {
         this.logger.debug(
-          error instanceof Error ? error.message : String(error)
+          error instanceof Error ? errorMessage(error) : String(error)
         );
       }
     }
   })();
 }
 
-async function withAgentTrace(run, operation) {
+async function withAgentTrace<
+  T extends { status: string; finalResponse?: string | null } | null,
+>(run: ToolRun, operation: (config: RunnableConfig) => Promise<T>) {
   if (!runtime) return operation({});
   let operationStarted = false;
   let operationResult;
   let operationError;
   try {
-    const {
-      propagateAttributes,
-      startActiveObservation,
-    } = require("@langfuse/tracing");
+    const { propagateAttributes, startActiveObservation } =
+      await import("@langfuse/tracing");
     const attributes = traceAttributes(run);
     const traceId = await agentTraceId(run.id);
     const parentSpanContext = {
@@ -699,9 +769,11 @@ async function withAgentTrace(run, operation) {
             version: attributes.version,
           },
           async () => {
-            const handler = createAgentCallbackHandler({
+            const handler = await createAgentCallbackHandler({
               defaultModel: run.runtimeSnapshot?.selectedModel || null,
-              roleModels: run.runtimeSnapshot?.roleModels || {},
+              roleModels: record(run.runtimeSnapshot?.roleModels)
+                ? run.runtimeSnapshot.roleModels
+                : {},
             });
             operationStarted = true;
             try {
@@ -723,8 +795,8 @@ async function withAgentTrace(run, operation) {
               operationError = error;
               observation.update({
                 level: "ERROR",
-                statusMessage: error.message,
-                output: { status: "failed", error: error.message },
+                statusMessage: errorMessage(error),
+                output: { status: "failed", error: errorMessage(error) },
               });
               throw error;
             }
@@ -737,18 +809,22 @@ async function withAgentTrace(run, operation) {
     if (operationStarted) {
       if (operationError) throw operationError;
       console.error(
-        `${LOG_PREFIX} Trace finalization failed: ${error.message}`
+        `${LOG_PREFIX} Trace finalization failed: ${errorMessage(error)}`
       );
       return operationResult;
     }
-    console.error(`${LOG_PREFIX} Trace setup failed: ${error.message}`);
+    console.error(`${LOG_PREFIX} Trace setup failed: ${errorMessage(error)}`);
     return operation({});
   }
 }
 
-async function withRetrieverTrace(name, input, operation) {
+async function withRetrieverTrace<T>(
+  name: string,
+  input: unknown,
+  operation: () => Promise<T>
+) {
   if (!runtime) return operation();
-  const { startActiveObservation } = require("@langfuse/tracing");
+  const { startActiveObservation } = await import("@langfuse/tracing");
   return startActiveObservation(
     name,
     async (observation) => {
@@ -757,13 +833,13 @@ async function withRetrieverTrace(name, input, operation) {
         const result = await operation();
         observation.update({
           output: result,
-          metadata: { resultCount: result?.length || 0 },
+          metadata: { resultCount: Array.isArray(result) ? result.length : 0 },
         });
         return result;
       } catch (error) {
         observation.update({
           level: "ERROR",
-          statusMessage: error.message,
+          statusMessage: errorMessage(error),
         });
         throw error;
       }
@@ -772,14 +848,16 @@ async function withRetrieverTrace(name, input, operation) {
   );
 }
 
-/** @param {string} name @param {{input?:unknown,metadata?:Record<string,unknown>}} options @param {Function} operation */
-async function withAgentStepTrace(
-  name,
-  { input = null, metadata = {} } = {},
-  operation
+async function withAgentStepTrace<T>(
+  name: string,
+  {
+    input = null,
+    metadata = {},
+  }: { input?: unknown; metadata?: Record<string, unknown> } = {},
+  operation: () => Promise<T>
 ) {
   if (!runtime) return operation();
-  const { startActiveObservation } = require("@langfuse/tracing");
+  const { startActiveObservation } = await import("@langfuse/tracing");
   return startActiveObservation(
     name,
     async (observation) => {
@@ -791,8 +869,8 @@ async function withAgentStepTrace(
       } catch (error) {
         observation.update({
           level: "ERROR",
-          statusMessage: error.message,
-          output: { error: error.message },
+          statusMessage: errorMessage(error),
+          output: { error: errorMessage(error) },
         });
         throw error;
       }
@@ -801,14 +879,16 @@ async function withAgentStepTrace(
   );
 }
 
-/** @param {string} name @param {{input?:unknown,metadata?:Record<string,unknown>}} options @param {Function} operation */
-async function withAgentToolTrace(
-  name,
-  { input = null, metadata = {} } = {},
-  operation
+async function withAgentToolTrace<T>(
+  name: string,
+  {
+    input = null,
+    metadata = {},
+  }: { input?: unknown; metadata?: Record<string, unknown> } = {},
+  operation: () => Promise<T>
 ) {
   if (!runtime) return operation();
-  const { startActiveObservation } = require("@langfuse/tracing");
+  const { startActiveObservation } = await import("@langfuse/tracing");
   return startActiveObservation(
     name,
     async (observation) => {
@@ -816,17 +896,19 @@ async function withAgentToolTrace(
       try {
         const result = await operation();
         observation.update({ output: compactAgentToolOutput(result) });
-        if (result?.ok === false)
+        if (record(result) && result.ok === false)
           observation.update({
             level: "ERROR",
-            statusMessage: result.summary || result.code || "Tool failed",
+            statusMessage: String(
+              result.summary || result.code || "Tool failed"
+            ),
           });
         return result;
       } catch (error) {
         observation.update({
           level: "ERROR",
-          statusMessage: error.message,
-          output: { error: error.message },
+          statusMessage: errorMessage(error),
+          output: { error: errorMessage(error) },
         });
         throw error;
       }
@@ -835,8 +917,13 @@ async function withAgentToolTrace(
   );
 }
 
-/** @param {import("@langchain/core/runnables").RunnableConfig} config @param {{tags?:string[],metadata?:Record<string,unknown>}} options */
-function childRunnableConfig(config = {}, { tags = [], metadata = {} } = {}) {
+function childRunnableConfig(
+  config: RunnableConfig = {},
+  {
+    tags = [],
+    metadata = {},
+  }: { tags?: string[]; metadata?: Record<string, unknown> } = {}
+) {
   return {
     ...(config.callbacks ? { callbacks: config.callbacks } : {}),
     tags: [...(config.tags || []), ...tags],
@@ -849,7 +936,7 @@ async function flushLangfuse() {
   await runtime.processor
     .forceFlush()
     .catch((error) =>
-      console.error(`${LOG_PREFIX} Flush failed: ${error.message}`)
+      console.error(`${LOG_PREFIX} Flush failed: ${errorMessage(error)}`)
     );
 }
 
@@ -860,11 +947,11 @@ async function shutdownLangfuse() {
   await active.sdk
     .shutdown()
     .catch((error) =>
-      console.error(`${LOG_PREFIX} Shutdown failed: ${error.message}`)
+      console.error(`${LOG_PREFIX} Shutdown failed: ${errorMessage(error)}`)
     );
 }
 
-module.exports = {
+export {
   agentConfigRevision,
   agentTraceId,
   childRunnableConfig,

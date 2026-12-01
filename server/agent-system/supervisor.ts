@@ -13,7 +13,7 @@ import { AgentRunEvent } from "../models/agentRunEvent.ts";
 import { AgentRunTask } from "../models/agentRunTask.ts";
 import { AgentToolExecution } from "../models/agentToolExecution.ts";
 import { executeAgentRun, persistFailedAgentRun } from "./executor.ts";
-import { flushLangfuse } from "./observability.js";
+import { flushLangfuse } from "./observability.ts";
 import { deleteCheckpointThread } from "./checkpointer.ts";
 import { executionLimitsDisabled } from "./executionLimits.ts";
 

@@ -10,7 +10,7 @@ import { randomUUID as uuidv4 } from "node:crypto";
 import { interrupt } from "@langchain/langgraph";
 import { defineTool, toLangChainTool } from "./descriptor.ts";
 import { resolveAgent } from "../resources/agents.ts";
-import { childRunnableConfig } from "../agent-system/observability.js";
+import { childRunnableConfig } from "../agent-system/observability.ts";
 import { invokeAgentRuntime } from "../agent-system/runtimes/invoke.ts";
 import { activatedSkillSnapshot } from "../agent-system/activatedSkills.ts";
 

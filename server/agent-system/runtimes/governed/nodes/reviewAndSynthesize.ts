@@ -7,7 +7,7 @@ import { contentText } from "../../../message.ts";
 import {
   childRunnableConfig,
   withAgentStepTrace,
-} from "../../../observability.js";
+} from "../../../observability.ts";
 import { sourceFromEvidence } from "../../evidenceResearch.ts";
 import { DEFAULTS, reviewSchema } from "../types.ts";
 import { normalizeReviewDecision } from "../grounding.ts";

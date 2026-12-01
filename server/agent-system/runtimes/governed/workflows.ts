@@ -3,7 +3,7 @@ import { toolRegistry } from "../../../tools/index.ts";
 import { AgentToolContext } from "../../../tools/context.ts";
 import { executeRegisteredTool } from "../../../tools/descriptor.ts";
 import { resolveAvailableSkill } from "../../../agent-skills/registry.ts";
-import { withAgentToolTrace } from "../../observability.js";
+import { withAgentToolTrace } from "../../observability.ts";
 import { workspaceFileRelativePath } from "../../attachments.ts";
 
 type GovernedPlan = import("./types.ts").GovernedPlan;

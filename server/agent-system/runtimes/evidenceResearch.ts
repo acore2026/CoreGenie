@@ -23,7 +23,7 @@ import { createChatModel } from "../../resources/models.ts";
 import { buildAgentGraph } from "../graph.ts";
 import { contentText, finalText, userContent } from "../message.ts";
 import { getCustomCheckpointer } from "../checkpointer.ts";
-import { childRunnableConfig, withAgentStepTrace } from "../observability.js";
+import { childRunnableConfig, withAgentStepTrace } from "../observability.ts";
 import { consumeGraphStream } from "./stream.ts";
 import { recursionLimitFor } from "../executionLimits.ts";
 

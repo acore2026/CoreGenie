@@ -23,7 +23,7 @@ import {
 import {
   childRunnableConfig,
   withAgentStepTrace,
-} from "../../../observability.js";
+} from "../../../observability.ts";
 import {
   activateSkillBeforePlanning,
   activateSkillControlTool,

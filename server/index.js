@@ -4,7 +4,8 @@ process.env.NODE_ENV === "development"
 
 require("./utils/logger/index.ts").setLogger();
 require("./utils/boot/sdkTimeouts.ts").configureFetchTimeout();
-require("./agent-system/observability").initializeLangfuse();
+const tracingReady =
+  require("./agent-system/observability.ts").initializeLangfuse();
 require("./utils/boot/quarantineCommunitySkills.ts").quarantineCommunitySkills();
 const express = require("express");
 const bodyParser = require("body-parser");
@@ -76,7 +77,7 @@ app.use(
 );
 
 if (!!process.env.ENABLE_HTTPS) {
-  bootSSL(app, process.env.SERVER_PORT || 3001);
+  tracingReady.then(() => bootSSL(app, process.env.SERVER_PORT || 3001));
 }
 
 app.use("/api", apiRouter);
@@ -214,4 +215,5 @@ app.all("*", function (_, response) {
 
 // In non-https mode we need to boot at the end since the server has not yet
 // started and is `.listen`ing.
-if (!process.env.ENABLE_HTTPS) bootHTTP(app, process.env.SERVER_PORT || 3001);
+if (!process.env.ENABLE_HTTPS)
+  tracingReady.then(() => bootHTTP(app, process.env.SERVER_PORT || 3001));

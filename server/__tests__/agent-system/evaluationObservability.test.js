@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-const { traceAttributes } = require("../../agent-system/observability");
+const { traceAttributes } = require("../../agent-system/observability.ts");
 
 describe("evaluation trace correlation", () => {
   it("adds Promptfoo correlation fields without changing the trace identity", () => {

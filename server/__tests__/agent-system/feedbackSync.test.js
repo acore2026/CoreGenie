@@ -9,7 +9,7 @@ jest.mock("../../models/agentFeedback.ts", () => ({
   AgentFeedbackReason: mockAgentFeedbackReason,
   AgentResponseFeedback: mockAgentResponseFeedback,
 }));
-jest.mock("../../agent-system/observability", () => ({
+jest.mock("../../agent-system/observability.ts", () => ({
   agentTraceId: jest.fn(async (runId) => `trace-${runId}`),
   langfuseConfiguration: jest.fn(() => ({ enabled: false })),
 }));

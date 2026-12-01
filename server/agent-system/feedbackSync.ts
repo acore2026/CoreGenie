@@ -22,7 +22,7 @@ import {
   AgentFeedbackReason,
   AgentResponseFeedback,
 } from "../models/agentFeedback.ts";
-import { agentTraceId, langfuseConfiguration } from "./observability.js";
+import { agentTraceId, langfuseConfiguration } from "./observability.ts";
 
 const LOG_PREFIX = "\x1b[36m[Langfuse feedback]\x1b[0m";
 const RATING_SCORE_NAME = "user-response-rating";

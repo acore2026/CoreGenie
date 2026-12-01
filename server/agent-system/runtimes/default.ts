@@ -8,7 +8,7 @@ import { Command } from "@langchain/langgraph";
 import { buildAgentGraph } from "../graph.ts";
 import { finalText, userContent } from "../message.ts";
 import { retrieveWorkspaceContext } from "../../tools/rag.ts";
-import { withRetrieverTrace } from "../observability.js";
+import { withRetrieverTrace } from "../observability.ts";
 import { consumeGraphStream } from "./stream.ts";
 import {
   activatedSkillsPrompt,

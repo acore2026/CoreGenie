@@ -14,7 +14,7 @@ import {
 import {
   childRunnableConfig,
   withRetrieverTrace,
-} from "../../../observability.js";
+} from "../../../observability.ts";
 import { roleModel } from "../planning.ts";
 import {
   is3gppMarkdownConversionAgent,

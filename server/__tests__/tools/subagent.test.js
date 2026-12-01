@@ -13,7 +13,7 @@ jest.mock("../../resources/agents.ts", () => ({
 jest.mock("../../agent-system/runtimes/invoke.ts", () => ({
   invokeAgentRuntime: jest.fn(),
 }));
-jest.mock("../../agent-system/observability", () => ({
+jest.mock("../../agent-system/observability.ts", () => ({
   childRunnableConfig: jest.fn((config) => config || {}),
 }));
 

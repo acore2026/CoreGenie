@@ -16,7 +16,7 @@ import {
 } from "../../../activatedSkills.ts";
 import { getCheckpointer } from "../../../checkpointer.ts";
 import { finalText } from "../../../message.ts";
-import { childRunnableConfig } from "../../../observability.js";
+import { childRunnableConfig } from "../../../observability.ts";
 import { normalizeEvidence, parseJsonObject } from "../../evidenceResearch.ts";
 import { DEFAULTS, workerResultSchema } from "../types.ts";
 import {

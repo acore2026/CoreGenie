@@ -13,7 +13,7 @@ import { executeRegisteredTool } from "../../../tools/descriptor.ts";
 import { activatedSkillSnapshot } from "../../activatedSkills.ts";
 import { allowedToolIds as skillAllowedToolIds } from "../../../agent-skills/registry.ts";
 import { contentText, userContent } from "../../message.ts";
-import { childRunnableConfig } from "../../observability.js";
+import { childRunnableConfig } from "../../observability.ts";
 import { parseJsonObject } from "../evidenceResearch.ts";
 import { DEFAULTS, planSchema } from "./types.ts";
 import {
