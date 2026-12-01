@@ -1,11 +1,31 @@
-const { runAgentToCompletion } = require("../../agent-system/service");
+import type { Response } from "express";
+import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+import {
+  messageDelta,
+  type AgentSubmission,
+} from "../../agent-system/submission.ts";
+
+import { runAgentToCompletion } from "../../agent-system/service.js";
+
+type ChatOptions = Pick<
+  AgentSubmission,
+  "workspace" | "attachments" | "prompt"
+> & {
+  history: ChatCompletionMessageParam[];
+  systemPrompt?: ChatCompletionMessageParam["content"];
+  temperature?: number;
+};
 
 function formatJSON(
-  chat,
-  { chunked = false, model, finish_reason = null, usage = {} }
+  chat: { id: string; textResponse: string },
+  {
+    chunked = false,
+    model,
+    finish_reason = null,
+  }: { chunked?: boolean; model: string; finish_reason?: "stop" | null }
 ) {
   return {
-    id: chat.uuid ?? chat.id,
+    id: chat.id,
     object: chunked ? "chat.completion.chunk" : "chat.completion",
     created: Math.floor(Date.now() / 1_000),
     model,
@@ -20,7 +40,7 @@ function formatJSON(
         finish_reason,
       },
     ],
-    usage,
+    usage: {},
   };
 }
 
@@ -31,7 +51,7 @@ function runOptions({
   prompt,
   attachments,
   temperature,
-}) {
+}: ChatOptions) {
   return {
     workspace,
     source: "openai-api",
@@ -49,7 +69,7 @@ function runOptions({
   };
 }
 
-async function chatSync(options) {
+async function chatSync(options: ChatOptions) {
   const result = await runAgentToCompletion(runOptions(options));
   return formatJSON(
     { id: result.run.id, textResponse: result.textResponse },
@@ -57,13 +77,14 @@ async function chatSync(options) {
   );
 }
 
-async function streamChat(options) {
+async function streamChat(options: ChatOptions & { response: Response }) {
   const { workspace, response } = options;
   const result = await runAgentToCompletion(runOptions(options), {
     onEvent: async (event) => {
-      if (event.type !== "message.delta") return;
+      const delta = messageDelta(event);
+      if (delta === null) return;
       const chunk = formatJSON(
-        { id: event.runId, textResponse: event.payload.delta },
+        { id: event.runId, textResponse: delta },
         { chunked: true, model: workspace.slug }
       );
       response.write(`data: ${JSON.stringify(chunk)}\n\n`);
@@ -77,4 +98,4 @@ async function streamChat(options) {
   response.write("data: [DONE]\n\n");
 }
 
-module.exports.OpenAICompatibleChat = { chatSync, streamChat };
+export const OpenAICompatibleChat = { chatSync, streamChat };

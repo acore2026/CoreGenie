@@ -7,7 +7,7 @@ const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 const { EventLogs } = require("../../../models/eventLogs.ts");
 const {
   OpenAICompatibleChat,
-} = require("../../../utils/chats/openaiCompatible");
+} = require("../../../utils/chats/openaiCompatible.ts");
 const { extractTextContent, extractAttachments } = require("./helpers");
 
 function apiOpenAICompatibleEndpoints(app) {

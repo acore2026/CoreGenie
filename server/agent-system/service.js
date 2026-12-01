@@ -25,6 +25,7 @@ function delay(milliseconds, signal = null) {
   });
 }
 
+/** @param {import("./submission.ts").AgentSubmission} options */
 async function submitAgentRun({
   workspace,
   thread = null,
@@ -133,6 +134,7 @@ async function submitAgentRun({
     },
     ...snapshot,
   });
+  if (!run) throw new Error("Failed to create Agent run.");
   await AgentRunEvent.append(run.id, "run.queued", { status: "queued" });
   agentRunSupervisor.enqueue(run.id);
   return run;
@@ -168,6 +170,10 @@ async function followAgentRun(
   }
 }
 
+/**
+ * @param {import("./submission.ts").AgentSubmission} options
+ * @param {import("./submission.ts").FollowOptions} followOptions
+ */
 async function runAgentToCompletion(options, followOptions = {}) {
   const run = await submitAgentRun(options);
   const events = [];

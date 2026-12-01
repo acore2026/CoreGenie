@@ -242,7 +242,8 @@ const WorkspaceChats = {
     clause: Prisma.workspace_chatsWhereInput = {},
     limit: number | null = null,
     offset: number | null = null,
-    orderBy: Prisma.workspace_chatsFindManyArgs["orderBy"] | null = null
+    orderBy: Prisma.workspace_chatsFindManyArgs["orderBy"] | null = null,
+    includeSystemPrompt = false
   ) {
     const { Workspace } = await import("./workspace.ts");
     const { User } = await import("./user.ts");
@@ -257,7 +258,13 @@ const WorkspaceChats = {
         enriched.push({
           ...res,
           workspace: workspace
-            ? { name: workspace.name, slug: workspace.slug }
+            ? {
+                name: workspace.name,
+                slug: workspace.slug,
+                ...(includeSystemPrompt
+                  ? { openAiPrompt: workspace.openAiPrompt }
+                  : {}),
+              }
             : { name: "deleted workspace", slug: null },
           user: {
             username: user

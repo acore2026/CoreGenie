@@ -8,6 +8,7 @@ type SavedChat = Pick<workspace_chats, "id" | "prompt" | "response"> & {
   feedbackScore?: boolean | null;
 };
 export interface Attachment {
+  mime?: string;
   name?: string;
   contentString?: string;
   [key: string]: unknown;

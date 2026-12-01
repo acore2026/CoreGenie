@@ -28,6 +28,7 @@ function workspaceFileRelativePath(value) {
   return normalized;
 }
 
+/** @param {Pick<import("./submission.ts").AgentSubmission, "attachments" | "workspace">} options */
 async function normalizeAgentAttachments({ attachments = [], workspace }) {
   if (!Array.isArray(attachments)) return [];
   const workspaceFiles = attachments.filter(

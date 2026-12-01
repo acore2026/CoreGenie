@@ -5,7 +5,7 @@ const { ApiKey } = require("../../models/apiKeys.ts");
 const { getCustomModels } = require("../../utils/helpers/customModels.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
-const { exportChatsAsType } = require("../../utils/helpers/chat/convertTo");
+const { exportChatsAsType } = require("../../utils/helpers/chat/convertTo.ts");
 const {
   validatedRequest,
 } = require("../../utils/middleware/validatedRequest.ts");

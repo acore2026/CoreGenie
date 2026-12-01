@@ -16,7 +16,7 @@ const {
   convertToChatHistory,
   writeResponseChunk,
 } = require("../../../utils/helpers/chat/responses.ts");
-const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler");
+const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler.ts");
 const {
   workspaceDeletionProtection,
 } = require("../../../utils/middleware/workspaceDeletionProtection.ts");

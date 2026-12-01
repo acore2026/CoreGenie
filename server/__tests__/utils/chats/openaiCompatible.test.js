@@ -7,7 +7,7 @@ jest.mock("../../../agent-system/service", () => ({
 
 const {
   OpenAICompatibleChat,
-} = require("../../../utils/chats/openaiCompatible");
+} = require("../../../utils/chats/openaiCompatible.ts");
 
 describe("OpenAICompatibleChat", () => {
   const workspace = {

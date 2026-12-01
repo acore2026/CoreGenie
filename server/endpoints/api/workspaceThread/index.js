@@ -11,7 +11,7 @@ const {
 } = require("../../../utils/helpers/chat/responses.ts");
 const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
 const { User } = require("../../../models/user.ts");
-const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler");
+const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler.ts");
 
 function apiWorkspaceThreadEndpoints(app) {
   if (!app) return;

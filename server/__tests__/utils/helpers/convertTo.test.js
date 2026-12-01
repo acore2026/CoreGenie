@@ -1,5 +1,5 @@
 /* eslint-env jest */
-const { prepareChatsForExport } = require("../../../utils/helpers/chat/convertTo");
+const { prepareChatsForExport } = require("../../../utils/helpers/chat/convertTo.ts");
 
 // Mock the database models
 jest.mock("../../../models/workspaceChats.ts");

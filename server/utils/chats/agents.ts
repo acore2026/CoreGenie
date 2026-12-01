@@ -1,12 +1,14 @@
-const { writeResponseChunk } = require("../helpers/chat/responses.ts");
-const { Workspace } = require("../../models/workspace.ts");
-const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
+import type { Response } from "express";
+import type { AgentSubmission } from "../../agent-system/submission.ts";
+import { writeResponseChunk } from "../helpers/chat/responses.ts";
+import { Workspace } from "../../models/workspace.ts";
+import { PredefinedAgent } from "../../models/predefinedAgent.ts";
 
-const { submitAgentRun } = require("../../agent-system/service");
-const { AgentSkillWhitelist } = require("../../models/agentSkillWhitelist.ts");
-const { normalizeAgentAttachments } = require("../../agent-system/attachments");
+import { submitAgentRun } from "../../agent-system/service.js";
+import { AgentSkillWhitelist } from "../../models/agentSkillWhitelist.ts";
+import { normalizeAgentAttachments } from "../../agent-system/attachments.js";
 
-async function grepAgents({
+export async function grepAgents({
   uuid,
   response,
   message,
@@ -15,6 +17,11 @@ async function grepAgents({
   thread = null,
   attachments = [],
   predefinedAgentId = null,
+}: Pick<AgentSubmission, "workspace" | "user" | "thread" | "attachments"> & {
+  uuid: string;
+  response: Response;
+  message: string;
+  predefinedAgentId?: string | number | null;
 }) {
   let nativeToolingEnabled = false;
 
@@ -42,7 +49,6 @@ async function grepAgents({
     const normalizedAttachments = await normalizeAgentAttachments({
       attachments,
       workspace,
-      agent: predefinedAgent,
     });
     const approvalMode = await AgentSkillWhitelist.getApprovalMode();
     const run = await submitAgentRun({
@@ -86,5 +92,3 @@ async function grepAgents({
 
   return false;
 }
-
-module.exports = { grepAgents };
