@@ -10,7 +10,7 @@ const {
   cleanExamplePrompts,
   predefinedAgentEndpoints,
   validateAgentPayload,
-} = require("../../endpoints/predefinedAgents");
+} = require("../../endpoints/predefinedAgents/index.ts");
 const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
 
 afterEach(() => jest.restoreAllMocks());
@@ -138,7 +138,7 @@ describe("predefined Agent availability", () => {
     );
 
     expect(PredefinedAgent.update).toHaveBeenCalledWith(
-      "2",
+      2,
       expect.objectContaining({ enabled: false })
     );
     expect(response.status).toHaveBeenCalledWith(200);

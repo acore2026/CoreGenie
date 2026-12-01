@@ -73,7 +73,7 @@ async function determineLogoFilepath(defaultFilename = LOGO_FILENAME) {
 function fetchLogo(logoPath: string) {
   if (!fs.existsSync(logoPath)) {
     return {
-      found: false,
+      found: false as const,
       buffer: null,
       size: 0,
       mime: "none/none",
@@ -83,7 +83,7 @@ function fetchLogo(logoPath: string) {
   const mime = mimeTypes.getType(logoPath);
   const buffer = fs.readFileSync(logoPath);
   return {
-    found: true,
+    found: true as const,
     buffer,
     size: buffer.length,
     mime,

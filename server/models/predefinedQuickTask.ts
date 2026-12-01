@@ -218,8 +218,7 @@ const PredefinedQuickTask = {
       );
     });
   },
-  validateDefinition: (definition: AgentWizardConfig) =>
-    validateWizard([definition])[0],
+  validateDefinition: (definition: unknown) => validateWizard([definition])[0],
   migrateLegacy,
 };
 

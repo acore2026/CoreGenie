@@ -38,7 +38,7 @@ jest.mock("../../utils/middleware/validatedRequest.ts", () => ({
 }));
 const { Workspace } = require("../../models/workspace.ts");
 const { creationMembers } = require("../../models/workspaceCreation.ts");
-const { workspaceEndpoints } = require("../../endpoints/workspaces");
+const { workspaceEndpoints } = require("../../endpoints/workspaces/index.ts");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest.ts");
 const routes = {};
 workspaceEndpoints(

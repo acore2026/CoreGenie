@@ -1,5 +1,8 @@
 import { GROUPS } from "./threeGppCatalog.ts";
-import type { WizardField } from "@coregenie/contracts/predefinedAgents";
+import type {
+  AgentWizardConfig,
+  WizardField,
+} from "@coregenie/contracts/predefinedAgents";
 
 function fail(): never {
   throw new Error("快捷任务配置无效，请检查字段、选项和显示条件。");
@@ -12,7 +15,11 @@ function text(value: unknown, max: number): value is string {
 }
 // Declarative UI configuration only: no scripts, expressions, or model calls.
 function validateWizard(wizard: null | undefined): null;
-function validateWizard<T>(wizard: T): T;
+function validateWizard(wizard: unknown[]): AgentWizardConfig[];
+function validateWizard(wizard: Record<string, unknown>): AgentWizardConfig;
+function validateWizard(
+  wizard: unknown
+): AgentWizardConfig | AgentWizardConfig[] | null;
 function validateWizard(wizard: unknown): unknown {
   if (wizard == null) return null;
   if (Array.isArray(wizard)) {

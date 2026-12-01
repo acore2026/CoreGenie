@@ -1,20 +1,19 @@
-const {
+import type { Router } from "express";
+import {
   activeToolOptions,
   cleanExamplePrompts,
   validateAgentPayload,
-} = require("./validation.ts");
-const { registerPredefinedAgentCoreEndpoints } = require("./agents.ts");
-const {
-  registerPredefinedSkillsAndTasksEndpoints,
-} = require("./skillsAndTasks.ts");
+} from "./validation.ts";
+import { registerPredefinedAgentCoreEndpoints } from "./agents.ts";
+import { registerPredefinedSkillsAndTasksEndpoints } from "./skillsAndTasks.ts";
 
-function predefinedAgentEndpoints(app: Record<string, any>): void {
+function predefinedAgentEndpoints(app: Router): void {
   if (!app) return;
   registerPredefinedAgentCoreEndpoints(app);
   registerPredefinedSkillsAndTasksEndpoints(app);
 }
 
-module.exports = {
+export {
   activeToolOptions,
   cleanExamplePrompts,
   predefinedAgentEndpoints,

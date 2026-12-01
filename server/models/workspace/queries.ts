@@ -12,9 +12,10 @@ import { ROLES } from "../../utils/middleware/multiUserProtected.ts";
 type Viewer = Pick<users, "id" | "role">;
 export const workspaceQueries = {
   getWithUser: async function (
-    user: Viewer,
+    user: Viewer | null,
     clause: Prisma.workspacesWhereInput = {}
   ) {
+    if (!user) return null;
     if ([ROLES.admin, ROLES.manager].includes(user.role))
       return this.get(clause);
 

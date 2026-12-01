@@ -9,7 +9,7 @@ import { Workspace } from "../../models/workspace.ts";
 function fetchPfp(pfpPath: string) {
   if (!fs.existsSync(pfpPath)) {
     return {
-      found: false,
+      found: false as const,
       buffer: null,
       size: 0,
       mime: "none/none",
@@ -19,7 +19,7 @@ function fetchPfp(pfpPath: string) {
   const mime = mimeTypes.getType(pfpPath);
   const buffer = fs.readFileSync(pfpPath);
   return {
-    found: true,
+    found: true as const,
     buffer,
     size: buffer.length,
     mime,

@@ -1,13 +1,15 @@
-const path = require("path");
-const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
-const { ROLES } = require("../../utils/middleware/multiUserProtected.ts");
-const { normalizePath, isWithin } = require("../../utils/files/index.ts");
-const { toolRegistry } = require("../../tools/index.ts");
-const { MCPCompatibilityLayer } = require("../../utils/MCP/index.ts");
-const {
+import { serverRoot } from "../../utils/paths.mts";
+import { validateWizard } from "../../utils/agentWizard.ts";
+import path from "path";
+import { PredefinedQuickTask } from "../../models/predefinedQuickTask.ts";
+import { ROLES } from "../../utils/middleware/multiUserProtected.ts";
+import { normalizePath, isWithin } from "../../utils/files/index.ts";
+import { toolRegistry } from "../../tools/index.ts";
+import { MCPCompatibilityLayer } from "../../utils/MCP/index.ts";
+import {
   DEFAULT_RUNTIME_KEY,
   normalizeRuntimeConfig,
-} = require("../../agent-system/runtimes/registry.ts");
+} from "../../agent-system/runtimes/registry.ts";
 
 const EDIT_ROLES = [ROLES.admin];
 const MAX_NAME = 80;
@@ -86,7 +88,7 @@ function cleanExamplePrompts(
   return prompts;
 }
 
-function validateAgentPayload(body: Record<string, any>) {
+function validateAgentPayload(body: Record<string, unknown>) {
   if (
     body.quickTaskIds !== undefined &&
     (!Array.isArray(body.quickTaskIds) ||
@@ -108,7 +110,7 @@ function validateAgentPayload(body: Record<string, any>) {
   let runtimeConfig;
   let wizard;
   try {
-    wizard = require("../../utils/agentWizard.ts").validateWizard(body.wizard);
+    wizard = validateWizard(body.wizard);
     runtimeConfig = normalizeRuntimeConfig(runtimeKey, body.runtimeConfig);
   } catch (error: unknown) {
     return { error: (error as Error).message };
@@ -116,7 +118,7 @@ function validateAgentPayload(body: Record<string, any>) {
   return {
     data: {
       name,
-      description: cleanText(body.description, MAX_DESCRIPTION),
+      description: cleanText(body.description, MAX_DESCRIPTION) || "",
       welcomeMessage: cleanText(body.welcomeMessage, MAX_WELCOME) || null,
       examplePrompts: cleanExamplePrompts(body.examplePrompts),
       ...(Object.prototype.hasOwnProperty.call(body, "wizard")
@@ -125,7 +127,7 @@ function validateAgentPayload(body: Record<string, any>) {
       tools: body.tools === null ? null : uniqueStrings(body.tools),
       skillIds: uniqueIntegers(body.skillIds),
       ...(Object.prototype.hasOwnProperty.call(body, "quickTaskIds")
-        ? { quickTaskIds: body.quickTaskIds }
+        ? { quickTaskIds: uniqueIntegers(body.quickTaskIds) }
         : {}),
       systemPrompt,
       runtimeKey,
@@ -136,7 +138,7 @@ function validateAgentPayload(body: Record<string, any>) {
   };
 }
 
-function validateSkillPayload(body: Record<string, any>) {
+function validateSkillPayload(body: Record<string, unknown>) {
   const name = cleanText(body.name, MAX_NAME, { required: true });
   const instructions = cleanText(body.instructions, MAX_PROMPT, {
     required: true,
@@ -146,13 +148,13 @@ function validateSkillPayload(body: Record<string, any>) {
   return {
     data: {
       name,
-      description: cleanText(body.description, MAX_DESCRIPTION),
+      description: cleanText(body.description, MAX_DESCRIPTION) || "",
       instructions,
     },
   };
 }
 
-function validateQuickTaskPayload(body: Record<string, any>) {
+function validateQuickTaskPayload(body: Record<string, unknown>) {
   const key = cleanText(body.key, 80, { required: true });
   const title = cleanText(body.title, 100, { required: true });
   if (!key || key.length > 40 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(key))
@@ -161,21 +163,23 @@ function validateQuickTaskPayload(body: Record<string, any>) {
     };
   if (!title) return { error: "快捷任务标题不能为空。" };
   try {
-    const definition: Record<string, any> = {
-      ...body.definition,
+    const definition: Record<string, unknown> = {
+      ...(typeof body.definition === "object" && body.definition
+        ? body.definition
+        : {}),
       id: key,
       title,
     };
-    if (body.description?.trim())
+    if (typeof body.description === "string" && body.description.trim())
       definition.description = cleanText(body.description, MAX_DESCRIPTION);
     else delete definition.description;
-    PredefinedQuickTask.validateDefinition(definition);
+    const validated = PredefinedQuickTask.validateDefinition(definition);
     return {
       data: {
         key,
         title,
-        description: cleanText(body.description, MAX_DESCRIPTION),
-        definition,
+        description: cleanText(body.description, MAX_DESCRIPTION) || "",
+        definition: validated,
         archived: body.archived === true,
       },
     };
@@ -187,7 +191,7 @@ function validateQuickTaskPayload(body: Record<string, any>) {
 function iconDirectory(): string {
   return process.env.STORAGE_DIR
     ? path.resolve(process.env.STORAGE_DIR, "assets", "agent-icons")
-    : path.resolve(__dirname, "../../storage/assets/agent-icons");
+    : path.resolve(serverRoot, "storage/assets/agent-icons");
 }
 
 function iconPath(filename: string): string | null {
@@ -239,16 +243,14 @@ async function activeToolOptions(): Promise<
     "agent.call",
     ...(await new MCPCompatibilityLayer().activeMCPServers()),
   ];
-  const identifiers = values
-    .map((value) => (typeof value === "string" ? value : value?.name))
-    .filter(Boolean) as string[];
+  const identifiers = values.filter(Boolean);
   return [...new Set(identifiers)].map((id) => ({
     id,
     name: labelForTool(id),
   }));
 }
 
-module.exports = {
+export {
   EDIT_ROLES,
   cleanText,
   uniqueIntegers,

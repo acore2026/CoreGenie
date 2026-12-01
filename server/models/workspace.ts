@@ -126,7 +126,7 @@ const Workspace = {
 
   trackChange: async function (
     prevData: PromptWorkspace,
-    newData: PromptWorkspace,
+    newData: Partial<Pick<PromptWorkspace, "openAiPrompt">>,
     user: { id: number } | null
   ) {
     try {
@@ -140,7 +140,7 @@ const Workspace = {
 
   _trackWorkspacePromptChange: async function (
     prevData: PromptWorkspace,
-    newData: PromptWorkspace,
+    newData: Partial<Pick<PromptWorkspace, "openAiPrompt">>,
     user: { id: number } | null = null
   ) {
     if (

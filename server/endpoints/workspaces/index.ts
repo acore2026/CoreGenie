@@ -1,10 +1,11 @@
-const { workspaceParsedFilesEndpoints } = require("../workspacesParsedFiles");
-const { registerWorkspaceCrudEndpoints } = require("./crud.ts");
-const { registerWorkspaceDocumentEndpoints } = require("./documents.ts");
-const { registerWorkspaceChatEndpoints } = require("./chats.ts");
-const { registerWorkspaceAssetEndpoints } = require("./assets.ts");
+import type { Router } from "express";
+import { workspaceParsedFilesEndpoints } from "../workspacesParsedFiles.js";
+import { registerWorkspaceCrudEndpoints } from "./crud.ts";
+import { registerWorkspaceDocumentEndpoints } from "./documents.ts";
+import { registerWorkspaceChatEndpoints } from "./chats.ts";
+import { registerWorkspaceAssetEndpoints } from "./assets.ts";
 
-function workspaceEndpoints(app: Record<string, any>): void {
+function workspaceEndpoints(app: Router): void {
   if (!app) return;
   const responseCache = new Map();
 
@@ -17,4 +18,4 @@ function workspaceEndpoints(app: Record<string, any>): void {
   workspaceParsedFilesEndpoints(app);
 }
 
-module.exports = { workspaceEndpoints };
+export { workspaceEndpoints };

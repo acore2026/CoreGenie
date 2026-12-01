@@ -1,4 +1,4 @@
-import { reqBody, queryParams } from "./index.ts";
+import { reqBody } from "./index.ts";
 import type { Request, Response } from "express";
 
 export interface TypedRequest<
@@ -39,6 +39,7 @@ export interface TypedHandlerSchemas<
       | { success: false; error: { issues?: Array<{ message?: string }> } };
   };
   errorFormat?: "error" | "message";
+  invalidResponse?: (message: string) => unknown;
 }
 
 function firstIssueMessage(
@@ -58,6 +59,8 @@ function typedHandler<TBody = unknown, TQuery = unknown, TParams = unknown>(
   const errorKey = schemas.errorFormat || "error";
 
   function invalid(response: Response, message: string) {
+    if (schemas.invalidResponse)
+      return response.status(400).json(schemas.invalidResponse(message));
     return response
       .status(400)
       .json(
@@ -74,7 +77,7 @@ function typedHandler<TBody = unknown, TQuery = unknown, TParams = unknown>(
     } catch {
       return invalid(response, "Invalid request body.");
     }
-    let parsedQuery: TQuery = queryParams(request) as TQuery;
+    let parsedQuery: TQuery = request.query as TQuery;
     let parsedParams: TParams = (request.params || {}) as TParams;
 
     if (schemas.body) {

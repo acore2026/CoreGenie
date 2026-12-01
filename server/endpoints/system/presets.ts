@@ -1,18 +1,16 @@
-const { z } = require("zod");
-const { reqBody, userFromSession } = require("../../utils/http/index.ts");
-const { typedHandler } = require("../../utils/http/typedHandler.ts");
-const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
-const {
-  SystemPromptVariables,
-} = require("../../models/systemPromptVariables.ts");
-const { VALID_COMMANDS } = require("../../utils/chats/index.ts");
-const {
-  validatedRequest,
-} = require("../../utils/middleware/validatedRequest.ts");
-const {
+import { DisplayOrder } from "../../models/displayOrder.ts";
+import type { Request, Response, Router } from "express";
+import { z } from "zod";
+import { userFromSession } from "../../utils/http/index.ts";
+import { typedHandler } from "../../utils/http/typedHandler.ts";
+import { SlashCommandPresets } from "../../models/slashCommandsPresets.ts";
+import { SystemPromptVariables } from "../../models/systemPromptVariables.ts";
+import { VALID_COMMANDS } from "../../utils/chats/index.ts";
+import { validatedRequest } from "../../utils/middleware/validatedRequest.ts";
+import {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected.ts");
+} from "../../utils/middleware/multiUserProtected.ts";
 
 const promptVariableBodySchema = z.object({
   key: z.string().min(1, "Key and value are required"),
@@ -20,11 +18,11 @@ const promptVariableBodySchema = z.object({
   description: z.string().nullable().optional().default(null),
 });
 
-function registerSystemPresetEndpoints(app: Record<string, any>) {
+function registerSystemPresetEndpoints(app: Router) {
   app.get(
     "/system/slash-command-presets",
     [validatedRequest, flexUserRoleValid([ROLES.all])],
-    async (_request: any, response: any) => {
+    async (_request: Request, response: Response) => {
       try {
         const presets = await SlashCommandPresets.getGlobalPresets();
         response.status(200).json({ presets });
@@ -38,130 +36,154 @@ function registerSystemPresetEndpoints(app: Record<string, any>) {
   app.post(
     "/system/slash-command-presets",
     [validatedRequest, flexUserRoleValid([ROLES.all])],
-    async (request: any, response: any) => {
-      try {
-        const { command, prompt, description } = reqBody(request);
-        const formattedCommand = SlashCommandPresets.formatCommand(
-          String(command)
-        );
+    typedHandler(
+      {
+        body: z.object({
+          command: z.string(),
+          prompt: z.string(),
+          description: z.string().nullish(),
+        }),
+      },
+      async ({ body: parsedBody }, response) => {
+        try {
+          const { command, prompt, description } = parsedBody;
+          const formattedCommand = SlashCommandPresets.formatCommand(
+            String(command)
+          );
 
-        if (Object.keys(VALID_COMMANDS).includes(formattedCommand)) {
-          return response.status(400).json({
-            message:
-              "Cannot create a preset with a command that matches a system command",
-          });
+          if (Object.keys(VALID_COMMANDS).includes(formattedCommand)) {
+            return response.status(400).json({
+              message:
+                "Cannot create a preset with a command that matches a system command",
+            });
+          }
+
+          const presetData = {
+            command: formattedCommand,
+            prompt: String(prompt),
+            description: String(description),
+          };
+
+          const preset = await SlashCommandPresets.create(null, presetData);
+          if (!preset) {
+            return response
+              .status(500)
+              .json({ message: "Failed to create preset" });
+          }
+          response.status(201).json({ preset });
+        } catch (error) {
+          console.error("Error creating slash command preset:", error);
+          response.status(500).json({ message: "Internal server error" });
         }
-
-        const presetData = {
-          command: formattedCommand,
-          prompt: String(prompt),
-          description: String(description),
-        };
-
-        const preset = await SlashCommandPresets.create(null, presetData);
-        if (!preset) {
-          return response
-            .status(500)
-            .json({ message: "Failed to create preset" });
-        }
-        response.status(201).json({ preset });
-      } catch (error) {
-        console.error("Error creating slash command preset:", error);
-        response.status(500).json({ message: "Internal server error" });
       }
-    }
+    )
   );
 
   app.post(
     "/system/slash-command-presets/display-order",
     [validatedRequest, flexUserRoleValid([ROLES.all])],
-    async (request: any, response: any) => {
-      try {
-        await require("../../models/displayOrder.ts").DisplayOrder.save(
-          "commands",
-          reqBody(request).ids
-        );
-        return response.json({ success: true });
-      } catch (error) {
-        return response
-          .status(400)
-          .json({ success: false, error: (error as Error).message });
+    typedHandler(
+      { body: z.object({ ids: z.array(z.coerce.number().int().positive()) }) },
+      async ({ body: parsedBody }, response) => {
+        try {
+          await DisplayOrder.save("commands", parsedBody.ids);
+          return response.json({ success: true });
+        } catch (error) {
+          return response
+            .status(400)
+            .json({ success: false, error: (error as Error).message });
+        }
       }
-    }
+    )
   );
 
   app.post(
     "/system/slash-command-presets/:slashCommandId",
     [validatedRequest, flexUserRoleValid([ROLES.all])],
-    async (request: any, response: any) => {
-      try {
-        const { slashCommandId } = request.params;
-        const { command, prompt, description } = reqBody(request);
-        const formattedCommand = SlashCommandPresets.formatCommand(
-          String(command)
-        );
+    typedHandler(
+      {
+        body: z.object({
+          command: z.string(),
+          prompt: z.string(),
+          description: z.string().nullish(),
+        }),
+        params: z.object({ slashCommandId: z.string().min(1) }),
+      },
+      async ({ body: parsedBody, params: routeParams }, response) => {
+        try {
+          const { slashCommandId } = routeParams;
+          const { command, prompt, description } = parsedBody;
+          const formattedCommand = SlashCommandPresets.formatCommand(
+            String(command)
+          );
 
-        if (Object.keys(VALID_COMMANDS).includes(formattedCommand)) {
-          return response.status(400).json({
-            message:
-              "Cannot update a preset to use a command that matches a system command",
+          if (Object.keys(VALID_COMMANDS).includes(formattedCommand)) {
+            return response.status(400).json({
+              message:
+                "Cannot update a preset to use a command that matches a system command",
+            });
+          }
+
+          const globalPreset = await SlashCommandPresets.get({
+            uid: 0,
+            id: Number(slashCommandId),
           });
+          if (!globalPreset)
+            return response.status(404).json({ message: "Preset not found" });
+
+          const updates = {
+            command: formattedCommand,
+            prompt: String(prompt),
+            description: String(description),
+          };
+
+          const preset = await SlashCommandPresets.update(
+            Number(slashCommandId),
+            updates
+          );
+          if (!preset) return response.sendStatus(422);
+          response
+            .status(200)
+            .json({ preset: { ...globalPreset, ...updates } });
+        } catch (error) {
+          console.error("Error updating slash command preset:", error);
+          response.status(500).json({ message: "Internal server error" });
         }
-
-        const globalPreset = await SlashCommandPresets.get({
-          uid: 0,
-          id: Number(slashCommandId),
-        });
-        if (!globalPreset)
-          return response.status(404).json({ message: "Preset not found" });
-
-        const updates = {
-          command: formattedCommand,
-          prompt: String(prompt),
-          description: String(description),
-        };
-
-        const preset = await SlashCommandPresets.update(
-          Number(slashCommandId),
-          updates
-        );
-        if (!preset) return response.sendStatus(422);
-        response.status(200).json({ preset: { ...globalPreset, ...updates } });
-      } catch (error) {
-        console.error("Error updating slash command preset:", error);
-        response.status(500).json({ message: "Internal server error" });
       }
-    }
+    )
   );
 
   app.delete(
     "/system/slash-command-presets/:slashCommandId",
     [validatedRequest, flexUserRoleValid([ROLES.all])],
-    async (request: any, response: any) => {
-      try {
-        const { slashCommandId } = request.params;
-        const globalPreset = await SlashCommandPresets.get({
-          uid: 0,
-          id: Number(slashCommandId),
-        });
-        if (!globalPreset)
-          return response
-            .status(403)
-            .json({ message: "Failed to delete preset" });
+    typedHandler(
+      { params: z.object({ slashCommandId: z.string().min(1) }) },
+      async ({ params: routeParams }, response) => {
+        try {
+          const { slashCommandId } = routeParams;
+          const globalPreset = await SlashCommandPresets.get({
+            uid: 0,
+            id: Number(slashCommandId),
+          });
+          if (!globalPreset)
+            return response
+              .status(403)
+              .json({ message: "Failed to delete preset" });
 
-        await SlashCommandPresets.delete(Number(slashCommandId));
-        response.sendStatus(204);
-      } catch (error) {
-        console.error("Error deleting slash command preset:", error);
-        response.status(500).json({ message: "Internal server error" });
+          await SlashCommandPresets.delete(Number(slashCommandId));
+          response.sendStatus(204);
+        } catch (error) {
+          console.error("Error deleting slash command preset:", error);
+          response.status(500).json({ message: "Internal server error" });
+        }
       }
-    }
+    )
   );
 
   app.get(
     "/system/prompt-variables",
     [validatedRequest, flexUserRoleValid([ROLES.all])],
-    async (request: any, response: any) => {
+    async (request: Request, response: Response) => {
       try {
         const user = await userFromSession(request, response);
         const variables = await SystemPromptVariables.getAll(user?.id);
@@ -181,16 +203,7 @@ function registerSystemPresetEndpoints(app: Record<string, any>) {
     [validatedRequest, flexUserRoleValid([ROLES.admin])],
     typedHandler(
       { body: promptVariableBodySchema },
-      async (
-        {
-          raw: request,
-          body: { key, value, description },
-        }: {
-          raw: any;
-          body: { key: string; value: string; description: string | null };
-        },
-        response: any
-      ) => {
+      async ({ raw: request, body: { key, value, description } }, response) => {
         try {
           const user = await userFromSession(request, response);
           const variable = await SystemPromptVariables.create({
@@ -228,7 +241,7 @@ function registerSystemPresetEndpoints(app: Record<string, any>) {
           params: { id: string };
           body: { key: string; value: string; description: string | null };
         },
-        response: any
+        response
       ) => {
         try {
           const variable = await SystemPromptVariables.update(Number(id), {
@@ -262,30 +275,33 @@ function registerSystemPresetEndpoints(app: Record<string, any>) {
   app.delete(
     "/system/prompt-variables/:id",
     [validatedRequest, flexUserRoleValid([ROLES.admin])],
-    async (request: any, response: any) => {
-      try {
-        const { id } = request.params;
-        const success = await SystemPromptVariables.delete(Number(id));
+    typedHandler(
+      { params: z.object({ id: z.string().min(1) }) },
+      async ({ params: routeParams }, response) => {
+        try {
+          const { id } = routeParams;
+          const success = await SystemPromptVariables.delete(Number(id));
 
-        if (!success) {
-          return response.status(404).json({
+          if (!success) {
+            return response.status(404).json({
+              success: false,
+              error: "System prompt variable not found or could not be deleted",
+            });
+          }
+
+          response.status(200).json({
+            success: true,
+          });
+        } catch (error) {
+          console.error("Error deleting system prompt variable:", error);
+          response.status(500).json({
             success: false,
-            error: "System prompt variable not found or could not be deleted",
+            error: `Failed to delete system prompt variable: ${(error as Error).message}`,
           });
         }
-
-        response.status(200).json({
-          success: true,
-        });
-      } catch (error) {
-        console.error("Error deleting system prompt variable:", error);
-        response.status(500).json({
-          success: false,
-          error: `Failed to delete system prompt variable: ${(error as Error).message}`,
-        });
       }
-    }
+    )
   );
 }
 
-module.exports = { registerSystemPresetEndpoints };
+export { registerSystemPresetEndpoints };

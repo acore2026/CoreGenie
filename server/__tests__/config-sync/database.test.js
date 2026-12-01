@@ -250,7 +250,7 @@ describe("configuration sync with an isolated database", () => {
         (path, _middleware, handler) => routes.set(`${verb} ${path}`, handler),
       ])
     );
-    require("../../endpoints/predefinedAgents").predefinedAgentEndpoints(app);
+    require("../../endpoints/predefinedAgents/index.ts").predefinedAgentEndpoints(app);
     const response = { status: jest.fn(() => response), json: jest.fn() };
     await routes.get(`${method} ${route}`)({ body, params: { id } }, response);
     return {

@@ -6,7 +6,7 @@ jest.mock("../../utils/MCP/index.ts", () => ({MCPCompatibilityLayer:jest.fn()}))
 const {
   validateAgentPayload,
   predefinedAgentEndpoints,
-} = require("../../endpoints/predefinedAgents");
+} = require("../../endpoints/predefinedAgents/index.ts");
 const {
   PredefinedAgent,
   normalizeAgent,
