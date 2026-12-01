@@ -1,6 +1,6 @@
 const fs = require("fs/promises");
 const path = require("path");
-const { humanFileSize } = require("../../utils/helpers");
+const { humanFileSize } = require("../../utils/helpers/index.ts");
 const {
   workspaceFilesystemRoot,
 } = require("../../utils/workspaceAgentInstructions.ts");

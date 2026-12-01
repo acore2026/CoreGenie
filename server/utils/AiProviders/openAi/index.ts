@@ -1,3 +1,7 @@
+import {
+  completeWorkspaceChat,
+  type WorkspaceChatInput,
+} from "../../helpers/chat/workspaceCompletion.ts";
 import { sdkRequestOptions } from "../../boot/sdkTimeouts.ts";
 import OpenAI from "openai";
 import type { Response } from "express";
@@ -58,6 +62,10 @@ class OpenAiLLM {
     console.log(`\x1b[36m[${this.className}]\x1b[0m ${text}`, ...args);
   }
 
+  completeWorkspaceChat(input: WorkspaceChatInput) {
+    return completeWorkspaceChat(this, input);
+  }
+
   streamingEnabled() {
     return "streamGetChatCompletion" in this;
   }
@@ -90,7 +98,7 @@ class OpenAiLLM {
 
   /**
    * Generates appropriate content array for a message + attachments.
-   * @param {{userPrompt:string, attachments: import("../../helpers").Attachment[]}}
+   * @param {{userPrompt:string, attachments: import("../../helpers/index.ts").Attachment[]}}
    * @returns {string|object[]}
    */
   #generateContent({
@@ -120,7 +128,7 @@ class OpenAiLLM {
 
   /**
    * Construct the user prompt for this model.
-   * @param {{attachments: import("../../helpers").Attachment[]}} param0
+   * @param {{attachments: import("../../helpers/index.ts").Attachment[]}} param0
    * @returns
    */
   constructPrompt({

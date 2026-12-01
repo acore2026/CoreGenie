@@ -5,7 +5,7 @@ import { serverRoot } from "../../paths.mts";
 type ModelMap = Record<string, Record<string, number>>;
 
 class ContextWindowFinder {
-  static instance: ContextWindowFinder | null = null;
+  #initialized = false;
   static modelMap = LEGACY_MODEL_MAP;
 
   /**
@@ -39,12 +39,12 @@ class ContextWindowFinder {
   cacheFileExpiryPath = path.resolve(this.cacheLocation, ".cached_at");
   seenStaleCacheWarning = false;
 
-  constructor() {
-    if (ContextWindowFinder.instance) return ContextWindowFinder.instance;
-    ContextWindowFinder.instance = this;
+  #initialize() {
+    if (this.#initialized) return;
     if (!fs.existsSync(this.cacheLocation))
       fs.mkdirSync(this.cacheLocation, { recursive: true });
 
+    this.#initialized = true;
     // If the cache is stale or not found at all, pull the model map from remote
     if (this.isCacheStale || !fs.existsSync(this.cacheFilePath)) {
       this.#pullRemoteModelMap().catch((err) =>
@@ -203,6 +203,7 @@ You can fix this by restarting AnythingLLM so the model map is re-pulled.
   get(provider: string, model: string): number | null;
   get(provider?: string | null, model?: null): Record<string, number> | null;
   get(provider: string | null = null, model: string | null = null) {
+    this.#initialize();
     const cached = this.cachedModelMap;
     if (!provider || !cached?.[provider]) return null;
     if (!model) return cached[provider];

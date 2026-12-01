@@ -22,7 +22,7 @@
 
 const { v4: uuidv4 } = require("uuid");
 const prisma = require("../utils/prisma/index.ts").default;
-const { getVectorDbClass } = require("../utils/helpers");
+const { getVectorDbClass } = require("../utils/helpers/index.ts");
 const { fileData } = require("../utils/files/index.ts");
 
 const queue = [];

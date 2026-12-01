@@ -7,7 +7,7 @@ const {
 } = require("../../utils/http/index.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
-const { stripThinkingFromText } = require("../../utils/helpers");
+const { stripThinkingFromText } = require("../../utils/helpers/index.ts");
 const {
   validatedRequest,
 } = require("../../utils/middleware/validatedRequest.ts");

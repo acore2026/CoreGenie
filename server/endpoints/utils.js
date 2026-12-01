@@ -1,3 +1,7 @@
+const {
+  getDeploymentVersion,
+  getAnythingLLMUserAgent,
+} = require("../utils/deploymentVersion.ts");
 const { SystemSettings } = require("../models/systemSettings.ts");
 const {
   flexUserRoleValid,
@@ -117,29 +121,6 @@ async function getDiskStorage() {
       capacity: null,
     };
   }
-}
-
-/**
- * Returns the deployment version.
- * - Dev: reads from package.json
- * - Prod: reads from ENV
- * expected format: major.minor.patch
- * @returns {string|null} The deployment version.
- */
-function getDeploymentVersion() {
-  if (process.env.NODE_ENV === "development")
-    return require("../../package.json").version;
-  if (process.env.DEPLOYMENT_VERSION) return process.env.DEPLOYMENT_VERSION;
-  return null;
-}
-
-/**
- * Returns the user agent for the AnythingLLM deployment.
- * @returns {string} The user agent.
- */
-function getAnythingLLMUserAgent() {
-  const version = getDeploymentVersion() || "unknown";
-  return `AnythingLLM/${version}`;
 }
 
 module.exports = {

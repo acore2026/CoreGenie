@@ -15,7 +15,7 @@ async function resetAllVectorStores({ vectorDbKey }: { vectorDbKey?: string }) {
   const { DocumentVectors } = await import("../../models/vectors.ts");
   const { EventLogs } = await import("../../models/eventLogs.ts");
   const { purgeEntireVectorCache } = await import("../files/index.ts");
-  const { getVectorDbClass } = await import("../helpers/index.js");
+  const { getVectorDbClass } = await import("../helpers/index.ts");
   try {
     const workspaces = await Workspace.where();
     purgeEntireVectorCache(); // Purges the entire vector-cache folder.

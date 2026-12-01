@@ -4,7 +4,7 @@ import { errorMessage } from "../../utils/errors/message.ts";
 import {
   getLLMProviderClass,
   getBaseLLMProviderModel,
-} from "../../utils/helpers/index.js";
+} from "../../utils/helpers/index.ts";
 import { WorkspaceUser } from "../workspaceUsers.ts";
 import { User } from "../user.ts";
 import { Document } from "../documents.ts";

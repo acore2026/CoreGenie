@@ -12,7 +12,7 @@ jest.mock("../../models/workspaceChats.ts", () => ({
 jest.mock("../../resources/models", () => ({
   createLightweightChatModel: jest.fn(async () => ({ invoke: mockInvoke })),
 }));
-jest.mock("../../utils/helpers", () => ({
+jest.mock("../../utils/helpers/index.ts", () => ({
   stripThinkingFromText: (value) => value,
 }));
 const { WorkspaceThread } = require("../../models/workspaceThread.ts");

@@ -7,10 +7,10 @@ const { AgentRun } = require("../../../models/agentRun.ts");
 const {
   getVectorDbClass,
   resolveProviderConnector,
-} = require("../../../utils/helpers");
+} = require("../../../utils/helpers/index.ts");
 const { reqBody } = require("../../../utils/http/index.ts");
 const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
-const { VALID_CHAT_MODE } = require("../../../utils/chats/stream");
+const { VALID_CHAT_MODE } = require("../../../utils/chats/stream.ts");
 const { EventLogs } = require("../../../models/eventLogs.ts");
 const {
   convertToChatHistory,

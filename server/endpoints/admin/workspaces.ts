@@ -2,7 +2,7 @@ const { Document } = require("../../models/documents.ts");
 const { DocumentVectors } = require("../../models/vectors.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
-const { getVectorDbClass } = require("../../utils/helpers");
+const { getVectorDbClass } = require("../../utils/helpers/index.ts");
 const { reqBody, userFromSession } = require("../../utils/http/index.ts");
 const {
   strictMultiUserRoleValid,

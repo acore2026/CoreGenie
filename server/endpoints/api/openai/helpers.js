@@ -31,7 +31,7 @@ function getMimeTypeFromDataUrl(dataUrl) {
  * The attachments provided are in OpenAI format since this util is used in the OpenAI compatible chat.
  * However, our backend internal chat uses the Attachment type we use elsewhere in the app so we have to convert it.
  * @param {Array} content - Message content that could be string or array of content objects
- * @returns {import("../../../utils/helpers").Attachment[]} - The attachments
+ * @returns {import("../../../utils/helpers/index.ts").Attachment[]} - The attachments
  */
 function extractAttachments(content) {
   if (!Array.isArray(content)) return [];

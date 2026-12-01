@@ -3,7 +3,7 @@ const { WorkspaceThread } = require("../../../models/workspaceThread.ts");
 const { Workspace } = require("../../../models/workspace.ts");
 const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 const { reqBody } = require("../../../utils/http/index.ts");
-const { VALID_CHAT_MODE } = require("../../../utils/chats/stream");
+const { VALID_CHAT_MODE } = require("../../../utils/chats/stream.ts");
 const { EventLogs } = require("../../../models/eventLogs.ts");
 const {
   writeResponseChunk,

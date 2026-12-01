@@ -5,7 +5,7 @@ const mockVectorDb = {
 };
 const mockConnector = { embedTextInput: jest.fn() };
 
-jest.mock("../../utils/helpers", () => ({
+jest.mock("../../utils/helpers/index.ts", () => ({
   getVectorDbClass: () => mockVectorDb,
   resolveProviderConnector: jest.fn(async () => ({ connector: mockConnector })),
 }));

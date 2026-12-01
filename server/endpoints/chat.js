@@ -5,7 +5,7 @@ const {
   multiUserMode,
 } = require("../utils/http/index.ts");
 const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
-const { streamChatWithWorkspace } = require("../utils/chats/stream");
+const { streamChatWithWorkspace } = require("../utils/chats/stream.ts");
 const {
   ROLES,
   flexUserRoleValid,

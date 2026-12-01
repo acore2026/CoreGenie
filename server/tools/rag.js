@@ -3,7 +3,7 @@ const { defineTool } = require("./descriptor");
 const {
   getVectorDbClass,
   resolveProviderConnector,
-} = require("../utils/helpers");
+} = require("../utils/helpers/index.ts");
 const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles.ts");
 const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../utils/globalKnowledge.ts");
 
@@ -44,6 +44,9 @@ async function searchNamespace(VectorDb, namespace, options, scope) {
   return scopedEntries(result, scope);
 }
 
+/**
+ * @param {{workspace:import("@prisma/client").workspaces, user?: {id:number}|null, thread?: {id:number}|null, query:string, LLMConnector?:import("../utils/vectorDbProviders/base.ts").SimilarityRequest["LLMConnector"], filterIdentifiers?:string[], topN?:number, similarityThreshold?:number|null}} options
+ */
 async function retrieveSharedVectorContext({
   workspace,
   user,

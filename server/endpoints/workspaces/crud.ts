@@ -9,7 +9,7 @@ const { Workspace } = require("../../models/workspace.ts");
 const { Document } = require("../../models/documents.ts");
 const { DocumentVectors } = require("../../models/vectors.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
-const { getVectorDbClass } = require("../../utils/helpers");
+const { getVectorDbClass } = require("../../utils/helpers/index.ts");
 const {
   validatedRequest,
 } = require("../../utils/middleware/validatedRequest.ts");

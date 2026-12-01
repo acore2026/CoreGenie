@@ -1,6 +1,23 @@
 import fs from "node:fs";
 import path from "node:path";
 import { documentsPath } from "../files/index.ts";
+interface PinnedDocument {
+  pageContent: string;
+  token_count_estimate: number;
+  title?: string;
+  published?: string;
+  [key: string]: unknown;
+}
+function isPinnedDocument(data: unknown): data is PinnedDocument {
+  return (
+    !!data &&
+    typeof data === "object" &&
+    "pageContent" in data &&
+    typeof data.pageContent === "string" &&
+    "token_count_estimate" in data &&
+    typeof data.token_count_estimate === "number"
+  );
+}
 export class DocumentManager {
   workspace: { id: number } | null;
   maxTokens: number;
@@ -37,17 +54,14 @@ export class DocumentManager {
 
     let tokens = 0;
     const pinnedDocs = [];
-    for await (const docPath of docPaths) {
+    for (const docPath of docPaths) {
       try {
         const filePath = path.resolve(this.documentStoragePath, docPath);
-        const data = JSON.parse(
+        const data: unknown = JSON.parse(
           fs.readFileSync(filePath, { encoding: "utf-8" })
         );
 
-        if (
-          !data.hasOwnProperty("pageContent") ||
-          !data.hasOwnProperty("token_count_estimate")
-        ) {
+        if (!isPinnedDocument(data)) {
           this.log(
             `Skipping document - Could not find page content or token_count_estimate in pinned source.`
           );

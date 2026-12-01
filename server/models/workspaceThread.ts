@@ -4,7 +4,7 @@ import { errorMessage } from "../utils/errors/message.ts";
 import { workspaceFields } from "./workspace/fields.ts";
 import { randomUUID } from "node:crypto";
 import truncate from "truncate";
-import { stripThinkingFromText } from "../utils/helpers/index.js";
+import { stripThinkingFromText } from "../utils/helpers/index.ts";
 import { safeJsonParse } from "../utils/http/index.ts";
 
 const TITLE_MAX_LENGTH = 60;

@@ -3,7 +3,7 @@ const {
   purgeDocument,
   purgeFolder,
 } = require("../../utils/files/purgeDocument.ts");
-const { getVectorDbClass } = require("../../utils/helpers");
+const { getVectorDbClass } = require("../../utils/helpers/index.ts");
 const { reqBody, queryParams } = require("../../utils/http/index.ts");
 const {
   validatedRequest,

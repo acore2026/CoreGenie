@@ -263,6 +263,7 @@ const WorkspaceParsedFiles = {
           !data ||
           typeof data !== "object" ||
           !("pageContent" in data) ||
+          typeof data.pageContent !== "string" ||
           !data.pageContent
         )
           continue;

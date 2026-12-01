@@ -1,3 +1,7 @@
+import {
+  completeWorkspaceChat,
+  type WorkspaceChatInput,
+} from "../../helpers/chat/workspaceCompletion.ts";
 import { sdkRequestOptions } from "../../boot/sdkTimeouts.ts";
 import OpenAI from "openai";
 import type { Response } from "express";
@@ -19,7 +23,7 @@ import {
 } from "../../helpers/chat/responses.ts";
 import { randomUUID as uuidv4 } from "node:crypto";
 import { toValidNumber } from "../../http/index.ts";
-import { getAnythingLLMUserAgent } from "../../../endpoints/utils.js";
+import { getAnythingLLMUserAgent } from "../../deploymentVersion.ts";
 
 class GenericOpenAiLLM {
   readonly embedder: Embedder;
@@ -98,6 +102,10 @@ class GenericOpenAiLLM {
     return headers;
   }
 
+  completeWorkspaceChat(input: WorkspaceChatInput) {
+    return completeWorkspaceChat(this, input);
+  }
+
   streamingEnabled() {
     if (process.env.GENERIC_OPENAI_STREAMING_DISABLED === "true") return false;
     return "streamGetChatCompletion" in this;
@@ -139,7 +147,7 @@ class GenericOpenAiLLM {
    * Do not open issues to update this function due to your specific provider not being compatible. Open an issue to request support for your specific provider.
    * @param {Object} props
    * @param {string} props.userPrompt - the user prompt to be sent to the model
-   * @param {import("../../helpers").Attachment[]} props.attachments - the array of attachments to be sent to the model
+   * @param {import("../../helpers/index.ts").Attachment[]} props.attachments - the array of attachments to be sent to the model
    * @returns {string|object[]}
    */
   #generateContent({
@@ -171,7 +179,7 @@ class GenericOpenAiLLM {
 
   /**
    * Construct the user prompt for this model.
-   * @param {{attachments: import("../../helpers").Attachment[]}} param0
+   * @param {{attachments: import("../../helpers/index.ts").Attachment[]}} param0
    * @returns
    */
   constructPrompt({

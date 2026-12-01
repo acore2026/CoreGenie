@@ -1,7 +1,9 @@
 const { v4: uuidv4 } = require("uuid");
 const { Document } = require("../../../models/documents.ts");
 const { Workspace } = require("../../../models/workspace.ts");
-const { getEmbeddingEngineSelection } = require("../../../utils/helpers");
+const {
+  getEmbeddingEngineSelection,
+} = require("../../../utils/helpers/index.ts");
 const { reqBody } = require("../../../utils/http/index.ts");
 const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 const { EventLogs } = require("../../../models/eventLogs.ts");
