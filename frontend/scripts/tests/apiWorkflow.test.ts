@@ -949,3 +949,107 @@ test("UI rendering & interaction across Catalog, API CR Generator, and TDoc Allo
 
   assert.deepEqual(errors, [], `Unexpected page errors: ${errors.join("; ")}`);
 });
+
+test("English support via ?lang=en and 中文/EN toggle across Tools, Sidebar, and Login (desktop + mobile)", async () => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  // 1. Direct English link ?lang=en switches Catalog and persists in localStorage
+  await page.goto(`${baseURL}/tools?lang=en`);
+  await page.getByRole("heading", { name: "3GPP Tools", exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: "3GPP Document Lookup", exact: true })
+    .waitFor();
+  await page
+    .getByRole("heading", { name: "Bulk TDoc Allocation Export", exact: true })
+    .waitFor();
+  await page
+    .getByRole("heading", { name: "TDoc / CR Number Backfill", exact: true })
+    .waitFor();
+  await page
+    .getByRole("heading", {
+      name: "API Version Update CR Generator",
+      exact: true,
+    })
+    .waitFor();
+  await page.getByText("Contributor: Xuefei Zhang").first().waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.lang),
+    "en"
+  );
+
+  // 2. Navigating to each tool without ?lang=en stays in English
+  await page.goto(`${baseURL}/tools/api-cr-generator`);
+  await page
+    .getByRole("heading", {
+      name: "API Version Update CR Generator",
+      exact: true,
+    })
+    .waitFor();
+  await page
+    .getByRole("heading", { name: "1. Upload API_impacts workbook" })
+    .waitFor();
+
+  await page.goto(`${baseURL}/tools/tdoc-allocation`);
+  await page
+    .getByRole("heading", { name: "Bulk TDoc Allocation Export", exact: true })
+    .waitFor();
+  await page
+    .getByRole("heading", { name: "1. Select Word proposals" })
+    .waitFor();
+
+  await page.goto(`${baseURL}/tools/proposal-fill`);
+  await page
+    .getByRole("heading", { name: "TDoc / CR Number Backfill", exact: true })
+    .waitFor();
+  await page
+    .getByRole("heading", { name: "1. Select meeting TDoc list" })
+    .waitFor();
+
+  await page.goto(`${baseURL}/tools/protocol-finder`);
+  await page
+    .getByRole("heading", { name: "3GPP Document Lookup", exact: true })
+    .waitFor();
+  await page.getByRole("button", { name: "Agenda & Notes" }).waitFor();
+
+  // Check mobile overflow in English
+  await page.setViewportSize({ width: 390, height: 844 });
+  const enMobileOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth
+  );
+  assert.ok(
+    enMobileOverflow <= 2,
+    `Protocol Finder EN mobile overflow: ${enMobileOverflow}`
+  );
+
+  // 3. Login page renders in English with language toggle when opened via ?lang=en
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.route("**/api/auth/config", (route) =>
+    route.fulfill({ status: 200, json: { provider: "idaas" } })
+  );
+  await page.goto(`${baseURL}/login?lang=en`);
+  await page
+    .getByRole("heading", { name: "Sign in to CoreGenie", exact: true })
+    .waitFor();
+  await page
+    .getByRole("button", { name: "Sign in with Huawei account" })
+    .waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "登录 CoreGenie", exact: true })
+    .waitFor();
+  await page.unroute("**/api/auth/config");
+
+  // 4. Clicking 中文 on /tools?lang=en switches back to Chinese cleanly and persists across reload
+  await page.goto(`${baseURL}/tools?lang=en`);
+  await page.getByRole("heading", { name: "3GPP Tools", exact: true }).waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await page.getByRole("heading", { name: "日常工具", exact: true }).waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.lang),
+    "zh-CN"
+  );
+  await page.reload();
+  await page.getByRole("heading", { name: "日常工具", exact: true }).waitFor();
+
+  assert.deepEqual(errors, [], `Unexpected page errors: ${errors.join("; ")}`);
+});

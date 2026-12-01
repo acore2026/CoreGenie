@@ -694,13 +694,14 @@ export async function generateProposal(
 
 export function packageResults(
   results: ExportFile[],
-  report: readonly unknown[]
+  report: readonly unknown[],
+  reportFilename = "处理清单.json"
 ): FileBytes {
   const entries: Record<string, FileBytes> = Object.create(null);
   for (const result of results) {
     if (entries[result.name]) fail("duplicate");
     entries[result.name] = result.bytes;
   }
-  entries["处理清单.json"] = strToU8(JSON.stringify(report, null, 2));
+  entries[reportFilename] = strToU8(JSON.stringify(report, null, 2));
   return zipSync(entries, { level: 0 });
 }

@@ -11,6 +11,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import Sidebar, { SidebarMobileHeader } from "@/components/Sidebar";
+import LanguageToggle from "@/components/LanguageToggle";
 import paths from "@/utils/paths";
 import { LIMITS, LocalToolError } from "@/utils/localTools/proposalFill";
 import {
@@ -274,8 +275,8 @@ export default function TdocAllocation({
       >
         <div className="mx-auto max-w-5xl space-y-6">
           <header>
-            {!standalone && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {!standalone ? (
                 <Link
                   to={paths.tools()}
                   className={`${control} inline-flex items-center gap-2 text-theme-text-secondary`}
@@ -283,15 +284,22 @@ export default function TdocAllocation({
                   <ArrowLeft size={16} />
                   {t("local_tools.back_to_tools")}
                 </Link>
-                <Link
-                  to={paths.proposalFill()}
-                  className={`${control} inline-flex items-center gap-2 text-theme-text-secondary`}
-                >
-                  {tr("next_step_link")}
-                  <ArrowRight size={16} />
-                </Link>
+              ) : (
+                <span />
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {!standalone && (
+                  <Link
+                    to={paths.proposalFill()}
+                    className={`${control} inline-flex items-center gap-2 text-theme-text-secondary`}
+                  >
+                    {tr("next_step_link")}
+                    <ArrowRight size={16} />
+                  </Link>
+                )}
+                <LanguageToggle />
               </div>
-            )}
+            </div>
             <div className="mt-4 flex items-start gap-3.5">
               <ToolLogo tool="tdoc-allocation" size="md" />
               <div className="min-w-0">

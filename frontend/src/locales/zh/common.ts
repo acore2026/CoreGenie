@@ -1,5 +1,10 @@
 import docAssistant from "./docAssistant.ts";
 const TRANSLATIONS = {
+  language_toggle: {
+    aria_label: "切换界面语言",
+    zh: "中文",
+    en: "EN",
+  },
   workspace_model: {
     inherit: "使用默认模型",
     inherit_chat: "沿用系统的聊天模型。",
@@ -132,6 +137,9 @@ const TRANSLATIONS = {
       progress_writing_pdf: "2/2 正在写入 PDF 文件（已生成 {{size}}）…",
       progress_finalizing: "正在保存 PDF 缓存…",
       progress_elapsed: "已耗时 {{time}}",
+      duration_sec: "{{sec}} 秒",
+      duration_min: "{{min}} 分钟",
+      duration_min_sec: "{{min}} 分 {{rem}} 秒",
       progress_large_hint:
         "该文档较大（{{size}}），图表较多时通常需要 1～4 分钟；完成后会自动缓存，下次可直接打开。",
       no_members: "压缩包内未找到可读取的文档，请直接下载 3GPP 原包。",
@@ -170,6 +178,8 @@ const TRANSLATIONS = {
         "已从 3GPP 官方归档拉取并应用 {{count}} 份规范基线。",
       fetch_official_partial:
         "已拉取 {{succeeded}} 份基线，{{failed}} 份未成功（详见上方提示，可手动上传）。",
+      baseline_download_failed:
+        "暂时无法从 3GPP 官方归档下载基线规范，请稍后重试或手动上传。",
       official_archive_source: "查看 3GPP 官方归档来源",
       remove_baseline: "移除基线文件 {{name}}",
       unknown_spec: "未识别规范号",
@@ -239,6 +249,18 @@ const TRANSLATIONS = {
       export_single_done: "已生成并下载 {{name}}。",
       export_zip_done: "已生成 {{count}} 篇 CR 并打包下载。",
       empty: "上传 API_impacts_TSGCT.xlsx 后，可以在这里核对版本号并生成 CR。",
+      manifest_filename: "生成清单.json",
+      report_no_baseline: "未上传（使用占位模板）",
+      report_fields: {
+        spec: "规范",
+        release: "Release",
+        filename: "文件名",
+        currentTsVersion: "当前规范版本",
+        targetTsVersion: "目标规范版本",
+        clausesAffected: "受影响条款",
+        apiCount: "受影响API数",
+        baselineFile: "基线文件",
+      },
       errors: {
         api_impacts_columns:
           "表格中未找到 API impacts 和 TDoc # / Spec # 列，请确认上传的是 API_impacts 表格。",
@@ -408,6 +430,7 @@ const TRANSLATIONS = {
       source: "来源",
     },
     report: {
+      filename: "处理清单.json",
       original: "原文件",
       output: "导出文件",
       status: "处理结果",
@@ -984,6 +1007,7 @@ const TRANSLATIONS = {
     collapse: "折叠侧栏",
     expand: "展开侧栏",
     close: "关闭侧栏",
+    brand_alt: "品牌标志",
   },
   predefined_agents: {
     roster_title: "Agent 列表",
@@ -3094,6 +3118,7 @@ const TRANSLATIONS = {
   profile_settings: {
     edit_account: "个人设置",
     profile_picture: "头像",
+    profile_picture_alt: "用户头像",
     profile_picture_hint: "点击头像即可更换",
     remove_profile_picture: "移除头像",
     username: "用户名",

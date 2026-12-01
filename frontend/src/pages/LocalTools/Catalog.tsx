@@ -3,6 +3,7 @@ import { ArrowRight } from "@phosphor-icons/react";
 import { isMobile } from "react-device-detect";
 import { useTranslation } from "react-i18next";
 import Sidebar, { SidebarMobileHeader } from "@/components/Sidebar";
+import LanguageToggle from "@/components/LanguageToggle";
 import paths from "@/utils/paths";
 import PlannedToolSketch from "./PlannedToolSketch";
 import ToolLogo, { type LocalToolId } from "./ToolLogo";
@@ -54,7 +55,10 @@ export default function ToolCatalog() {
       {isMobile ? <SidebarMobileHeader /> : <Sidebar />}
       <main className="min-w-0 flex-1 overflow-y-auto px-4 pb-12 pt-24 md:px-8 md:pt-8">
         <div className="mx-auto max-w-5xl">
-          <h1 className="text-2xl font-semibold">{t("local_tools.nav")}</h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-semibold">{t("local_tools.nav")}</h1>
+            <LanguageToggle />
+          </div>
           <p className="mt-2 text-sm leading-6 text-theme-text-secondary">
             {t("local_tools.catalog_description")}
           </p>

@@ -12,6 +12,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import Sidebar, { SidebarMobileHeader } from "@/components/Sidebar";
+import LanguageToggle from "@/components/LanguageToggle";
 import paths from "@/utils/paths";
 import { LIMITS, LocalToolError } from "@/utils/localTools/proposalFill";
 import {
@@ -440,17 +441,22 @@ export default function ApiCrGenerator({
         );
         files.push({ name, bytes });
         report.push({
-          规范: draft.spec,
-          Release: draft.release,
-          文件名: name,
-          当前规范版本: draft.currentTsVersion,
-          目标规范版本: draft.targetTsVersion,
-          受影响条款: draft.clausesAffected,
-          受影响API数: draft.apis.length,
-          基线文件: draft.baselineFileName || "未上传（使用占位模板）",
+          [tr("report_fields.spec")]: draft.spec,
+          [tr("report_fields.release")]: draft.release,
+          [tr("report_fields.filename")]: name,
+          [tr("report_fields.currentTsVersion")]: draft.currentTsVersion,
+          [tr("report_fields.targetTsVersion")]: draft.targetTsVersion,
+          [tr("report_fields.clausesAffected")]: draft.clausesAffected,
+          [tr("report_fields.apiCount")]: draft.apis.length,
+          [tr("report_fields.baselineFile")]:
+            draft.baselineFileName || tr("report_no_baseline"),
         });
       }
-      const zipBytes = packageGeneratedCrs(files, report);
+      const zipBytes = packageGeneratedCrs(
+        files,
+        report,
+        tr("manifest_filename")
+      );
       triggerBrowserDownload(
         zipBytes,
         "3GPP-API-Update-CRs.zip",
@@ -474,8 +480,8 @@ export default function ApiCrGenerator({
       >
         <div className="mx-auto max-w-5xl space-y-6">
           <header>
-            {!standalone && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {!standalone ? (
                 <Link
                   to={paths.tools()}
                   className={`${control} inline-flex items-center gap-2 text-theme-text-secondary`}
@@ -483,15 +489,22 @@ export default function ApiCrGenerator({
                   <ArrowLeft size={16} />
                   {t("local_tools.back_to_tools")}
                 </Link>
-                <Link
-                  to={paths.tdocAllocation()}
-                  className={`${control} inline-flex items-center gap-2 text-theme-text-secondary`}
-                >
-                  {tr("next_step_link")}
-                  <ArrowRight size={16} />
-                </Link>
+              ) : (
+                <span />
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {!standalone && (
+                  <Link
+                    to={paths.tdocAllocation()}
+                    className={`${control} inline-flex items-center gap-2 text-theme-text-secondary`}
+                  >
+                    {tr("next_step_link")}
+                    <ArrowRight size={16} />
+                  </Link>
+                )}
+                <LanguageToggle />
               </div>
-            )}
+            </div>
             <div className="mt-4 flex items-start gap-3.5">
               <ToolLogo tool="api-cr-generator" size="md" />
               <div className="min-w-0">

@@ -1719,13 +1719,14 @@ export function crOutputFilename(
 
 export function packageGeneratedCrs(
   files: ExportFile[],
-  report: readonly unknown[]
+  report: readonly unknown[],
+  manifestFilename = "生成清单.json"
 ): FileBytes {
   const entries: Record<string, FileBytes> = Object.create(null);
   for (const item of files) {
     entries[item.name] = item.bytes;
   }
-  entries["生成清单.json"] = strToU8(
+  entries[manifestFilename] = strToU8(
     JSON.stringify(report, null, 2)
   ) as FileBytes;
   return zipSync(entries, { level: 0 }) as FileBytes;

@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { API_BASE } from "@/utils/constants";
 import { baseHeaders } from "@/utils/request";
 
@@ -58,8 +59,7 @@ export async function downloadOfficialBaseline(
 
   if (!response.ok || !data.content || !data.name) {
     throw new BaselineDownloadError(
-      data.error ||
-        "暂时无法从 3GPP 官方归档下载基线规范，请稍后重试或手动上传。"
+      data.error || i18n.t("local_tools.api_cr.baseline_download_failed")
     );
   }
 

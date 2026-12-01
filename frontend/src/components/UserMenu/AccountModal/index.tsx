@@ -117,7 +117,7 @@ export default function AccountModal({
                 {pfp ? (
                   <img
                     src={pfp}
-                    alt="用户头像"
+                    alt={t("profile_settings.profile_picture_alt")}
                     className="h-full w-full object-cover"
                   />
                 ) : (

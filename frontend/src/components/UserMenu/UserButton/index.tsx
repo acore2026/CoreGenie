@@ -242,6 +242,7 @@ export default function UserButton({
 }
 
 function UserDisplay({ compact = false }) {
+  const { t } = useTranslation();
   const { pfp } = usePfp();
   const user = userFromStorage();
 
@@ -250,7 +251,11 @@ function UserDisplay({ compact = false }) {
       <div
         className={`${compact ? "h-7 w-7 rounded-md" : "h-[35px] w-[35px] rounded-full"} flex-shrink-0 overflow-hidden border border-transparent bg-gray-100 transition-opacity duration-150 hover:opacity-80`}
       >
-        <img src={pfp} alt="用户头像" className="h-full w-full object-cover" />
+        <img
+          src={pfp}
+          alt={t("profile_settings.profile_picture_alt")}
+          className="h-full w-full object-cover"
+        />
       </div>
     );
   }

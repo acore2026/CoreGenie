@@ -10,6 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 import useLogo from "@/hooks/useLogo";
 import paths from "@/utils/paths";
+import LanguageToggle from "@/components/LanguageToggle";
 import "./public.css";
 
 export function PublicBrand() {
@@ -91,10 +92,13 @@ export default function PublicLayout({ children }: React.PropsWithChildren) {
     <div className="public-page auth-page">
       <header className="public-header">
         <PublicBrand />
-        <Link to={paths.landing()} className="public-text-link">
-          <ArrowLeft size={16} />
-          {t("public_page.back_home")}
-        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageToggle variant="public" />
+          <Link to={paths.landing()} className="public-text-link">
+            <ArrowLeft size={16} />
+            {t("public_page.back_home")}
+          </Link>
+        </div>
       </header>
       <main className="auth-layout">
         <section className="auth-story">

@@ -6,7 +6,7 @@ import { queryClient } from "@/lib/queryClient";
 import { AuthProvider } from "@/AuthContext";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import i18n from "./i18n";
+import i18n, { applyLanguageFromSearch } from "./i18n";
 
 import { PfpProvider } from "./PfpContext";
 import { LogoProvider } from "./LogoContext";
@@ -24,6 +24,10 @@ import { AnnouncementProvider } from "@/components/Announcements";
 
 export default function App() {
   const location = useLocation();
+
+  useEffect(() => {
+    applyLanguageFromSearch(location.search);
+  }, [location.search]);
 
   useEffect(() => {
     const isChatSurface =

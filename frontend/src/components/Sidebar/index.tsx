@@ -274,11 +274,12 @@ function SidebarBrand({
   isCustomLogo: boolean;
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   if (isCustomLogo) {
     return (
       <img
         src={logo}
-        alt="品牌标志"
+        alt={t("workbench_nav.brand_alt")}
         className={`${compact ? "h-8" : "h-9"} max-w-[188px] object-contain`}
       />
     );

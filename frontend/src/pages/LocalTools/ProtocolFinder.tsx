@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { isMobile } from "react-device-detect";
 import Sidebar, { SidebarMobileHeader } from "@/components/Sidebar";
+import LanguageToggle from "@/components/LanguageToggle";
 import paths from "@/utils/paths";
 import { API_BASE } from "@/utils/constants";
 import ToolLogo from "./ToolLogo";
@@ -126,12 +127,17 @@ function releaseBucket(version: string) {
   return Number.isFinite(major) && major <= 2 ? "draft" : String(major);
 }
 
-function formatDuration(ms: number) {
+function formatDuration(
+  ms: number,
+  tr: (key: string, params?: Record<string, unknown>) => string
+) {
   const sec = Math.max(0, Math.floor(ms / 1000));
-  if (sec < 60) return `${sec} 秒`;
+  if (sec < 60) return tr("duration_sec", { sec });
   const min = Math.floor(sec / 60);
   const rem = sec % 60;
-  return rem > 0 ? `${min} 分 ${rem} 秒` : `${min} 分钟`;
+  return rem > 0
+    ? tr("duration_min_sec", { min, rem })
+    : tr("duration_min", { min });
 }
 
 function recognitionHint(input: string) {
@@ -478,7 +484,7 @@ export default function ProtocolFinder() {
 
     const elapsedText =
       p && p.elapsedMs >= 1000
-        ? tr("progress_elapsed", { time: formatDuration(p.elapsedMs) })
+        ? tr("progress_elapsed", { time: formatDuration(p.elapsedMs, tr) })
         : "";
     const showLargeHint =
       (stage === "converting" || stage === "writing_pdf") &&
@@ -544,9 +550,12 @@ export default function ProtocolFinder() {
       {isMobile ? <SidebarMobileHeader /> : <Sidebar />}
       <main className="min-w-0 flex-1 overflow-y-auto px-4 pb-12 pt-24 md:px-8 md:pt-8">
         <div className="mx-auto max-w-5xl space-y-5">
-          <Link className={control + " inline-block"} to={paths.tools()}>
-            ← {t("local_tools.back_to_tools")}
-          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Link className={control + " inline-block"} to={paths.tools()}>
+              ← {t("local_tools.back_to_tools")}
+            </Link>
+            <LanguageToggle />
+          </div>
           <header className="flex items-start gap-3.5">
             <ToolLogo tool="protocol-finder" size="md" />
             <div className="min-w-0">

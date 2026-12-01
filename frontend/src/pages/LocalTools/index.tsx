@@ -12,6 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import Sidebar, { SidebarMobileHeader } from "@/components/Sidebar";
+import LanguageToggle from "@/components/LanguageToggle";
 import ProposalMatch from "./ProposalMatch";
 import { useProposalFill } from "./useProposalFill";
 import { control, primary, input } from "./proposalControls";
@@ -58,15 +59,20 @@ export default function LocalTools({
       >
         <div className="mx-auto max-w-5xl space-y-6">
           <header>
-            {!standalone && (
-              <Link
-                to={paths.tools()}
-                className={`${control} inline-flex items-center gap-2 text-theme-text-secondary`}
-              >
-                <ArrowLeft size={16} />
-                {tr("back_to_tools")}
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {!standalone ? (
+                <Link
+                  to={paths.tools()}
+                  className={`${control} inline-flex items-center gap-2 text-theme-text-secondary`}
+                >
+                  <ArrowLeft size={16} />
+                  {tr("back_to_tools")}
+                </Link>
+              ) : (
+                <span />
+              )}
+              <LanguageToggle />
+            </div>
             <div className="mt-4 flex items-start gap-3.5">
               <ToolLogo tool="proposal-fill" size="md" />
               <div className="min-w-0">

@@ -299,7 +299,7 @@ export function useProposalFill() {
         setError(tr("errors.no_output"));
         return;
       }
-      const bytes = packageResults(results, report);
+      const bytes = packageResults(results, report, tr("report.filename"));
       const url = URL.createObjectURL(
         new Blob([bytes], { type: "application/zip" })
       );
