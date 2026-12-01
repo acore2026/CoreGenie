@@ -1,11 +1,6 @@
-import QueueExport from "p-queue";
+import queueModule from "p-queue";
 import { errorMessage } from "../utils/errors/message.ts";
-const queueModule: typeof QueueExport | { default: typeof QueueExport } =
-  QueueExport;
-const PQueue =
-  typeof queueModule === "function"
-    ? queueModule
-    : (queueModule as { default: typeof QueueExport }).default;
+const PQueue = queueModule.default ?? queueModule;
 import os from "node:os";
 import { randomUUID as uuidv4 } from "node:crypto";
 import { AgentRun } from "../models/agentRun.ts";
@@ -37,7 +32,7 @@ async function appendPersistedMessage(
 }
 
 class AgentRunSupervisor {
-  readonly queue: QueueExport;
+  readonly queue: InstanceType<typeof PQueue>;
   readonly controllers = new Map<string, AbortController>();
   readonly cancellations = new Map<string, Promise<boolean>>();
   readonly scheduled = new Set<string>();

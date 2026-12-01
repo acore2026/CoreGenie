@@ -16,4 +16,4 @@ export CHECKPOINT_DISABLE=1
 npx prisma generate --schema=./prisma/schema.prisma
 npx prisma migrate deploy --schema=./prisma/schema.prisma
 npx prisma db seed --schema=./prisma/schema.prisma
-exec node /app/server/index.ts
+exec node /app/server/dist/index.js

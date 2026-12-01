@@ -1,6 +1,6 @@
-import type { OfficialMeeting } from "../../../server/contracts/meetingLists.mts";
+import type { OfficialMeeting } from "@coregenie/contracts/meetingLists";
 
-export type { OfficialMeeting } from "../../../server/contracts/meetingLists.mts";
+export type { OfficialMeeting } from "@coregenie/contracts/meetingLists";
 
 /** A meeting in the Agent picker can come from the catalogue or be entered manually. */
 export interface MeetingChoice {

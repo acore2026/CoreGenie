@@ -1,5 +1,5 @@
 import { makeJWT } from "../utils/http/index.ts";
-import uuidAPIKey from "uuid-apikey";
+import { createApiSecret } from "../utils/apiSecret.ts";
 import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 
@@ -14,7 +14,7 @@ const TemporaryAuthToken = {
   writable: [],
 
   makeTempToken: () => {
-    return `allm-tat-${uuidAPIKey.create().apiKey}`;
+    return `allm-tat-${createApiSecret()}`;
   },
 
   /**

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { typedHandler } from "../utils/http/typedHandler.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import type { Router, Request, Response } from "express";
-import checkDiskSpace from "check-disk-space";
+import checkDiskSpaceModule from "check-disk-space";
+const checkDiskSpace = checkDiskSpaceModule.default ?? checkDiskSpaceModule;
 import { execSync } from "node:child_process";
 import {
   getDeploymentVersion,

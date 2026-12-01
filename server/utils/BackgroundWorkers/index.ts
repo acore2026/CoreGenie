@@ -3,21 +3,17 @@ import { serverCodeRoot, serverRoot } from "../paths.mts";
 import { randomUUID } from "node:crypto";
 import type { ChildProcess } from "node:child_process";
 import type { scheduled_jobs } from "@prisma/client";
-import Graceful from "@ladjs/graceful";
+import gracefulModule from "@ladjs/graceful";
 import Bree from "@mintplex-labs/bree";
 import later from "@breejs/later";
-import QueueExport from "p-queue";
+import queueModule from "p-queue";
 import { setLogger } from "../logger/index.ts";
 import { safeJsonParse } from "../http/index.ts";
 
 // p-queue v6 exports a CommonJS object. Native ESM and the test runner
 // unwrap its default export differently.
-const queueModule: typeof QueueExport | { default: typeof QueueExport } =
-  QueueExport;
-const PQueue =
-  typeof queueModule === "function"
-    ? queueModule
-    : (queueModule as { default: typeof QueueExport }).default;
+const Graceful = gracefulModule.default ?? gracefulModule;
+const PQueue = queueModule.default ?? queueModule;
 
 // Use UTC time for cron interpretation. This ensures consistent behavior
 // regardless of server timezone (e.g., when running in containers).
@@ -26,7 +22,7 @@ later.date.UTC();
 export class BackgroundService {
   logger!: ReturnType<typeof setLogger>;
   bree: Bree | null = null;
-  graceful: Graceful | null = null;
+  graceful: InstanceType<typeof Graceful> | null = null;
   name = "BackgroundWorkerService";
   static _instance: BackgroundService | null = null;
   documentSyncEnabled = false;

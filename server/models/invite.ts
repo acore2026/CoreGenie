@@ -1,4 +1,4 @@
-import uuidAPIKey from "uuid-apikey";
+import { createApiSecret } from "../utils/apiSecret.ts";
 import type { invites, Prisma } from "@prisma/client";
 import { safeJsonParse } from "../utils/http/index.ts";
 
@@ -15,7 +15,7 @@ const Invite = {
     !!invite && ["pending", "claimed"].includes(invite.status),
 
   makeCode: () => {
-    return uuidAPIKey.create().apiKey;
+    return createApiSecret();
   },
 
   create: async function ({

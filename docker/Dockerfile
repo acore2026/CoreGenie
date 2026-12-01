@@ -167,7 +167,7 @@ COPY ./collector/ ./collector/
 RUN pnpm --filter @coregenie/collector build
 
 # Install server + in-process collector dependencies before copying source.
-FROM build AS backend-build
+FROM build AS backend-deps
 WORKDIR /app
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 ARG TARGETARCH
@@ -199,19 +199,32 @@ RUN --mount=type=cache,id=pnpm-store-backend,target=/pnpm/store,uid=1000,gid=100
       --store-dir=/pnpm/store && \
     node -e "require('./server/node_modules/@lancedb/lancedb')"
 
-# Source-only layers come after all dependency layers.
-COPY --chown=anythingllm:anythingllm ./packages/contracts/ /app/packages/contracts/
-COPY --chown=anythingllm:anythingllm ./server/ /app/server/
-RUN mkdir -p /app/collector/hotdir /app/collector/storage/tmp
-COPY --from=collector-build --chown=anythingllm:anythingllm /app/collector/dist/ /app/collector/dist/
-COPY --chown=anythingllm:anythingllm ./agent-config/ /app/agent-config/
+# Compile with development dependencies in an isolated layer.
+FROM backend-deps AS backend-build
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+RUN --mount=type=cache,id=pnpm-store-backend,target=/pnpm/store,uid=1000,gid=1000 \
+    pnpm --filter anything-llm-server... install --frozen-lockfile --trust-lockfile \
+      --prefer-offline --registry="${NPM_REGISTRY}" --store-dir=/pnpm/store
+COPY --chown=anythingllm:anythingllm ./tsconfig.base.json ./
+COPY --chown=anythingllm:anythingllm ./packages/contracts/ ./packages/contracts/
+COPY --chown=anythingllm:anythingllm ./server/ ./server/
+COPY --from=collector-build --chown=anythingllm:anythingllm /app/collector/dist/ ./collector/dist/
+RUN pnpm --filter @coregenie/contracts build && \
+    pnpm --filter anything-llm-server exec prisma generate --schema=prisma/schema.prisma && \
+    pnpm --filter anything-llm-server build
 
+FROM backend-deps AS production-build
 WORKDIR /app
-USER anythingllm
-
-# Since we are building from backend-build we just need to move built frontend into server/public
-FROM backend-build AS production-build
-WORKDIR /app
+RUN mkdir -p collector/hotdir collector/storage/tmp
+COPY --chown=anythingllm:anythingllm ./server/prisma/schema.prisma ./server/prisma/
+COPY --chown=anythingllm:anythingllm ./server/prisma/migrations/ ./server/prisma/migrations/
+COPY --chown=anythingllm:anythingllm ./server/services/generatedFiles/assets/ ./server/services/generatedFiles/assets/
+COPY --chown=anythingllm:anythingllm ./server/storage/assets/ ./server/storage/assets/
+COPY --chown=anythingllm:anythingllm ./server/swagger/*.css ./server/swagger/openapi.json ./server/swagger/
+COPY --chown=anythingllm:anythingllm ./agent-config/ ./agent-config/
+COPY --from=backend-build --chown=anythingllm:anythingllm /app/packages/contracts/dist/ ./packages/contracts/dist/
+COPY --from=backend-build --chown=anythingllm:anythingllm /app/server/dist/ ./server/dist/
+COPY --from=collector-build --chown=anythingllm:anythingllm /app/collector/dist/ ./collector/dist/
 COPY --chown=anythingllm:anythingllm --from=frontend-build /app/frontend/dist /app/server/public
 
 # Setup the environment

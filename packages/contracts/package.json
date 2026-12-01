@@ -4,13 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "build": "tsc --project tsconfig.build.json"
   },
   "exports": {
-    ".": "./src/index.mts",
-    "./*": "./src/*.mts"
+    ".": {
+      "types": "./src/index.mts",
+      "development": "./src/index.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./*": {
+      "types": "./src/*.mts",
+      "development": "./src/*.mts",
+      "default": "./dist/*.mjs"
+    }
   },
   "dependencies": {
     "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
   }
 }

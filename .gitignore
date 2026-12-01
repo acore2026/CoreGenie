@@ -22,3 +22,6 @@ yarn.lock
 # Local container build contexts and browser verification output
 /.release-*/
 **/.playwright-cli/
+
+/server/dist/
+/packages/contracts/dist/

@@ -2,9 +2,9 @@ import {
   meetingCatalog,
   meetingWorkbook,
   meetingError,
-} from "../../../../server/contracts/meetingLists.mts";
-import type { MeetingCatalog } from "../../../../server/contracts/meetingLists.mts";
-export type { MeetingCatalog } from "../../../../server/contracts/meetingLists.mts";
+} from "@coregenie/contracts/meetingLists";
+import type { MeetingCatalog } from "@coregenie/contracts/meetingLists";
+export type { MeetingCatalog } from "@coregenie/contracts/meetingLists";
 import { API_BASE } from "@/utils/constants";
 import { baseHeaders } from "@/utils/request";
 

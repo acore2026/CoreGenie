@@ -8,7 +8,7 @@ import {
   meetingCatalog,
   meetingWorkbook,
   meetingError,
-} from "../contracts/meetingLists.mts";
+} from "@coregenie/contracts/meetingLists";
 import { validatedRequest } from "../utils/middleware/validatedRequest.ts";
 import {
   flexUserRoleValid,

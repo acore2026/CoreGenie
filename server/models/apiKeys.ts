@@ -1,4 +1,4 @@
-import uuidAPIKey from "uuid-apikey";
+import { createApiSecret } from "../utils/apiSecret.ts";
 import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
@@ -8,7 +8,7 @@ const ApiKey = {
   writable: ["name"],
 
   makeSecret: () => {
-    return uuidAPIKey.create().apiKey;
+    return createApiSecret();
   },
 
   create: async function (

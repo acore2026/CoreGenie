@@ -1,0 +1,26 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "noEmitOnError": true,
+    "rewriteRelativeImportExtensions": true,
+    "sourceMap": true,
+    "rootDir": ".",
+    "outDir": "dist",
+    "paths": {
+      "@coregenie/contracts": ["../packages/contracts/dist/index.d.mts"],
+      "@coregenie/contracts/*": ["../packages/contracts/dist/*.d.mts"],
+      "@coregenie/collector": ["../collector/dist/service.d.ts"]
+    }
+  },
+  "exclude": [
+    "node_modules",
+    "storage",
+    "public",
+    "dist",
+    "__tests__",
+    "scripts",
+    "../packages/contracts/src",
+    "../collector/types"
+  ]
+}
