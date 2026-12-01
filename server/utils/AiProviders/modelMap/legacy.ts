@@ -1,4 +1,4 @@
-const LEGACY_MODEL_MAP = {
+export const LEGACY_MODEL_MAP = {
   anthropic: {
     "claude-instant-1.2": 100000,
     "claude-2.0": 100000,
@@ -159,4 +159,3 @@ const LEGACY_MODEL_MAP = {
     "DeepSeek-R1": 32_768,
   },
 };
-module.exports = LEGACY_MODEL_MAP;

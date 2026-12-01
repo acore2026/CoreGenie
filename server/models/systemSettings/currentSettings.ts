@@ -1,4 +1,4 @@
-import { NativeEmbedder } from "../../utils/EmbeddingEngines/native/index.js";
+import { NativeEmbedder } from "../../utils/EmbeddingEngines/native/index.ts";
 import { getBaseLLMProviderModel } from "../../utils/helpers/index.js";
 import { DEFAULT_AGENT_CLARIFYING_QUESTIONS_ENABLED } from "../../utils/agents/skillDefaults.ts";
 export async function currentSettings() {

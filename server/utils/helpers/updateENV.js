@@ -238,7 +238,7 @@ async function downloadEmbeddingModelIfRequired(key, prevValue, nextValue) {
   if (key !== "EmbeddingModelPref" || process.env.EMBEDDING_ENGINE !== "native")
     return;
 
-  const { NativeEmbedder } = require("../EmbeddingEngines/native");
+  const { NativeEmbedder } = require("../EmbeddingEngines/native/index.ts");
   if (!NativeEmbedder.supportedModels[nextValue]) return;
   new NativeEmbedder().embedderClient();
   return false;

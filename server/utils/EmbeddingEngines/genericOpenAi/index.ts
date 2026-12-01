@@ -1,23 +1,32 @@
-const {
+import {
   toChunks,
   maximumChunkLength,
   reportEmbeddingProgress,
-} = require("../../helpers");
+} from "../../helpers/index.js";
+import OpenAI from "openai";
+import { embeddingError } from "../response.ts";
 
-class GenericOpenAiEmbedder {
+export class GenericOpenAiEmbedder {
+  readonly className = "GenericOpenAiEmbedder";
+  readonly openai: OpenAI;
+  readonly basePath: string;
+  readonly model = process.env.EMBEDDING_MODEL_PREF ?? null;
+  readonly embeddingMaxChunkLength: number;
   constructor() {
     if (!process.env.EMBEDDING_BASE_PATH)
       throw new Error(
         "GenericOpenAI must have a valid base path to use for the api."
       );
-    this.className = "GenericOpenAiEmbedder";
-    const { OpenAI: OpenAIApi } = require("openai");
+
     this.basePath = process.env.EMBEDDING_BASE_PATH;
-    this.openai = new OpenAIApi({
+    this.openai = new OpenAI({
       baseURL: this.basePath,
-      apiKey: process.env.GENERIC_OPEN_AI_EMBEDDING_API_KEY ?? null,
+      apiKey: process.env.GENERIC_OPEN_AI_EMBEDDING_API_KEY ?? "",
+      defaultHeaders: process.env.GENERIC_OPEN_AI_EMBEDDING_API_KEY
+        ? undefined
+        : { Authorization: null },
     });
-    this.model = process.env.EMBEDDING_MODEL_PREF ?? null;
+
     this.embeddingMaxChunkLength = maximumChunkLength();
 
     // this.maxConcurrentChunks is delegated to the getter below.
@@ -29,7 +38,7 @@ class GenericOpenAiEmbedder {
     });
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[${this.className}]\x1b[0m ${text}`, ...args);
   }
 
@@ -57,9 +66,10 @@ class GenericOpenAiEmbedder {
    * @returns {Promise<void>}
    */
   async runDelay() {
-    if (!this.apiRequestDelay) return;
+    const delay = this.apiRequestDelay;
+    if (!delay) return;
     this.log(`Delaying new batch request for ${this.apiRequestDelay}ms`);
-    await new Promise((resolve) => setTimeout(resolve, this.apiRequestDelay));
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
 
   /**
@@ -112,14 +122,14 @@ class GenericOpenAiEmbedder {
    * @param {string|string[]} textInput - The text to embed.
    * @returns {string|string[]} The text with the prefix applied.
    */
-  #applyQueryPrefix(textInput) {
+  #applyQueryPrefix(textInput: string | string[]) {
     if (!this.queryPrefix) return textInput;
     if (Array.isArray(textInput))
       return textInput.map((text) => `${this.queryPrefix}${text}`);
     return `${this.queryPrefix}${textInput}`;
   }
 
-  async embedTextInput(textInput) {
+  async embedTextInput(textInput: string | string[]) {
     textInput = this.#applyQueryPrefix(textInput);
     const result = await this.embedChunks(
       Array.isArray(textInput) ? textInput : [textInput]
@@ -127,34 +137,26 @@ class GenericOpenAiEmbedder {
     return result?.[0] || [];
   }
 
-  async embedChunks(textChunks = []) {
+  async embedChunks(textChunks: string[] = []) {
     // Because there is a hard POST limit on how many chunks can be sent at once to OpenAI (~8mb)
     // we sequentially execute each max batch of text chunks possible.
     // Refer to constructor maxConcurrentChunks for more info.
     const allResults = [];
     for (const chunk of toChunks(textChunks, this.maxConcurrentChunks)) {
-      const { data = [], error = null } = await new Promise((resolve) => {
-        this.openai.embeddings
-          .create({
-            model: this.model,
-            input: chunk,
-          })
-          .then((result) => resolve({ data: result?.data, error: null }))
-          .catch((e) => {
-            e.type =
-              e?.response?.data?.error?.code ||
-              e?.response?.status ||
-              "failed_to_embed";
-            e.message = e?.response?.data?.error?.message || e.message;
-            resolve({ data: [], error: e });
-          });
-      });
-
-      // If any errors were returned from OpenAI abort the entire sequence because the embeddings
-      // will be incomplete.
-      if (error)
-        throw new Error(`GenericOpenAI Failed to embed: ${error.message}`);
-      allResults.push(...(data || []));
+      try {
+        // Compatible endpoints may choose a server-default model when the client sends null.
+        const response = await this.openai.embeddings.create({
+          // OpenAI v4 types only its hosted API. Compatible local endpoints accept
+          // JSON null here to select their configured default model.
+          model: this.model as string,
+          input: chunk,
+        });
+        allResults.push(...(response.data ?? []));
+      } catch (cause) {
+        throw new Error(
+          `GenericOpenAI Failed to embed: ${embeddingError(cause).message}`
+        );
+      }
       reportEmbeddingProgress(allResults.length, textChunks.length);
       if (this.apiRequestDelay) await this.runDelay();
     }
@@ -165,7 +167,3 @@ class GenericOpenAiEmbedder {
       : null;
   }
 }
-
-module.exports = {
-  GenericOpenAiEmbedder,
-};

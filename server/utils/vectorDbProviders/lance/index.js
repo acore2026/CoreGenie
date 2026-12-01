@@ -8,7 +8,9 @@ const {
 } = require("../../files/index.ts");
 const { v4: uuidv4 } = require("uuid");
 const { sourceIdentifier } = require("../../chats/index.ts");
-const { NativeEmbeddingReranker } = require("../../EmbeddingRerankers/native");
+const {
+  NativeEmbeddingReranker,
+} = require("../../EmbeddingRerankers/native/index.ts");
 const { VectorDatabase } = require("../base");
 const path = require("path");
 

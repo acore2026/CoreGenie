@@ -1,5 +1,5 @@
 import { OpenAI as OpenAIApi } from "openai";
-import { NativeEmbedder } from "../EmbeddingEngines/native/index.js";
+import { NativeEmbedder } from "../EmbeddingEngines/native/index.ts";
 import { errorMessage } from "../errors/message.ts";
 const SUPPORT_CUSTOM_MODELS = ["openai", "generic-openai", "native-embedder"];
 

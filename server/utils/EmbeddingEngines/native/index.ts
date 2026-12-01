@@ -1,17 +1,20 @@
-const path = require("path");
-const fs = require("fs");
-const { toChunks, reportEmbeddingProgress } = require("../../helpers");
-const { v4 } = require("uuid");
-const { SUPPORTED_NATIVE_EMBEDDING_MODELS } = require("./constants.ts");
+import path from "node:path";
+import fs from "node:fs";
+import { randomUUID } from "node:crypto";
+import type { FeatureExtractionPipeline } from "@xenova/transformers";
+import { toChunks, reportEmbeddingProgress } from "../../helpers/index.js";
+import { serverRoot } from "../../paths.mts";
+import { SUPPORTED_NATIVE_EMBEDDING_MODELS } from "./constants.ts";
 
-const REQUIRED_MODEL_FILES = [
+type NativeModel = keyof typeof SUPPORTED_NATIVE_EMBEDDING_MODELS;
+const REQUIRED_MODEL_FILES: ReadonlyArray<readonly [string, number]> = [
   ["config.json", 2],
   ["tokenizer.json", 100],
   ["tokenizer_config.json", 2],
   [path.join("onnx", "model_quantized.onnx"), 1024 * 1024],
 ];
 
-function modelFilesPresent(modelPath) {
+function modelFilesPresent(modelPath: string) {
   return REQUIRED_MODEL_FILES.every(([relativePath, minimumBytes]) => {
     try {
       const stats = fs.statSync(path.join(modelPath, relativePath));
@@ -23,14 +26,23 @@ function modelFilesPresent(modelPath) {
 }
 
 class NativeEmbedder {
-  static defaultModel = "Xenova/all-MiniLM-L6-v2";
+  readonly className = "NativeEmbedder";
+  readonly model: NativeModel;
+  readonly modelInfo: (typeof SUPPORTED_NATIVE_EMBEDDING_MODELS)[NativeModel];
+  readonly cacheDir: string;
+  readonly modelPath: string;
+  modelDownloaded: boolean;
+  readonly maxConcurrentChunks: number;
+  readonly embeddingMaxChunkLength: number;
+  static defaultModel: NativeModel = "Xenova/all-MiniLM-L6-v2";
 
   // ONNX sessions cannot be freed on onnxruntime-node 1.14 (dispose() is a
   // no-op), so we must only ever create one pipeline per model.
-  /** @type {Map<string, any>} */
-  static #pipelines = new Map();
-  /** @type {Map<string, Promise<any>>} */
-  static #pipelinePromises = new Map();
+  static #pipelines = new Map<string, FeatureExtractionPipeline>();
+  static #pipelinePromises = new Map<
+    string,
+    Promise<FeatureExtractionPipeline>
+  >();
 
   /**
    * Supported embedding models for native.
@@ -55,13 +67,12 @@ class NativeEmbedder {
   #fallbackHost = "https://cdn.anythingllm.com/support/models/";
 
   constructor() {
-    this.className = "NativeEmbedder";
-    this.model = this.getEmbeddingModel();
-    this.modelInfo = this.getEmbedderInfo();
+    this.model = NativeEmbedder._getEmbeddingModel();
+    this.modelInfo = NativeEmbedder.supportedModels[this.model];
     this.cacheDir = path.resolve(
       process.env.STORAGE_DIR
         ? path.resolve(process.env.STORAGE_DIR, `models`)
-        : path.resolve(__dirname, `../../../storage/models`)
+        : path.join(serverRoot, "storage/models")
     );
     this.modelPath = path.resolve(this.cacheDir, ...this.model.split("/"));
     // Transformers creates the model directory before every artifact has
@@ -79,7 +90,7 @@ class NativeEmbedder {
     this.log(`Initialized ${this.model}`);
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[${this.className}]\x1b[0m ${text}`, ...args);
   }
 
@@ -87,10 +98,11 @@ class NativeEmbedder {
    * Get the selected model from the environment variable.
    * @returns {string}
    */
-  static _getEmbeddingModel() {
+  static _getEmbeddingModel(): NativeModel {
     const envModel =
       process.env.EMBEDDING_MODEL_PREF ?? NativeEmbedder.defaultModel;
-    if (NativeEmbedder.supportedModels?.[envModel]) return envModel;
+    if (Object.hasOwn(NativeEmbedder.supportedModels, envModel))
+      return envModel as NativeModel;
     return NativeEmbedder.defaultModel;
   }
 
@@ -123,10 +135,7 @@ class NativeEmbedder {
    * @returns {string}
    */
   getEmbeddingModel() {
-    const envModel =
-      process.env.EMBEDDING_MODEL_PREF ?? NativeEmbedder.defaultModel;
-    if (NativeEmbedder.supportedModels?.[envModel]) return envModel;
-    return NativeEmbedder.defaultModel;
+    return NativeEmbedder._getEmbeddingModel();
   }
 
   /**
@@ -141,37 +150,24 @@ class NativeEmbedder {
   }
 
   #tempfilePath() {
-    const filename = `${v4()}.tmp`;
+    const filename = `${randomUUID()}.tmp`;
     const tmpPath = process.env.STORAGE_DIR
       ? path.resolve(process.env.STORAGE_DIR, "tmp")
-      : path.resolve(__dirname, `../../../storage/tmp`);
+      : path.join(serverRoot, "storage/tmp");
     if (!fs.existsSync(tmpPath)) fs.mkdirSync(tmpPath, { recursive: true });
     return path.resolve(tmpPath, filename);
   }
 
-  async #writeToTempfile(filePath, data) {
+  async #fetchWithHost(hostOverride: string | null = null) {
     try {
-      await fs.promises.appendFile(filePath, data, { encoding: "utf8" });
-    } catch (e) {
-      console.error(`Error writing to tempfile: ${e}`);
-    }
-  }
-
-  async #fetchWithHost(hostOverride = null) {
-    try {
-      // Convert ESM to CommonJS via import so we can load this library.
-      const pipeline = (...args) =>
-        import("@xenova/transformers").then(({ pipeline, env }) => {
-          if (!this.modelDownloaded) {
-            // if model is not downloaded, we will log where we are fetching from.
-            if (hostOverride) {
-              env.remoteHost = hostOverride;
-              env.remotePathTemplate = "{model}/"; // Our S3 fallback url does not support revision File structure.
-            }
-            this.log(`Downloading ${this.model} from ${env.remoteHost}`);
-          }
-          return pipeline(...args);
-        });
+      const { pipeline, env } = await import("@xenova/transformers");
+      if (!this.modelDownloaded) {
+        if (hostOverride) {
+          env.remoteHost = hostOverride;
+          env.remotePathTemplate = "{model}/";
+        }
+        this.log(`Downloading ${this.model} from ${env.remoteHost}`);
+      }
       return {
         pipeline: await pipeline("feature-extraction", this.model, {
           cache_dir: this.cacheDir,
@@ -182,24 +178,27 @@ class NativeEmbedder {
           ...(!this.modelDownloaded
             ? {
                 // Show download progress if we need to download any files
-                progress_callback: (data) => {
+                progress_callback: (data: {
+                  file?: string;
+                  progress?: number;
+                }) => {
                   if (!data.hasOwnProperty("progress")) return;
                   console.log(
                     `\x1b[36m[NativeEmbedder - Downloading model]\x1b[0m ${
                       data.file
-                    } ${~~data?.progress}%`
+                    } ${Math.trunc(data.progress ?? 0)}%`
                   );
                 },
               }
             : {}),
         }),
-        retry: false,
+        retry: null,
         error: null,
       };
     } catch (error) {
       return {
         pipeline: null,
-        retry: hostOverride === null ? this.#fallbackHost : false,
+        retry: hostOverride === null ? this.#fallbackHost : null,
         error,
       };
     }
@@ -211,10 +210,10 @@ class NativeEmbedder {
   // report 20 times a day: https://github.com/Mintplex-Labs/anything-llm/issues/821
   // So to attempt to monkey-patch this we have a single fallback URL to help alleviate duplicate bug reports.
   async embedderClient() {
-    if (NativeEmbedder.#pipelines.has(this.model))
-      return NativeEmbedder.#pipelines.get(this.model);
-    if (NativeEmbedder.#pipelinePromises.has(this.model))
-      return await NativeEmbedder.#pipelinePromises.get(this.model);
+    const cached = NativeEmbedder.#pipelines.get(this.model);
+    if (cached) return cached;
+    const inflight = NativeEmbedder.#pipelinePromises.get(this.model);
+    if (inflight) return inflight;
 
     const loadPromise = (async () => {
       if (!this.modelDownloaded)
@@ -257,7 +256,7 @@ class NativeEmbedder {
    * @param {string|string[]} textInput - The text to embed.
    * @returns {string|string[]} The text with the prefix applied.
    */
-  #applyQueryPrefix(textInput) {
+  #applyQueryPrefix(textInput: string | string[]) {
     if (!this.queryPrefix) return textInput;
     if (Array.isArray(textInput))
       return textInput.map((text) => `${this.queryPrefix}${text}`);
@@ -269,7 +268,7 @@ class NativeEmbedder {
    * @param {string|string[]} textInput - The text to embed.
    * @returns {Promise<Array<number>>} The embedded text.
    */
-  async embedTextInput(textInput) {
+  async embedTextInput(textInput: string | string[]) {
     textInput = this.#applyQueryPrefix(textInput);
     const result = await this.embedChunks(
       Array.isArray(textInput) ? textInput : [textInput]
@@ -277,61 +276,45 @@ class NativeEmbedder {
     return result?.[0] || [];
   }
 
-  // If you are thinking you want to edit this function - you probably don't.
-  // This process was benchmarked heavily on a t3.small (2GB RAM 1vCPU)
-  // and without careful memory management for the V8 garbage collector
-  // this function will likely result in an OOM on any resource-constrained deployment.
-  // To help manage very large documents we run a concurrent write-log each iteration
-  // to keep the embedding result out of memory. The `maxConcurrentChunk` is set to 25,
-  // as 50 seems to overflow no matter what. Given the above, memory use hovers around ~30%
-  // during a very large document (>100K words) but can spike up to 70% before gc.
-  // This seems repeatable for all document sizes.
-  // While this does take a while, it is zero set up and is 100% free and on-instance.
-  // It still may crash depending on other elements at play - so no promises it works under all conditions.
-  async embedChunks(textChunks = []) {
-    const tmpFilePath = this.#tempfilePath();
-    const chunks = toChunks(textChunks, this.maxConcurrentChunks);
-    const chunkLen = chunks.length;
-    const totalChunks = textChunks.length;
-
+  // Spool completed batches to disk so ONNX inference and accumulated vectors do
+  // not compete for memory while processing large documents.
+  async embedChunks(textChunks: string[] = []): Promise<number[][] | null> {
+    if (textChunks.length === 0) return null;
+    const chunks: string[][] = toChunks(textChunks, this.maxConcurrentChunks);
     const pipeline = await this.embedderClient();
-    for (let [idx, chunk] of chunks.entries()) {
-      if (idx === 0) await this.#writeToTempfile(tmpFilePath, "[");
-      let data;
-      let output = await pipeline(chunk, {
-        pooling: "mean",
-        normalize: true,
-      });
-
-      if (output.length === 0) {
-        output = null;
-        data = null;
-        continue;
+    const tmpFilePath = this.#tempfilePath();
+    const file = await fs.promises.open(tmpFilePath, "wx");
+    try {
+      try {
+        await file.writeFile("[");
+        let wroteBatch = false;
+        for (const [index, chunk] of chunks.entries()) {
+          const tensor = await pipeline(chunk, {
+            pooling: "mean",
+            normalize: true,
+          });
+          if (!tensor.dims[0]) continue;
+          if (wroteBatch) await file.writeFile(",");
+          await file.writeFile(JSON.stringify(tensor.tolist()));
+          wroteBatch = true;
+          this.log(`Embedded Chunk Group ${index + 1} of ${chunks.length}`);
+          reportEmbeddingProgress(
+            Math.min((index + 1) * this.maxConcurrentChunks, textChunks.length),
+            textChunks.length
+          );
+        }
+        await file.writeFile("]");
+      } finally {
+        await file.close();
       }
-
-      data = JSON.stringify(output.tolist());
-      await this.#writeToTempfile(tmpFilePath, data);
-      this.log(`Embedded Chunk Group ${idx + 1} of ${chunkLen}`);
-      if (chunkLen - 1 !== idx) await this.#writeToTempfile(tmpFilePath, ",");
-      if (chunkLen - 1 === idx) await this.#writeToTempfile(tmpFilePath, "]");
-
-      reportEmbeddingProgress(
-        Math.min((idx + 1) * this.maxConcurrentChunks, totalChunks),
-        totalChunks
+      const batches: number[][][] = JSON.parse(
+        await fs.promises.readFile(tmpFilePath, "utf8")
       );
-      output = null;
-      data = null;
+      return batches.length ? batches.flat() : null;
+    } finally {
+      await fs.promises.rm(tmpFilePath, { force: true });
     }
-
-    const embeddingResults = JSON.parse(
-      fs.readFileSync(tmpFilePath, { encoding: "utf-8" })
-    );
-    fs.rmSync(tmpFilePath, { force: true });
-    return embeddingResults.length > 0 ? embeddingResults.flat() : null;
   }
 }
 
-module.exports = {
-  NativeEmbedder,
-  modelFilesPresent,
-};
+export { NativeEmbedder, modelFilesPresent };

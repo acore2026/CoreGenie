@@ -4,7 +4,7 @@ const os = require("os");
 const path = require("path");
 const {
   modelFilesPresent,
-} = require("../../../../utils/EmbeddingEngines/native");
+} = require("../../../../utils/EmbeddingEngines/native/index.ts");
 
 describe("native embedding model cache", () => {
   let root;

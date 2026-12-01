@@ -1,9 +1,11 @@
-const path = require("path");
-const fs = require("fs");
-const LEGACY_MODEL_MAP = require("./legacy");
+import path from "node:path";
+import fs from "node:fs";
+import { LEGACY_MODEL_MAP } from "./legacy.ts";
+import { serverRoot } from "../../paths.mts";
+type ModelMap = Record<string, Record<string, number>>;
 
 class ContextWindowFinder {
-  static instance = null;
+  static instance: ContextWindowFinder | null = null;
   static modelMap = LEGACY_MODEL_MAP;
 
   /**
@@ -31,7 +33,7 @@ class ContextWindowFinder {
   cacheLocation = path.resolve(
     process.env.STORAGE_DIR
       ? path.resolve(process.env.STORAGE_DIR, "models", "context-windows")
-      : path.resolve(__dirname, `../../../storage/models/context-windows`)
+      : path.join(serverRoot, "storage/models/context-windows")
   );
   cacheFilePath = path.resolve(this.cacheLocation, "context-windows.json");
   cacheFileExpiryPath = path.resolve(this.cacheLocation, ".cached_at");
@@ -51,7 +53,7 @@ class ContextWindowFinder {
     }
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     if (process.env.NODE_ENV === "test") return;
     console.log(`\x1b[33m[ContextWindowFinder]\x1b[0m ${text}`, ...args);
   }
@@ -63,7 +65,7 @@ class ContextWindowFinder {
   get isCacheStale() {
     if (!fs.existsSync(this.cacheFileExpiryPath)) return true;
     const cachedAt = fs.readFileSync(this.cacheFileExpiryPath, "utf8");
-    return Date.now() - cachedAt > ContextWindowFinder.expiryMs;
+    return Date.now() - Number(cachedAt) > ContextWindowFinder.expiryMs;
   }
 
   /**
@@ -73,7 +75,7 @@ class ContextWindowFinder {
    * the model map only occurs on container start/system start.
    * @returns {Record<string, Record<string, number>> | null} - The cached model map
    */
-  get cachedModelMap() {
+  get cachedModelMap(): ModelMap | null {
     if (!fs.existsSync(this.cacheFilePath)) {
       this.log(`\x1b[33m
 --------------------------------
@@ -129,7 +131,7 @@ You can fix this by restarting AnythingLLM so the model map is re-pulled.
     }
   }
 
-  #validateModelMap(modelMap = {}) {
+  #validateModelMap(modelMap: ModelMap) {
     for (const [provider, models] of Object.entries(modelMap)) {
       // If the models is null/falsey or has no keys, throw an error
       if (typeof models !== "object")
@@ -159,15 +161,20 @@ You can fix this by restarting AnythingLLM so the model map is re-pulled.
    * @param {Record<string, any>} modelMap - The remote model map
    * @returns {Record<string, Record<string, number>>} - The formatted model map
    */
-  #formatModelMap(modelMap = {}) {
-    const formattedModelMap = {};
+  #formatModelMap(modelMap: unknown) {
+    if (!modelMap || typeof modelMap !== "object")
+      throw new Error("Invalid remote model map");
+    const formattedModelMap: ModelMap = {};
 
     for (const [provider, liteLLMProviderTag] of Object.entries(
       ContextWindowFinder.trackedProviders
     )) {
       formattedModelMap[provider] = {};
       const matches = Object.entries(modelMap).filter(
-        ([_key, config]) => config.litellm_provider === liteLLMProviderTag
+        ([_key, config]) =>
+          config &&
+          typeof config === "object" &&
+          config.litellm_provider === liteLLMProviderTag
       );
       for (const [key, config] of matches) {
         const contextWindow = Number(config.max_input_tokens);
@@ -175,7 +182,7 @@ You can fix this by restarting AnythingLLM so the model map is re-pulled.
 
         // Some models have a provider/model-tag format, so we need to get the last part since we dont do paths
         // for names with the exception of some router-providers like OpenRouter or Together.
-        const modelName = key.split("/").pop();
+        const modelName = key.split("/").pop() ?? key;
         formattedModelMap[provider][modelName] = contextWindow;
       }
     }
@@ -193,12 +200,14 @@ You can fix this by restarting AnythingLLM so the model map is re-pulled.
    * @param {string|null} model - The model to get the context window for
    * @returns {number|null} - The context window for the given provider and model
    */
-  get(provider = null, model = null) {
-    if (!provider || !this.cachedModelMap || !this.cachedModelMap[provider])
-      return null;
-    if (!model) return this.cachedModelMap[provider];
+  get(provider: string, model: string): number | null;
+  get(provider?: string | null, model?: null): Record<string, number> | null;
+  get(provider: string | null = null, model: string | null = null) {
+    const cached = this.cachedModelMap;
+    if (!provider || !cached?.[provider]) return null;
+    if (!model) return cached[provider];
 
-    const modelContextWindow = this.cachedModelMap[provider][model];
+    const modelContextWindow = cached[provider][model];
     if (!modelContextWindow) {
       this.log("Invalid access to model context window - not found in cache", {
         provider,
@@ -210,4 +219,4 @@ You can fix this by restarting AnythingLLM so the model map is re-pulled.
   }
 }
 
-module.exports = { MODEL_MAP: new ContextWindowFinder() };
+export const MODEL_MAP = new ContextWindowFinder();

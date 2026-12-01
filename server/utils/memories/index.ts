@@ -93,7 +93,7 @@ async function rerankMemories(
 ) {
   try {
     const { NativeEmbeddingReranker } =
-      await import("../EmbeddingRerankers/native/index.js");
+      await import("../EmbeddingRerankers/native/index.ts");
     const reranker = new NativeEmbeddingReranker();
 
     const recentMessages = (rawHistory || [])

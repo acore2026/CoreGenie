@@ -1,11 +1,11 @@
 const { v4: uuidv4 } = require("uuid");
-const { NativeEmbedder } = require("../../EmbeddingEngines/native");
+const { NativeEmbedder } = require("../../EmbeddingEngines/native/index.ts");
 const {
   formatChatHistory,
   writeResponseChunk,
   clientAbortedHandler,
 } = require("../../helpers/chat/responses.ts");
-const { MODEL_MAP } = require("../modelMap");
+const { MODEL_MAP } = require("../modelMap/index.ts");
 const {
   LLMPerformanceMonitor,
 } = require("../../helpers/chat/LLMPerformanceMonitor.ts");

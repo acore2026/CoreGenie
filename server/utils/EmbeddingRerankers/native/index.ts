@@ -1,11 +1,29 @@
-const path = require("path");
-const fs = require("fs");
+import path from "node:path";
+import { serverRoot } from "../../paths.mts";
+import { errorMessage } from "../../errors/message.ts";
+type Transformers = Pick<
+  typeof import("@xenova/transformers"),
+  "AutoModelForSequenceClassification" | "AutoTokenizer" | "env"
+>;
+type Model = Awaited<
+  ReturnType<
+    Transformers["AutoModelForSequenceClassification"]["from_pretrained"]
+  >
+>;
+type Tokenizer = Awaited<
+  ReturnType<Transformers["AutoTokenizer"]["from_pretrained"]>
+>;
+import fs from "node:fs";
 
 class NativeEmbeddingReranker {
-  static #model = null;
-  static #tokenizer = null;
-  static #transformers = null;
-  static #initializationPromise = null;
+  readonly model = "Xenova/ms-marco-MiniLM-L-6-v2";
+  readonly cacheDir: string;
+  readonly modelPath: string;
+  readonly modelDownloaded: boolean;
+  static #model: Model | null = null;
+  static #tokenizer: Tokenizer | null = null;
+  static #transformers: Transformers | null = null;
+  static #initializationPromise: Promise<void> | null = null;
 
   // This is a folder that Mintplex Labs hosts for those who cannot capture the HF model download
   // endpoint for various reasons. This endpoint is not guaranteed to be active or maintained
@@ -15,11 +33,11 @@ class NativeEmbeddingReranker {
   constructor() {
     // An alternative model to the mixedbread-ai/mxbai-rerank-xsmall-v1 model (speed on CPU is much slower for this model @ 18docs = 6s)
     // Model Card: https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2 (speed on CPU is much faster @ 18docs = 1.6s)
-    this.model = "Xenova/ms-marco-MiniLM-L-6-v2";
+
     this.cacheDir = path.resolve(
       process.env.STORAGE_DIR
         ? path.resolve(process.env.STORAGE_DIR, `models`)
-        : path.resolve(__dirname, `../../../storage/models`)
+        : path.join(serverRoot, "storage/models")
     );
     this.modelPath = path.resolve(this.cacheDir, ...this.model.split("/"));
     // Make directory when it does not exist in existing installations
@@ -31,7 +49,7 @@ class NativeEmbeddingReranker {
     this.log("Initialized");
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[NativeEmbeddingReranker]\x1b[0m ${text}`, ...args);
   }
 
@@ -117,7 +135,9 @@ class NativeEmbeddingReranker {
    * If the model is not found in the remote host, it will download and cache it from the fallback host.
    * @returns {Promise<any>} The loaded model.
    */
-  async #getPreTrainedModel() {
+  async #getPreTrainedModel(): Promise<Model> {
+    const suite = NativeEmbeddingReranker.#transformers;
+    if (!suite) throw new Error("Reranker library is not loaded");
     if (NativeEmbeddingReranker.#model) {
       this.log(`Loading model from singleton...`);
       return NativeEmbeddingReranker.#model;
@@ -125,10 +145,10 @@ class NativeEmbeddingReranker {
 
     try {
       const model =
-        await NativeEmbeddingReranker.#transformers.AutoModelForSequenceClassification.from_pretrained(
+        await suite.AutoModelForSequenceClassification.from_pretrained(
           this.model,
           {
-            progress_callback: (p) => {
+            progress_callback: (p: { status: string; progress?: number }) => {
               if (!this.modelDownloaded && p.status === "progress") {
                 this.log(
                   `[${this.host}] Loading model ${this.model}... ${p?.progress}%`
@@ -144,20 +164,17 @@ class NativeEmbeddingReranker {
     } catch (e) {
       this.log(
         `Failed to load model ${this.model} from ${this.host}.`,
-        e.message,
-        e.stack
+        errorMessage(e),
+        e instanceof Error ? e.stack : undefined
       );
-      if (
-        NativeEmbeddingReranker.#transformers.env.remoteHost ===
-        this.#fallbackHost
-      ) {
+      if (suite.env.remoteHost === this.#fallbackHost) {
         this.log(`Failed to load model ${this.model} from fallback host.`);
         throw e;
       }
 
       this.log(`Falling back to fallback host. ${this.#fallbackHost}`);
-      NativeEmbeddingReranker.#transformers.env.remoteHost = this.#fallbackHost;
-      NativeEmbeddingReranker.#transformers.env.remotePathTemplate = "{model}/";
+      suite.env.remoteHost = this.#fallbackHost;
+      suite.env.remotePathTemplate = "{model}/";
       return await this.#getPreTrainedModel();
     }
   }
@@ -168,47 +185,42 @@ class NativeEmbeddingReranker {
    * If the tokenizer is not found in the remote host, it will download and cache it from the fallback host.
    * @returns {Promise<any>} The loaded tokenizer.
    */
-  async #getPreTrainedTokenizer() {
+  async #getPreTrainedTokenizer(): Promise<Tokenizer> {
+    const suite = NativeEmbeddingReranker.#transformers;
+    if (!suite) throw new Error("Reranker library is not loaded");
     if (NativeEmbeddingReranker.#tokenizer) {
       this.log(`Loading tokenizer from singleton...`);
       return NativeEmbeddingReranker.#tokenizer;
     }
 
     try {
-      const tokenizer =
-        await NativeEmbeddingReranker.#transformers.AutoTokenizer.from_pretrained(
-          this.model,
-          {
-            progress_callback: (p) => {
-              if (!this.modelDownloaded && p.status === "progress") {
-                this.log(
-                  `[${this.host}] Loading tokenizer ${this.model}... ${p?.progress}%`
-                );
-              }
-            },
-            cache_dir: this.cacheDir,
+      const tokenizer = await suite.AutoTokenizer.from_pretrained(this.model, {
+        progress_callback: (p: { status: string; progress?: number }) => {
+          if (!this.modelDownloaded && p.status === "progress") {
+            this.log(
+              `[${this.host}] Loading tokenizer ${this.model}... ${p?.progress}%`
+            );
           }
-        );
+        },
+        cache_dir: this.cacheDir,
+      });
       this.log(`Loaded tokenizer ${this.model}`);
       NativeEmbeddingReranker.#tokenizer = tokenizer;
       return tokenizer;
     } catch (e) {
       this.log(
         `Failed to load tokenizer ${this.model} from ${this.host}.`,
-        e.message,
-        e.stack
+        errorMessage(e),
+        e instanceof Error ? e.stack : undefined
       );
-      if (
-        NativeEmbeddingReranker.#transformers.env.remoteHost ===
-        this.#fallbackHost
-      ) {
+      if (suite.env.remoteHost === this.#fallbackHost) {
         this.log(`Failed to load tokenizer ${this.model} from fallback host.`);
         throw e;
       }
 
       this.log(`Falling back to fallback host. ${this.#fallbackHost}`);
-      NativeEmbeddingReranker.#transformers.env.remoteHost = this.#fallbackHost;
-      NativeEmbeddingReranker.#transformers.env.remotePathTemplate = "{model}/";
+      suite.env.remoteHost = this.#fallbackHost;
+      suite.env.remotePathTemplate = "{model}/";
       return await this.#getPreTrainedTokenizer();
     }
   }
@@ -221,11 +233,17 @@ class NativeEmbeddingReranker {
    * @param {number} options.topK - The number of top documents to return.
    * @returns {Promise<any[]>} - The reranked list of documents.
    */
-  async rerank(query, documents, options = { topK: 4 }) {
+  async rerank<T extends { text: string }>(
+    query: string,
+    documents: T[],
+    options = { topK: 4 }
+  ) {
     await this.initClient();
     const model = NativeEmbeddingReranker.#model;
     const tokenizer = NativeEmbeddingReranker.#tokenizer;
 
+    if (!model || !tokenizer)
+      throw new Error("Reranker initialization did not complete");
     const start = Date.now();
     this.log(`Reranking ${documents.length} documents...`);
     const inputs = tokenizer(new Array(documents.length).fill(query), {
@@ -234,9 +252,8 @@ class NativeEmbeddingReranker {
       truncation: true,
     });
     const { logits } = await model(inputs);
-    const reranked = logits
-      .sigmoid()
-      .tolist()
+    const scores: number[][] = logits.sigmoid().tolist();
+    const reranked = scores
       .map(([score], i) => ({
         rerank_corpus_id: i,
         rerank_score: score,
@@ -252,6 +269,4 @@ class NativeEmbeddingReranker {
   }
 }
 
-module.exports = {
-  NativeEmbeddingReranker,
-};
+export { NativeEmbeddingReranker };

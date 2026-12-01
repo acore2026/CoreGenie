@@ -137,17 +137,17 @@ function getLLMProvider({ provider = null, model = null } = {}) {
  * @returns {BaseEmbedderProvider}
  */
 function getEmbeddingEngineSelection() {
-  const { NativeEmbedder } = require("../EmbeddingEngines/native");
+  const { NativeEmbedder } = require("../EmbeddingEngines/native/index.ts");
   const engineSelection = process.env.EMBEDDING_ENGINE;
   switch (engineSelection) {
     case "openai": {
-      const { OpenAiEmbedder } = require("../EmbeddingEngines/openAi");
+      const { OpenAiEmbedder } = require("../EmbeddingEngines/openAi/index.ts");
       return new OpenAiEmbedder();
     }
     case "generic-openai": {
       const {
         GenericOpenAiEmbedder,
-      } = require("../EmbeddingEngines/genericOpenAi");
+      } = require("../EmbeddingEngines/genericOpenAi/index.ts");
       return new GenericOpenAiEmbedder();
     }
     case "native":
