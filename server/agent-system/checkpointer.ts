@@ -57,7 +57,7 @@ async function getCustomCheckpointer() {
   return customCheckpointerPromise;
 }
 
-async function deleteCheckpointThread(threadId: string) {
+async function deleteCheckpointThread(threadId: string | null | undefined) {
   if (!threadId) return;
   const savers = [await getCheckpointer()];
   if (customCheckpointerPromise) {

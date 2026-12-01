@@ -1,37 +1,60 @@
-const { tool } = require("@langchain/core/tools");
-const { v4: uuidv4 } = require("uuid");
-const { AgentToolExecution } = require("../models/agentToolExecution.ts");
-const { isGraphBubbleUp } = require("@langchain/langgraph");
-const crypto = require("crypto");
-
-const { defineTool } = require("./definition.ts");
-
-function stableValue(value) {
+import { tool, type ToolRunnableConfig } from "@langchain/core/tools";
+import { AgentToolExecution } from "../models/agentToolExecution.ts";
+import { isGraphBubbleUp } from "@langchain/langgraph";
+import crypto, { randomUUID as uuidv4 } from "node:crypto";
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import type {
+  AgentToolContext,
+  OperationExecution,
+  ToolResult,
+} from "./context.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+import { record } from "../agent-system/message.ts";
+type Descriptor<S extends z.ZodObject> = ReturnType<
+  typeof defineTool<S, AgentToolContext, unknown>
+>;
+interface SkipOptions {
+  descriptor: { id: string };
+  context: AgentToolContext;
+  callId: string;
+  opKey: string;
+  args: unknown;
+  attempt: number;
+  result: ToolResult;
+}
+function stableValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stableValue);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.keys(value)
       .sort()
-      .map((key) => [key, stableValue(value[key])])
+      .map((key) => [key, stableValue((value as Record<string, unknown>)[key])])
   );
 }
 
-function operationKey(descriptor, args) {
+function operationKey(descriptor: { id: string }, args: unknown) {
   return crypto
     .createHash("sha256")
     .update(`${descriptor.id}\0${JSON.stringify(stableValue(args || {}))}`)
     .digest("hex");
 }
 
-function normalizeToolResult(result) {
+function normalizeToolResult(result: unknown): ToolResult {
   if (
-    result &&
-    typeof result === "object" &&
+    record(result) &&
     typeof result.ok === "boolean" &&
+    typeof result.code === "string" &&
     result.code &&
+    typeof result.summary === "string" &&
     result.summary
   )
-    return result;
+    return {
+      ...result,
+      ok: result.ok,
+      code: result.code,
+      summary: result.summary,
+    };
   const serialized =
     typeof result === "string" ? result : JSON.stringify(result);
   return {
@@ -45,7 +68,13 @@ function normalizeToolResult(result) {
   };
 }
 
-function activitySummary(descriptor, args) {
+function activitySummary<T>(
+  descriptor: {
+    description: string;
+    activity?: string | ((args: T) => string) | null;
+  },
+  args: T
+) {
   if (typeof descriptor.activity === "function")
     return String(descriptor.activity(args)).replace(/\s+/g, " ").slice(0, 180);
   if (typeof descriptor.activity === "string") return descriptor.activity;
@@ -65,7 +94,7 @@ async function recordSkippedExecution({
   args,
   attempt,
   result,
-}) {
+}: SkipOptions) {
   await AgentToolExecution.begin({
     runId: context.run.id,
     callId,
@@ -95,22 +124,27 @@ async function recordSkippedExecution({
   return JSON.stringify(result);
 }
 
-async function skipWithoutProgress(options) {
+async function skipWithoutProgress(options: SkipOptions) {
   const serialized = await recordSkippedExecution(options);
   options.context.recordNoProgress(options.result);
   return serialized;
 }
 
-function reusableExecution(execution) {
+function reusableExecution(
+  execution: OperationExecution | null | undefined
+): execution is OperationExecution & {
+  status: "completed";
+  result: NonNullable<unknown>;
+} {
   return (
     execution?.status === "completed" &&
-    execution.result &&
-    execution.result.ok !== false
+    Boolean(execution.result) &&
+    (!record(execution.result) || execution.result.ok !== false)
   );
 }
 
-function reusableResult(execution) {
-  const result = execution.result;
+function reusableResult(execution: OperationExecution) {
+  const result = normalizeToolResult(execution.result);
   return {
     ...result,
     code: "RESULT_REUSED",
@@ -120,9 +154,12 @@ function reusableResult(execution) {
   };
 }
 
-function toLangChainTool(descriptor, context) {
+function toLangChainTool<S extends z.ZodObject>(
+  descriptor: Descriptor<S>,
+  context: AgentToolContext
+) {
   return tool(
-    async (args, runnableConfig) => {
+    async (args: z.output<S>, runnableConfig: ToolRunnableConfig) => {
       const callId = runnableConfig?.toolCall?.id || uuidv4();
       const opKey = operationKey(descriptor, args);
       const existing = await AgentToolExecution.get(context.run.id, callId);
@@ -305,7 +342,7 @@ function toLangChainTool(descriptor, context) {
                   toolId: descriptor.id,
                   operationKey: opKey,
                   attempt: executionAttempt + 1,
-                  error: error.message,
+                  error: errorMessage(error),
                 });
                 await new Promise((resolve) =>
                   setTimeout(
@@ -320,9 +357,13 @@ function toLangChainTool(descriptor, context) {
           const result = normalizeToolResult(rawResult);
           // Capture actual outputs before large tool responses are shortened.
           // Attaching a file must never turn a successful tool into a failed action.
-          await require("../agent-system/artifactRegistration")
+          await (
+            await import("../agent-system/artifactRegistration.js")
+          )
             .registerToolArtifacts({ descriptor, args, result, context })
-            .catch((error) => console.warn("[Agent artifacts]", error.message));
+            .catch((error) =>
+              console.warn("[Agent artifacts]", errorMessage(error))
+            );
           if (family?.key) {
             if (result.ok && family.recovery)
               context.clearFailureFamily(family.key);
@@ -381,11 +422,11 @@ function toLangChainTool(descriptor, context) {
           const failure = {
             ok: false,
             code: "TOOL_ERROR",
-            summary: error.message,
+            summary: errorMessage(error),
             retryable: descriptor.effect === "read",
           };
           await AgentToolExecution.finish(context.run.id, callId, {
-            error: error.message,
+            error: errorMessage(error),
             outcomeCode: failure.code,
             retryable: failure.retryable,
             resultSummary: failure.summary,
@@ -396,7 +437,7 @@ function toLangChainTool(descriptor, context) {
             toolId: descriptor.id,
             operationKey: opKey,
             code: failure.code,
-            error: error.message,
+            error: errorMessage(error),
           });
           context.rememberOperationResult(opKey, {
             status: "failed",
@@ -415,7 +456,7 @@ function toLangChainTool(descriptor, context) {
   );
 }
 
-module.exports = {
+export {
   activitySummary,
   defineTool,
   normalizeToolResult,

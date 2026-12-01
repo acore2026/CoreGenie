@@ -282,7 +282,7 @@ const AgentRun = {
       orderBy: { createdAt: "asc" },
       take,
     });
-    return rows.map(normalizeRun);
+    return rows.map(normalizeRun).filter((run) => run !== null);
   },
 
   deleteForWorkspace: async function (workspaceId: number) {
@@ -358,7 +358,7 @@ const AgentRun = {
       orderBy: { createdAt: "asc" },
       take,
     });
-    return rows.map(normalizeRun);
+    return rows.map(normalizeRun).filter((run) => run !== null);
   },
 
   isTerminal(status: string) {

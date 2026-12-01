@@ -17,7 +17,7 @@ jest.mock("../../tools", () => ({
   toolsForAgent: jest.fn(async () => []),
   visibleToolDescriptorsForAgent: jest.fn(() => []),
 }));
-jest.mock("../../tools/context", () => ({
+jest.mock("../../tools/context.ts", () => ({
   AgentToolContext: class {
     constructor() {
       this.approvalMode = "always_allow";

@@ -1,10 +1,10 @@
 const { z } = require("zod");
-const { defineTool } = require("./descriptor");
+const { defineTool } = require("./descriptor.ts");
 const sandbox = require("../services/sandbox/index.ts").sandbox;
 const {
   sandboxBrokerErrorResult,
   sandboxToolResult,
-} = require("./sandboxResult");
+} = require("./sandboxResult.ts");
 const {
   resolveActivatedSkillSnapshot,
 } = require("../agent-skills/registry.ts");

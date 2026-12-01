@@ -1,6 +1,6 @@
 const { toolRegistry } = require("../../../tools");
-const { AgentToolContext } = require("../../../tools/context");
-const { toLangChainTool } = require("../../../tools/descriptor");
+const { AgentToolContext } = require("../../../tools/context.ts");
+const { toLangChainTool } = require("../../../tools/descriptor.ts");
 const { resolveAvailableSkill } = require("../../../agent-skills/registry.ts");
 const { withAgentToolTrace } = require("../../observability");
 const { workspaceFileRelativePath } = require("../../attachments.ts");

@@ -1,6 +1,8 @@
-const { formatResult } = require("../services/sandbox/formatResult.ts");
+import type { SandboxResult } from "../services/sandbox/index.ts";
+import { record } from "../agent-system/message.ts";
+import { formatResult } from "../services/sandbox/formatResult.ts";
 
-function sandboxToolResult(result, timeoutSeconds) {
+function sandboxToolResult(result: SandboxResult, timeoutSeconds?: number) {
   const output = formatResult(result, timeoutSeconds);
   if (result.timedOut)
     return {
@@ -42,16 +44,18 @@ function sandboxToolResult(result, timeoutSeconds) {
   };
 }
 
-function sandboxBrokerErrorResult(error) {
-  if (error?.code !== "SANDBOX_BUSY") return null;
+function sandboxBrokerErrorResult(error: unknown) {
+  if (!record(error) || error.code !== "SANDBOX_BUSY") return null;
   return {
     ok: false,
     code: "SANDBOX_BUSY",
-    summary: error.message || "Sandbox capacity is busy; retry shortly.",
+    summary:
+      (typeof error.message === "string" && error.message) ||
+      "Sandbox capacity is busy; retry shortly.",
     retryable: true,
     evidenceIds: [],
     artifactIds: [],
   };
 }
 
-module.exports = { sandboxBrokerErrorResult, sandboxToolResult };
+export { sandboxBrokerErrorResult, sandboxToolResult };

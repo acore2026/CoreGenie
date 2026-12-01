@@ -2,7 +2,7 @@
 const {
   sandboxBrokerErrorResult,
   sandboxToolResult,
-} = require("../../tools/sandboxResult");
+} = require("../../tools/sandboxResult.ts");
 
 describe("governed sandbox result classification", () => {
   it("treats a missing sandbox image as capability failure", () => {

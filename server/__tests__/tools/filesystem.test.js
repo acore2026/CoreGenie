@@ -11,7 +11,7 @@ jest.mock("../../utils/prisma/index.ts", () => ({
   __esModule: true,
   default: {},
 }));
-jest.mock("fs/promises", () => ({
+jest.mock("node:fs/promises", () => ({
   appendFile: jest.fn(),
   readdir: jest.fn(),
 }));
@@ -21,13 +21,13 @@ jest.mock("../../services/workspaceFiles/manager.ts", () => ({
   },
 }));
 
-const fs = require("fs/promises");
+const fs = require("node:fs/promises");
 const {
   readFile,
   searchFiles,
   writeFile,
   listDirectory,
-} = require("../../tools/filesystem");
+} = require("../../tools/filesystem.ts");
 
 describe("filesystem.read", () => {
   beforeEach(() => {

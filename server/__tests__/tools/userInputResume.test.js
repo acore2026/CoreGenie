@@ -19,9 +19,9 @@ const {
 const { ToolNode } = require("@langchain/langgraph/prebuilt");
 const { AIMessage } = require("@langchain/core/messages");
 const { AgentToolExecution } = require("../../models/agentToolExecution.ts");
-const { AgentToolContext } = require("../../tools/context");
-const { toLangChainTool } = require("../../tools/descriptor");
-const { askUser } = require("../../tools/userInput");
+const { AgentToolContext } = require("../../tools/context.ts");
+const { toLangChainTool } = require("../../tools/descriptor.ts");
+const { askUser } = require("../../tools/userInput.ts");
 
 describe("persisted user input interruption and resume", () => {
   let rows;

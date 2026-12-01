@@ -38,7 +38,7 @@ const {
   executeAgentRun,
   persistFailedAgentRun,
 } = require("../../agent-system/executor");
-const { AgentRunSupervisor } = require("../../agent-system/supervisor");
+const { AgentRunSupervisor } = require("../../agent-system/supervisor.ts");
 
 function deferred() {
   let resolve, reject;

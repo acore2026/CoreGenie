@@ -40,6 +40,7 @@ describe("filesystem workspace scoping", () => {
     const root = await manager.validatePath(".");
     await fs.writeFile(path.join(root, "Meeting.TXT"), "");
     await fs.writeFile(path.join(root, "private.txt"), "");
+    await expect(manager.searchFilesWithGlob(root, "*.txt", { maxResults: 1 })).resolves.toHaveLength(1);
     await expect(manager.searchFilesWithGlob(root, "*.txt", {excludePatterns:["private*"]})).resolves.toEqual([path.join(root, "Meeting.TXT")]);
   });
 

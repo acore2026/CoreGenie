@@ -5,7 +5,7 @@ import { defineTool } from "../definition.ts";
 import { resolveAvailableSkill } from "../../agent-skills/registry.ts";
 import { filesystem } from "../../services/workspaceFiles/manager.ts";
 import { sandbox } from "../../services/sandbox/index.ts";
-import { sandboxToolResult } from "../sandboxResult.js";
+import { sandboxToolResult } from "../sandboxResult.ts";
 import * as threeGppCatalog from "../../utils/threeGppCatalog.ts";
 import * as threeGppDocuments from "../../utils/threeGppDocuments.ts";
 import {

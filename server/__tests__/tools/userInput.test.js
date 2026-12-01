@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-const { normalizeUserQuestions } = require("../../tools/userInput");
+const { normalizeUserQuestions } = require("../../tools/userInput.ts");
 
 describe("User input tool", () => {
   it("converts worker questions into the client survey format", () => {

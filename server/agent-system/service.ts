@@ -2,7 +2,7 @@ import type { AgentSubmission, FollowOptions, RunEvent } from "./submission.ts";
 import { record } from "./message.ts";
 import { AgentRun } from "../models/agentRun.ts";
 import { AgentRunEvent } from "../models/agentRunEvent.ts";
-import { agentRunSupervisor } from "./supervisor.js";
+import { agentRunSupervisor } from "./supervisor.ts";
 import { resolveAgent } from "../resources/agents.ts";
 import { createRuntimeSnapshot } from "./runtimeSnapshot.ts";
 import { agentMaxConcurrency } from "./concurrency.ts";

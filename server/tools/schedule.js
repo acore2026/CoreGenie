@@ -1,5 +1,5 @@
 const { z } = require("zod");
-const { defineTool } = require("./descriptor");
+const { defineTool } = require("./descriptor.ts");
 const { ScheduledJob } = require("../models/scheduledJob.ts");
 const { PredefinedAgent } = require("../models/predefinedAgent.ts");
 const { BackgroundService } = require("../utils/BackgroundWorkers/index.ts");

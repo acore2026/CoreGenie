@@ -8,7 +8,7 @@ jest.mock("../../utils/prisma/index.ts", () => ({
     { get: (_target, key) => (key === "__esModule" ? false : mockPrisma[key]) }
   ),
 }));
-const { updatePlan, planSchema } = require("../../tools/plan");
+const { updatePlan, planSchema } = require("../../tools/plan.ts");
 const { AgentRunTask } = require("../../models/agentRunTask.ts");
 
 const steps = () => [

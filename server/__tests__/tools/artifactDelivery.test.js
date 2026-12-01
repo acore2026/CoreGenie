@@ -11,8 +11,8 @@ jest.mock("../../agent-system/artifactRegistration", () => ({
   registerToolArtifacts: jest.fn(),
 }));
 const { z } = require("zod");
-const { defineTool, toLangChainTool } = require("../../tools/descriptor");
-const { AgentToolContext } = require("../../tools/context");
+const { defineTool, toLangChainTool } = require("../../tools/descriptor.ts");
+const { AgentToolContext } = require("../../tools/context.ts");
 const {
   registerToolArtifacts,
 } = require("../../agent-system/artifactRegistration");

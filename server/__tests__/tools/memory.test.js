@@ -14,7 +14,7 @@ const {
   recallMemory,
   storeMemory,
   deleteMemory,
-} = require("../../tools/memory");
+} = require("../../tools/memory.ts");
 
 function context() {
   return {

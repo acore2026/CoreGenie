@@ -19,7 +19,7 @@ jest.mock("../../agent-system/observability", () => ({
 
 const { resolveAgent } = require("../../resources/agents.ts");
 const { invokeAgentRuntime } = require("../../agent-system/runtimes/invoke");
-const { AgentToolContext } = require("../../tools/context");
+const { AgentToolContext } = require("../../tools/context.ts");
 const {
   createSubagentTool,
   inheritedSkillSnapshots,

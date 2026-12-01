@@ -1,20 +1,20 @@
 const { ResourceRegistry } = require("../resources/registry.ts");
-const { toLangChainTool } = require("./descriptor");
+const { toLangChainTool } = require("./descriptor.ts");
 const sandbox = require("./sandbox");
-const filesystem = require("./filesystem");
-const memory = require("./memory");
-const web = require("./web");
+const filesystem = require("./filesystem.ts");
+const memory = require("./memory.ts");
+const web = require("./web.ts");
 const rag = require("./rag");
-const userInput = require("./userInput");
+const userInput = require("./userInput.ts");
 const skills = require("./skills");
 const vision = require("./vision");
 const knowledge = require("./knowledge");
 const globalKnowledge = require("./globalKnowledge");
 const threeGpp = require("./threeGpp/index.ts");
 const schedule = require("./schedule");
-const { readCatalog } = require("./referenceCatalog");
+const { readCatalog } = require("./referenceCatalog.ts");
 
-/** @type {ResourceRegistry<ReturnType<typeof import("./descriptor.js").defineTool>>} */
+/** @type {ResourceRegistry<ReturnType<typeof import("./descriptor.ts").defineTool>>} */
 const toolRegistry = new ResourceRegistry("tool");
 for (const descriptor of [
   ...Object.values(sandbox),
@@ -166,5 +166,5 @@ module.exports = {
   toolRegistry,
   toolsForAgent,
   visibleToolDescriptorsForAgent,
-  ...require("./descriptor"),
+  ...require("./descriptor.ts"),
 };

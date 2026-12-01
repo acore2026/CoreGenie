@@ -25,7 +25,7 @@ const {
   manageWorkspaceThread,
 } = require("../utils/middleware/validWorkspace.ts");
 const { agentRunEventBus } = require("../agent-system/eventBus.ts");
-const { agentRunSupervisor } = require("../agent-system/supervisor");
+const { agentRunSupervisor } = require("../agent-system/supervisor.ts");
 const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
 const { submitAgentRun } = require("../agent-system/service.ts");
 const { agentTraceId } = require("../agent-system/observability");

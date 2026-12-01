@@ -6,8 +6,8 @@ const {
   normalizeToolId,
   toolRegistry,
 } = require("../../../tools");
-const { AgentToolContext } = require("../../../tools/context");
-const { toLangChainTool } = require("../../../tools/descriptor");
+const { AgentToolContext } = require("../../../tools/context.ts");
+const { toLangChainTool } = require("../../../tools/descriptor.ts");
 const { activatedSkillSnapshot } = require("../../activatedSkills.ts");
 const {
   allowedToolIds: skillAllowedToolIds,

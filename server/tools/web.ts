@@ -1,8 +1,11 @@
-const { z } = require("zod");
-const { load } = require("cheerio");
-const { defineTool } = require("./descriptor");
+import { z } from "zod";
+import { load } from "cheerio";
+import { defineTool } from "./definition.ts";
 
-function normalizeWebSearchResults(value, { query, maxResults = 10 } = {}) {
+function normalizeWebSearchResults(
+  value: unknown,
+  { query, maxResults = 10 }: { query?: string; maxResults?: number } = {}
+) {
   let parsed = value;
   if (typeof value === "string") {
     try {
@@ -47,13 +50,14 @@ function normalizeWebSearchResults(value, { query, maxResults = 10 } = {}) {
   };
 }
 
-async function searchWithConfiguredProvider(query) {
-  const { searchWeb } = require("../services/webSearch/index.ts");
+async function searchWithConfiguredProvider(query: string) {
+  const { searchWeb } = await import("../services/webSearch/index.ts");
   return searchWeb(query);
 }
 
-function threeGppDirectoryFailureFamily({ url } = {}) {
+function threeGppDirectoryFailureFamily({ url }: { url?: string } = {}) {
   try {
+    if (!url) return null;
     const parsed = new URL(url);
     if (parsed.hostname.toLowerCase() !== "www.3gpp.org") return null;
     const match = parsed.pathname.match(/^\/ftp\/(tsg_sa|tsg_ct)(?:\/|$)/i);
@@ -137,7 +141,7 @@ const webSearch = defineTool({
   },
 });
 
-module.exports = {
+export {
   normalizeWebSearchResults,
   searchWithConfiguredProvider,
   threeGppDirectoryFailureFamily,

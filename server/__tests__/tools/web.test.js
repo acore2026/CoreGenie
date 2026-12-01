@@ -4,7 +4,7 @@ const {
   threeGppDirectoryFailureFamily,
   webFetch,
   webSearch,
-} = require("../../tools/web");
+} = require("../../tools/web.ts");
 
 describe("web fetch HTTP policy", () => {
   afterEach(() => jest.restoreAllMocks());

@@ -3,7 +3,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const { v4: uuidv4 } = require("uuid");
 const { z } = require("zod");
-const { defineTool } = require("./descriptor");
+const { defineTool } = require("./descriptor.ts");
 const { Document } = require("../models/documents.ts");
 const {
   AgentReportPublication,

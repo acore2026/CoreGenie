@@ -1,7 +1,7 @@
-const { z } = require("zod");
-const { defineTool } = require("./descriptor");
-const { GROUPS } = require("../utils/threeGppCatalog.ts");
-const { createCatalog } = require("../utils/globalReferenceCatalog.ts");
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import { GROUPS } from "../utils/threeGppCatalog.ts";
+import { createCatalog } from "../utils/globalReferenceCatalog.ts";
 
 const readCatalog = defineTool({
   id: "3gpp.catalog",
@@ -30,4 +30,4 @@ const readCatalog = defineTool({
     };
   },
 });
-module.exports = { readCatalog };
+export { readCatalog };

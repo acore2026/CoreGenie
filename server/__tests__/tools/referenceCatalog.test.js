@@ -2,7 +2,7 @@ jest.mock("../../utils/globalReferenceCatalog.ts", () => ({
   createCatalog: jest.fn(),
 }));
 const { createCatalog } = require("../../utils/globalReferenceCatalog.ts");
-const { readCatalog } = require("../../tools/referenceCatalog");
+const { readCatalog } = require("../../tools/referenceCatalog.ts");
 
 test("shared reference tool is read-only and paginates without workspace scope", async () => {
   const read = jest.fn(async () => ({

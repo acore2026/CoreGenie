@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-const { AgentToolContext } = require("../../tools/context");
+const { AgentToolContext } = require("../../tools/context.ts");
 
 function createContext(maxToolCalls, { taskId = null, budget = null } = {}) {
   return new AgentToolContext({

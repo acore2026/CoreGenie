@@ -7,7 +7,7 @@ const { createChatModel, selectedProvider } = require("../resources/models.ts");
 const { composeAgentPrompt } = require("../resources/prompts.ts");
 const { agentListForPrompt } = require("../resources/agents.ts");
 const { toolsForAgent, visibleToolDescriptorsForAgent } = require("../tools");
-const { AgentToolContext } = require("../tools/context");
+const { AgentToolContext } = require("../tools/context.ts");
 const { getCheckpointer } = require("./checkpointer.ts");
 const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
 const { reasoningOnlyFallbackMiddleware } = require("./modelMiddleware.ts");
@@ -98,9 +98,9 @@ async function buildAgentGraph({
     depth === 0 &&
     !effectiveExcludedToolIds.includes("plan.update")
   ) {
-    const { updatePlan } = require("../tools/plan");
+    const { updatePlan } = require("../tools/plan.ts");
     tools.push(
-      require("../tools/descriptor").toLangChainTool(updatePlan, context)
+      require("../tools/descriptor.ts").toLangChainTool(updatePlan, context)
     );
     visibleToolIds.add(updatePlan.id);
   }

@@ -1,14 +1,22 @@
-const path = require("path");
-const fs = require("fs/promises");
-const { z } = require("zod");
-const { defineTool } = require("./descriptor");
-const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
+import type { AgentToolContext } from "./context.ts";
+import { record } from "../agent-system/message.ts";
+import path from "node:path";
+import fs from "node:fs/promises";
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import {
+  filesystem,
+  type FilesystemManager,
+} from "../services/workspaceFiles/manager.ts";
 
-function manager(context) {
+function manager(context: AgentToolContext) {
   return filesystem.forWorkspace(context.workspace.id);
 }
 
-function sandboxWorkspacePath(workspaceFs, filePath) {
+function sandboxWorkspacePath(
+  workspaceFs: FilesystemManager,
+  filePath: string
+) {
   const root = workspaceFs.getAllowedDirectories()[0];
   if (!root) return filePath;
   const relativePath = path.relative(root, filePath);
@@ -23,7 +31,7 @@ function sandboxWorkspacePath(workspaceFs, filePath) {
   return filePath;
 }
 
-function skillUriResult(requestedPath) {
+function skillUriResult(requestedPath: string) {
   const raw = String(requestedPath || "")
     .trim()
     .replace(/\\/g, "/");
@@ -46,11 +54,19 @@ function skillUriResult(requestedPath) {
   };
 }
 
-async function missingFileResult(workspaceFs, requestedPath, error) {
-  const message = String(error?.message || error || "");
-  if (error?.code !== "ENOENT" && !message.includes("ENOENT")) throw error;
+async function missingFileResult(
+  workspaceFs: FilesystemManager,
+  requestedPath: string,
+  error: unknown
+) {
+  const message = String(record(error) ? error.message : error || "");
+  if (
+    (!record(error) || error.code !== "ENOENT") &&
+    !message.includes("ENOENT")
+  )
+    throw error;
   const root = workspaceFs.getAllowedDirectories()[0];
-  let suggestions = [];
+  let suggestions: string[] = [];
   if (root) {
     suggestions = await workspaceFs
       .searchFilesWithGlob(root, path.basename(requestedPath), {
@@ -182,10 +198,4 @@ const searchFiles = defineTool({
   },
 });
 
-module.exports = {
-  readFile,
-  writeFile,
-  listDirectory,
-  deletePath,
-  searchFiles,
-};
+export { readFile, writeFile, listDirectory, deletePath, searchFiles };

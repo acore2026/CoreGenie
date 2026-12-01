@@ -10,8 +10,8 @@ jest.mock("../../models/agentToolExecution.ts", () => ({
 
 const { z } = require("zod");
 const { AgentToolExecution } = require("../../models/agentToolExecution.ts");
-const { AgentToolContext } = require("../../tools/context");
-const { defineTool, toLangChainTool } = require("../../tools/descriptor");
+const { AgentToolContext } = require("../../tools/context.ts");
+const { defineTool, toLangChainTool } = require("../../tools/descriptor.ts");
 
 function context(emit = jest.fn().mockResolvedValue(undefined)) {
   return new AgentToolContext({

@@ -331,16 +331,18 @@ class FilesystemManager {
   async searchFilesWithGlob(
     rootPath: string,
     pattern: string,
-    options: { excludePatterns?: string[] } = {}
+    options: { excludePatterns?: string[]; maxResults?: number } = {}
   ): Promise<string[]> {
-    const { excludePatterns = [] } = options;
+    const { excludePatterns = [], maxResults = Infinity } = options;
     const results: string[] = [];
     const matchOptions = { dot: true, nocase: true };
 
     const search = async (currentPath: string) => {
+      if (results.length >= maxResults) return;
       const entries = await fs.readdir(currentPath, { withFileTypes: true });
 
       for (const entry of entries) {
+        if (results.length >= maxResults) break;
         const fullPath = path.join(currentPath, entry.name);
 
         try {

@@ -1,6 +1,6 @@
-const { z } = require("zod");
-const { defineTool } = require("./descriptor");
-const { Memory } = require("../models/memory.ts");
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import { Memory } from "../models/memory.ts";
 
 const recallMemory = defineTool({
   id: "memory.recall",
@@ -11,8 +11,8 @@ const recallMemory = defineTool({
   action: false,
   execute: async (_args, context) => {
     const [global, workspace] = await Promise.all([
-      Memory.globalForUser(context.user?.id),
-      Memory.forUserWorkspace(context.user?.id, context.workspace.id),
+      Memory.globalForUser(context.user?.id ?? null),
+      Memory.forUserWorkspace(context.user?.id ?? null, context.workspace.id),
     ]);
     const recalled = [...global, ...workspace];
     await Memory.updateLastUsed(recalled.map((item) => item.id));
@@ -35,12 +35,13 @@ const storeMemory = defineTool({
   }),
   execute: async ({ content, scope }, context) => {
     const result = await Memory.create({
-      userId: context.user?.id,
+      userId: context.user?.id ?? null,
       workspaceId: scope === "global" ? null : context.workspace.id,
       scope,
       content,
     });
-    if (!result.memory) throw new Error(result.message);
+    if (!result.memory)
+      throw new Error(result.message || "Memory could not be saved.");
     await context.emit("context.memory.updated", {
       action: "stored",
       count: 1,
@@ -71,4 +72,4 @@ const deleteMemory = defineTool({
   },
 });
 
-module.exports = { recallMemory, storeMemory, deleteMemory };
+export { recallMemory, storeMemory, deleteMemory };

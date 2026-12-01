@@ -1,6 +1,6 @@
 const { loadMcpTools } = require("@langchain/mcp-adapters");
 const { MCPCompatibilityLayer } = require("../utils/MCP/index.ts");
-const { defineTool, toLangChainTool } = require("./descriptor");
+const { defineTool, toLangChainTool } = require("./descriptor.ts");
 
 async function activeMcpTools(context, allowed = null) {
   const hypervisor = new MCPCompatibilityLayer();

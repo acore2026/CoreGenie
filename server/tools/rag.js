@@ -1,5 +1,5 @@
 const { z } = require("zod");
-const { defineTool } = require("./descriptor");
+const { defineTool } = require("./descriptor.ts");
 const {
   getVectorDbClass,
   resolveProviderConnector,

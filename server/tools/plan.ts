@@ -1,6 +1,6 @@
-const { z } = require("zod");
-const { defineTool } = require("./descriptor");
-const { AgentRunTask } = require("../models/agentRunTask.ts");
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import { AgentRunTask } from "../models/agentRunTask.ts";
 
 const planSchema = z
   .object({
@@ -70,4 +70,4 @@ const updatePlan = defineTool({
   },
 });
 
-module.exports = { updatePlan, planSchema };
+export { updatePlan, planSchema };

@@ -1,17 +1,27 @@
-const PQueue = require("p-queue").default;
-const os = require("os");
-const { v4: uuidv4 } = require("uuid");
-const { AgentRun } = require("../models/agentRun.ts");
-const { AgentRunEvent } = require("../models/agentRunEvent.ts");
-const { AgentRunTask } = require("../models/agentRunTask.ts");
-const { AgentToolExecution } = require("../models/agentToolExecution.ts");
-const { executeAgentRun, persistFailedAgentRun } = require("./executor");
-const { flushLangfuse } = require("./observability");
-const { deleteCheckpointThread } = require("./checkpointer.ts");
-const { executionLimitsDisabled } = require("./executionLimits.ts");
+import QueueExport from "p-queue";
+import { errorMessage } from "../utils/errors/message.ts";
+const queueModule: typeof QueueExport | { default: typeof QueueExport } =
+  QueueExport;
+const PQueue =
+  typeof queueModule === "function"
+    ? queueModule
+    : (queueModule as { default: typeof QueueExport }).default;
+import os from "node:os";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { AgentRun } from "../models/agentRun.ts";
+import { AgentRunEvent } from "../models/agentRunEvent.ts";
+import { AgentRunTask } from "../models/agentRunTask.ts";
+import { AgentToolExecution } from "../models/agentToolExecution.ts";
+import { executeAgentRun, persistFailedAgentRun } from "./executor.js";
+import { flushLangfuse } from "./observability.js";
+import { deleteCheckpointThread } from "./checkpointer.ts";
+import { executionLimitsDisabled } from "./executionLimits.ts";
 
 // 把失败/取消运行已生成的回复补写进事件流，让前端把聊天记录 ID 关联到消息上。
-async function appendPersistedMessage(id, persisted) {
+async function appendPersistedMessage(
+  id: string,
+  persisted: Awaited<ReturnType<typeof persistFailedAgentRun>>
+) {
   if (!persisted?.responseText) return;
   await AgentRunEvent.append(id, "message.delta", {
     messageId: `${id}:assistant`,
@@ -27,18 +37,16 @@ async function appendPersistedMessage(id, persisted) {
 }
 
 class AgentRunSupervisor {
+  readonly queue: QueueExport;
+  readonly controllers = new Map<string, AbortController>();
+  readonly cancellations = new Map<string, Promise<boolean>>();
+  readonly scheduled = new Set<string>();
+  started = false;
+  readonly owner = `${os.hostname()}:${process.pid}:${uuidv4()}`;
+  readonly leaseMs = 5 * 60_000;
+  poller: NodeJS.Timeout | null = null;
   constructor({ concurrency = 8 } = {}) {
     this.queue = new PQueue({ concurrency });
-    this.controllers = new Map();
-    this.cancellations = new Map();
-    this.scheduled = new Set();
-    this.started = false;
-    this.owner = `${os.hostname()}:${process.pid}:${uuidv4()}`;
-    // Tool/model calls can synchronously prepare large visual payloads and delay
-    // the event loop long enough to miss several heartbeats. Keep a generous
-    // reclaim window so an otherwise healthy run is not executed twice.
-    this.leaseMs = 5 * 60_000;
-    this.poller = null;
   }
 
   async start() {
@@ -46,7 +54,7 @@ class AgentRunSupervisor {
     this.started = true;
     await AgentToolExecution.reconcileTerminalRuns().catch((error) =>
       console.error(
-        `[AgentRunSupervisor] Failed to reconcile terminal tool calls: ${error.message}`
+        `[AgentRunSupervisor] Failed to reconcile terminal tool calls: ${errorMessage(error)}`
       )
     );
     for (const run of await AgentRun.reclaimable(100)) this.enqueue(run.id);
@@ -56,7 +64,7 @@ class AgentRunSupervisor {
     this.poller.unref?.();
   }
 
-  enqueue(runId) {
+  enqueue(runId: string) {
     const id = String(runId);
     if (this.scheduled.has(id)) return;
     this.scheduled.add(id);
@@ -86,6 +94,10 @@ class AgentRunSupervisor {
             await AgentRun.releaseLease(id, this.owner);
             return;
           }
+        }
+        if (!claimed) {
+          this.scheduled.delete(id);
+          return;
         }
         const controller = new AbortController();
         let timedOut = false;
@@ -117,7 +129,7 @@ class AgentRunSupervisor {
           await executeAgentRun(id, controller.signal);
         } catch (error) {
           const latest = await AgentRun.get(id);
-          if (AgentRun.isTerminal(latest?.status)) return;
+          if (latest && AgentRun.isTerminal(latest.status)) return;
           const cancelled = controller.signal.aborted && !timedOut;
           const persisted = await persistFailedAgentRun(id, error, {
             cancelled,
@@ -130,7 +142,7 @@ class AgentRunSupervisor {
             status: cancelled ? "cancelled" : "failed",
             error: cancelled
               ? "The run was cancelled before this tool call completed."
-              : `The run ended before this tool call completed: ${error.message}`,
+              : `The run ended before this tool call completed: ${errorMessage(error)}`,
             outcomeCode: cancelled ? "RUN_CANCELLED" : "RUN_FAILED",
           }).catch(() => null);
           await AgentRunTask.reconcileTerminal(
@@ -146,7 +158,7 @@ class AgentRunSupervisor {
                 : "run.failed",
             {
               status: cancelled ? "cancelled" : partial ? "partial" : "failed",
-              error: error.message,
+              error: errorMessage(error),
               chatId: persisted?.chatId || null,
               sources: [],
             }
@@ -155,7 +167,7 @@ class AgentRunSupervisor {
             () => null
           );
         } finally {
-          clearTimeout(timeout);
+          if (timeout) clearTimeout(timeout);
           clearInterval(heartbeat);
           this.controllers.delete(id);
           this.scheduled.delete(id);
@@ -163,14 +175,16 @@ class AgentRunSupervisor {
           await flushLangfuse();
         }
       })
-      .catch((error) =>
-        console.error(`[AgentRunSupervisor] ${id}: ${error.message}`)
-      );
+      .catch((error) => {
+        this.scheduled.delete(id);
+        console.error(`[AgentRunSupervisor] ${id}: ${errorMessage(error)}`);
+      });
   }
 
-  async cancel(runId) {
+  async cancel(runId: string) {
     const id = String(runId);
-    if (this.cancellations.has(id)) return this.cancellations.get(id);
+    const existing = this.cancellations.get(id);
+    if (existing) return existing;
     const pending = this.cancelAndPersist(id);
     this.cancellations.set(id, pending);
     try {
@@ -180,7 +194,7 @@ class AgentRunSupervisor {
     }
   }
 
-  async cancelAndPersist(id) {
+  async cancelAndPersist(id: string) {
     const run = await AgentRun.get(id);
     if (!run || AgentRun.isTerminal(run.status)) return false;
     // Persist from durable events even when the worker belongs to an old
@@ -216,4 +230,4 @@ const agentRunSupervisor = new AgentRunSupervisor({
   concurrency: Number(process.env.AGENT_RUN_CONCURRENCY) || 8,
 });
 
-module.exports = { AgentRunSupervisor, agentRunSupervisor };
+export { AgentRunSupervisor, agentRunSupervisor };

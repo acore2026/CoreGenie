@@ -1,9 +1,11 @@
-const { z } = require("zod");
-const { v4: uuidv4 } = require("uuid");
-const { interrupt } = require("@langchain/langgraph");
-const { defineTool } = require("./descriptor");
+import { z } from "zod";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { interrupt } from "@langchain/langgraph";
+import { defineTool } from "./definition.ts";
 
-function normalizeUserQuestions(questions = []) {
+function normalizeUserQuestions(
+  questions: { question: string; type?: string; options?: string[] }[] = []
+) {
   return questions.map(({ question, type = "text", options = [] }) => ({
     kind: type === "text" ? "input" : "choice",
     question,
@@ -39,4 +41,4 @@ const askUser = defineTool({
     }),
 });
 
-module.exports = { askUser, normalizeUserQuestions };
+export { askUser, normalizeUserQuestions };

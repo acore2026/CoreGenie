@@ -1,6 +1,6 @@
 const { z } = require("zod");
 const path = require("path");
-const { defineTool } = require("./descriptor");
+const { defineTool } = require("./descriptor.ts");
 const {
   allowedToolIds,
   resolveActivatedSkillSnapshot,

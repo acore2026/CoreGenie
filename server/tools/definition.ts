@@ -1,3 +1,4 @@
+import type { AgentToolContext } from "./context.ts";
 import type { z } from "zod";
 import type { ToolRunnableConfig } from "@langchain/core/tools";
 const DEFAULT_RESULT_BYTES = 32 * 1024;
@@ -23,7 +24,11 @@ interface ToolOptions<S extends z.ZodType, C, R> {
     | null;
   maxFailureFamilyAttempts?: number;
 }
-export function defineTool<S extends z.ZodType, C, R>({
+export function defineTool<
+  S extends z.ZodType,
+  C = AgentToolContext,
+  R = unknown,
+>({
   id,
   name = id,
   description,
