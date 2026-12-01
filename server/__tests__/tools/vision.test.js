@@ -16,7 +16,7 @@ jest.mock("image-size", () => ({ imageSize: mockImageSize }));
 jest.mock("../../services/workspaceFiles", () => ({
   forWorkspace: jest.fn(() => mockManager),
 }));
-jest.mock("../../models/modelCapability", () => ({
+jest.mock("../../models/modelCapability.ts", () => ({
   ModelCapability: {
     seedBuiltins: jest.fn(),
     get: jest.fn(),
@@ -28,7 +28,7 @@ jest.mock("../../resources/models", () => ({
 }));
 
 const fs = require("fs/promises");
-const { ModelCapability } = require("../../models/modelCapability");
+const { ModelCapability } = require("../../models/modelCapability.ts");
 const { createChatModel } = require("../../resources/models");
 const { inspectImage } = require("../../tools/vision");
 

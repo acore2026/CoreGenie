@@ -25,7 +25,7 @@ jest.mock("../../models/user.ts", () => ({
 }));
 
 const prisma = require("../../utils/prisma");
-const { Invite } = require("../../models/invite");
+const { Invite } = require("../../models/invite.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceUser } = require("../../models/workspaceUsers.ts");
 

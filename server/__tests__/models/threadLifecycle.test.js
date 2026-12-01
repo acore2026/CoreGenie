@@ -17,7 +17,7 @@ const {
   acceptThreadSubmission,
   retainThreadDraft,
   updateDraftSession,
-} = require("../../models/threadLifecycle");
+} = require("../../models/threadLifecycle.ts");
 
 describe("private draft lifecycle", () => {
   let thread;

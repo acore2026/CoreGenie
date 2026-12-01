@@ -1,22 +1,21 @@
-const prisma = require("../utils/prisma");
-const { Document } = require("./documents");
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
 
 const DocumentVectors = {
-  bulkInsert: async function (vectorRecords = []) {
+  bulkInsert: async function (
+    vectorRecords: Prisma.document_vectorsCreateManyInput[] = []
+  ) {
     if (vectorRecords.length === 0) return;
 
     try {
-      const inserts = [];
-      vectorRecords.forEach((record) => {
-        inserts.push(
-          prisma.document_vectors.create({
-            data: {
-              docId: record.docId,
-              vectorId: record.vectorId,
-            },
-          })
-        );
-      });
+      const inserts = vectorRecords.map((record) =>
+        prisma.document_vectors.create({
+          data: {
+            docId: record.docId,
+            vectorId: record.vectorId,
+          },
+        })
+      );
       await prisma.$transaction(inserts);
       return { documentsInserted: inserts.length };
     } catch (error) {
@@ -25,7 +24,10 @@ const DocumentVectors = {
     }
   },
 
-  where: async function (clause = {}, limit) {
+  where: async function (
+    clause: Prisma.document_vectorsWhereInput = {},
+    limit?: number
+  ) {
     try {
       const results = await prisma.document_vectors.findMany({
         where: clause,
@@ -38,7 +40,8 @@ const DocumentVectors = {
     }
   },
 
-  deleteForWorkspace: async function (workspaceId) {
+  deleteForWorkspace: async function (workspaceId: number) {
+    const { Document } = await import("./documents.js");
     const documents = await Document.forWorkspace(workspaceId);
     const docIds = [...new Set(documents.map((doc) => doc.docId))];
 
@@ -53,7 +56,7 @@ const DocumentVectors = {
     }
   },
 
-  deleteIds: async function (ids = []) {
+  deleteIds: async function (ids: number[] = []) {
     try {
       await prisma.document_vectors.deleteMany({
         where: { id: { in: ids } },
@@ -65,7 +68,7 @@ const DocumentVectors = {
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.document_vectorsWhereInput = {}) {
     try {
       await prisma.document_vectors.deleteMany({ where: clause });
       return true;
@@ -76,4 +79,4 @@ const DocumentVectors = {
   },
 };
 
-module.exports = { DocumentVectors };
+export { DocumentVectors };

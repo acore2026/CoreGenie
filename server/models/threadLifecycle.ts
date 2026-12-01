@@ -1,7 +1,8 @@
-const prisma = require("../utils/prisma");
+import type { workspace_threads } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
 
 // Drafts are private even in collaborative workspaces and for administrators.
-function threadVisibility(userId) {
+function threadVisibility(userId: number | null) {
   return {
     OR: [
       { submittedAt: { not: null } },
@@ -10,14 +11,17 @@ function threadVisibility(userId) {
   };
 }
 
-function canViewThread(thread, userId) {
+function canViewThread(
+  thread: Pick<workspace_threads, "submittedAt" | "user_id"> | null,
+  userId: number | null
+) {
   return Boolean(
     thread &&
     (thread.submittedAt || (userId && thread.user_id === Number(userId)))
   );
 }
 
-async function acceptThreadSubmission(threadId) {
+async function acceptThreadSubmission(threadId: number | null) {
   if (!threadId) return;
   const result = await prisma.workspace_threads.updateMany({
     where: { id: Number(threadId) },
@@ -26,7 +30,7 @@ async function acceptThreadSubmission(threadId) {
   if (!result.count) throw new Error("会话不存在或已经删除。");
 }
 
-async function retainThreadDraft(threadId) {
+async function retainThreadDraft(threadId: number | null) {
   if (!threadId) return;
   const result = await prisma.workspace_threads.updateMany({
     where: { id: Number(threadId) },
@@ -43,6 +47,12 @@ async function updateDraftSession({
   sessionId,
   action,
   retain,
+}: {
+  threadId: number;
+  userId: number | null;
+  sessionId: string;
+  action: string;
+  retain?: boolean;
 }) {
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.workspace_threads.updateMany({
@@ -56,6 +66,7 @@ async function updateDraftSession({
     const thread = await tx.workspace_threads.findUnique({
       where: { id: threadId },
     });
+    if (!thread) return { deleted: false };
     if (!["leave", "release"].includes(action)) {
       await tx.workspace_thread_sessions.upsert({
         where: { id: sessionId },
@@ -89,7 +100,7 @@ async function updateDraftSession({
   });
 }
 
-module.exports = {
+export {
   threadVisibility,
   canViewThread,
   acceptThreadSubmission,

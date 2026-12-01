@@ -1,5 +1,5 @@
 const prisma = require("../utils/prisma");
-const { DisplayOrder } = require("./displayOrder");
+const { DisplayOrder } = require("./displayOrder.ts");
 const { validateWizard } = require("../utils/agentWizard");
 const { createHash } = require("crypto");
 

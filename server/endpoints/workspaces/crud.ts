@@ -3,7 +3,7 @@ const { reqBody, multiUserMode, userFromSession } = require("../../utils/http");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { Document } = require("../../models/documents");
-const { DocumentVectors } = require("../../models/vectors");
+const { DocumentVectors } = require("../../models/vectors.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats");
 const { getVectorDbClass } = require("../../utils/helpers");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
@@ -13,7 +13,7 @@ const {
 } = require("../../utils/middleware/multiUserProtected");
 const { EventLogs } = require("../../models/eventLogs.ts");
 const { validWorkspaceSlug } = require("../../utils/middleware/validWorkspace");
-const { Invite } = require("../../models/invite");
+const { Invite } = require("../../models/invite.ts");
 const {
   simpleSSOLoginDisabledMiddleware,
 } = require("../../utils/middleware/simpleSSOEnabled");

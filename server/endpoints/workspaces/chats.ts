@@ -23,7 +23,7 @@ const { WorkspaceThread } = require("../../models/workspaceThread");
 const {
   canViewThread,
   acceptThreadSubmission,
-} = require("../../models/threadLifecycle");
+} = require("../../models/threadLifecycle.ts");
 
 async function canManageWorkspaceChat({
   chat,

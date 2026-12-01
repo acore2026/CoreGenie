@@ -1,5 +1,5 @@
 const { EventLogs } = require("../models/eventLogs.ts");
-const { Invite } = require("../models/invite");
+const { Invite } = require("../models/invite.ts");
 const { User } = require("../models/user.ts");
 const { reqBody, userFromSession } = require("../utils/http");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");

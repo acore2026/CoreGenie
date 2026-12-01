@@ -1,16 +1,30 @@
-const { safeJsonParse } = require("../utils/http");
-const prisma = require("../utils/prisma");
+import uuidAPIKey from "uuid-apikey";
+import type { invites, Prisma } from "@prisma/client";
+import { safeJsonParse } from "../utils/http/index.js";
+
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+
+function invitedWorkspaceIds(encoded: string | null) {
+  const ids = safeJsonParse(encoded, []);
+  return Array.isArray(ids) ? ids.map(Number).filter(Number.isInteger) : [];
+}
 
 const Invite = {
-  isActive: (invite = null) =>
-    Boolean(invite) && ["pending", "claimed"].includes(invite.status),
+  isActive: (invite: Pick<invites, "status"> | null = null) =>
+    !!invite && ["pending", "claimed"].includes(invite.status),
 
   makeCode: () => {
-    const uuidAPIKey = require("uuid-apikey");
     return uuidAPIKey.create().apiKey;
   },
 
-  create: async function ({ createdByUserId = 0, workspaceIds = [] }) {
+  create: async function ({
+    createdByUserId = 0,
+    workspaceIds = [],
+  }: {
+    createdByUserId?: number;
+    workspaceIds?: number[];
+  }) {
     try {
       const invite = await prisma.invites.create({
         data: {
@@ -21,14 +35,17 @@ const Invite = {
       });
       return { invite, error: null };
     } catch (error) {
-      console.error("FAILED TO CREATE INVITE.", error.message);
-      return { invite: null, error: error.message };
+      console.error("FAILED TO CREATE INVITE.", errorMessage(error));
+      return { invite: null, error: errorMessage(error) };
     }
   },
 
   getOrCreateWorkspaceInvite: async function ({
     createdByUserId,
     workspaceId,
+  }: {
+    createdByUserId: number;
+    workspaceId: number;
   }) {
     const workspaceIds = JSON.stringify([Number(workspaceId)]);
     const existing = await this.get({
@@ -43,19 +60,19 @@ const Invite = {
     });
   },
 
-  workspaceDetails: async function (invite = null) {
+  workspaceDetails: async function (
+    invite: Pick<invites, "workspaceIds"> | null = null
+  ) {
     if (!invite?.workspaceIds) return [];
-    const { Workspace } = require("./workspace.ts");
-    const workspaceIds = safeJsonParse(invite.workspaceIds, [])
-      .map((id) => Number(id))
-      .filter((id) => Number.isInteger(id));
+    const { Workspace } = await import("./workspace.ts");
+    const workspaceIds = invitedWorkspaceIds(invite.workspaceIds);
     if (workspaceIds.length === 0) return [];
 
     const workspaces = await Workspace.where({ id: { in: workspaceIds } });
     return workspaces.map(({ id, name, slug }) => ({ id, name, slug }));
   },
 
-  deactivate: async function (inviteId = null) {
+  deactivate: async function (inviteId: number | null = null) {
     try {
       const invite = await prisma.invites.findUnique({
         where: { id: Number(inviteId) },
@@ -68,12 +85,12 @@ const Invite = {
       });
       return { success: true, error: null };
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return { success: false, error: "Failed to deactivate invite" };
     }
   },
 
-  applyToUser: async function (inviteId = null, user) {
+  applyToUser: async function (inviteId: number | null, user: { id: number }) {
     try {
       const invite = await prisma.invites.findUnique({
         where: { id: Number(inviteId) },
@@ -83,14 +100,14 @@ const Invite = {
 
       try {
         if (!!invite?.workspaceIds) {
-          const { Workspace } = require("./workspace.ts");
-          const { WorkspaceUser } = require("./workspaceUsers.ts");
+          const { Workspace } = await import("./workspace.ts");
+          const { WorkspaceUser } = await import("./workspaceUsers.ts");
           const workspaceIds = (await Workspace.where({})).map(
             (workspace) => workspace.id
           );
-          const ids = safeJsonParse(invite.workspaceIds)
-            .map((id) => Number(id))
-            .filter((id) => workspaceIds.includes(id));
+          const ids = invitedWorkspaceIds(invite.workspaceIds).filter((id) =>
+            workspaceIds.includes(id)
+          );
           const existingMemberships = await WorkspaceUser.where({
             user_id: user.id,
             workspace_id: { in: ids },
@@ -107,54 +124,57 @@ const Invite = {
       } catch (e) {
         console.error(
           "Could not add user to workspaces automatically",
-          e.message
+          errorMessage(e)
         );
       }
 
       return { success: true, error: null };
     } catch (error) {
-      console.error(error.message);
-      return { success: false, error: error.message };
+      console.error(errorMessage(error));
+      return { success: false, error: errorMessage(error) };
     }
   },
 
   // Backwards-compatible alias for callers outside the web application. An
   // invite is now reusable, so applying it no longer marks it as claimed.
-  markClaimed: async function (inviteId = null, user) {
+  markClaimed: async function (inviteId: number | null, user: { id: number }) {
     return this.applyToUser(inviteId, user);
   },
 
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.invitesWhereInput = {}) {
     try {
       const invite = await prisma.invites.findFirst({ where: clause });
       return invite || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  count: async function (clause = {}) {
+  count: async function (clause: Prisma.invitesWhereInput = {}) {
     try {
       const count = await prisma.invites.count({ where: clause });
       return count;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return 0;
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.invitesWhereInput = {}) {
     try {
       await prisma.invites.deleteMany({ where: clause });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
-  where: async function (clause = {}, limit) {
+  where: async function (
+    clause: Prisma.invitesWhereInput = {},
+    limit?: number
+  ) {
     try {
       const invites = await prisma.invites.findMany({
         where: clause,
@@ -162,42 +182,38 @@ const Invite = {
       });
       return invites;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  whereWithUsers: async function (clause = {}, limit) {
-    const { User } = require("./user.ts");
+  whereWithUsers: async function (
+    clause: Prisma.invitesWhereInput = {},
+    limit?: number
+  ) {
+    const { User } = await import("./user.ts");
     try {
       const invites = await this.where(clause, limit);
-      for (const invite of invites) {
-        // Older single-use links were stored as claimed. They are reusable now
-        // and remain active until an administrator explicitly disables them.
-        if (invite.status === "claimed") invite.status = "pending";
-
-        if (invite.claimedBy) {
-          const acceptedUser = await User.get({ id: invite.claimedBy });
-          invite.claimedBy = {
-            id: acceptedUser?.id,
-            username: acceptedUser?.username,
-          };
-        }
-
-        if (invite.createdBy) {
-          const createdUser = await User.get({ id: invite.createdBy });
-          invite.createdBy = {
-            id: createdUser?.id,
-            username: createdUser?.username,
-          };
-        }
+      async function account(id: number | null) {
+        if (!id) return id;
+        const user = await User.get({ id });
+        return { id: user?.id, username: user?.username };
       }
-      return invites;
+      const result = [];
+      for (const invite of invites) {
+        result.push({
+          ...invite,
+          status: invite.status === "claimed" ? "pending" : invite.status,
+          claimedBy: await account(invite.claimedBy),
+          createdBy: await account(invite.createdBy),
+        });
+      }
+      return result;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 };
 
-module.exports = { Invite };
+export { Invite };

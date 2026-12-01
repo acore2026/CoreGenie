@@ -1,6 +1,6 @@
 const { v4: uuidv4 } = require("uuid");
 const { Document } = require("../../../models/documents");
-const { DocumentVectors } = require("../../../models/vectors");
+const { DocumentVectors } = require("../../../models/vectors.ts");
 const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceChats } = require("../../../models/workspaceChats");
 const { AgentRun } = require("../../../models/agentRun");

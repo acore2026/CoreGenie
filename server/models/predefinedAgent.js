@@ -1,5 +1,5 @@
 const prisma = require("../utils/prisma");
-const { DisplayOrder, sortItems } = require("./displayOrder");
+const { DisplayOrder, sortItems } = require("./displayOrder.ts");
 const { safeJsonParse } = require("../utils/http");
 const { PredefinedAgentSkill } = require("./predefinedAgentSkill");
 const { SystemSettings } = require("./systemSettings");

@@ -15,7 +15,7 @@ const {
 const { writeResponseChunk } = require("../utils/helpers/chat/responses");
 const { WorkspaceThread } = require("../models/workspaceThread");
 const { User } = require("../models/user.ts");
-const { acceptThreadSubmission } = require("../models/threadLifecycle");
+const { acceptThreadSubmission } = require("../models/threadLifecycle.ts");
 
 function chatEndpoints(app) {
   if (!app) return;

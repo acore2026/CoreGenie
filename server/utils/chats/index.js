@@ -2,7 +2,7 @@ const { v4: uuidv4 } = require("uuid");
 const { WorkspaceChats } = require("../../models/workspaceChats");
 const { resetMemory } = require("./commands/reset");
 const { convertToPromptHistory } = require("../helpers/chat/responses");
-const { SlashCommandPresets } = require("../../models/slashCommandsPresets");
+const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
 const { composeSystemPrompt } = require("../systemPrompt");
 
 const VALID_COMMANDS = {

@@ -2,7 +2,7 @@ const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceThread } = require("../../models/workspaceThread");
 const { userFromSession, multiUserMode } = require("../http");
 const { canCollaborateOnThread } = require("../workspaceCollaboration");
-const { canViewThread } = require("../../models/threadLifecycle");
+const { canViewThread } = require("../../models/threadLifecycle.ts");
 
 // Will pre-validate and set the workspace for a request if the slug is provided in the URL path.
 async function validWorkspaceSlug(request, response, next) {

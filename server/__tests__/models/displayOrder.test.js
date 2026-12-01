@@ -6,7 +6,7 @@ jest.mock("../../utils/prisma", () => ({
   slash_command_presets: { findMany: jest.fn() },
 }));
 const prisma = require("../../utils/prisma");
-const { DisplayOrder, sortItems } = require("../../models/displayOrder");
+const { DisplayOrder, sortItems } = require("../../models/displayOrder.ts");
 
 beforeEach(() => jest.resetAllMocks());
 
@@ -72,6 +72,6 @@ it("returns quick command presets in saved order", async () => {
   prisma.slash_command_presets.findMany.mockResolvedValue([
     { id: 1, command: "/compare" }, { id: 2, command: "/report" },
   ]);
-  const { SlashCommandPresets } = require("../../models/slashCommandsPresets");
+  const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
   expect((await SlashCommandPresets.getGlobalPresets()).map((item) => item.command)).toEqual(["/report", "/compare"]);
 });

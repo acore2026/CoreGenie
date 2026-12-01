@@ -55,9 +55,9 @@ async function validateTablePragmas(force = false) {
     const { Workspace } = require("../../models/workspace.ts");
     const { WorkspaceUser } = require("../../models/workspaceUsers.ts");
     const { Document } = require("../../models/documents");
-    const { DocumentVectors } = require("../../models/vectors");
+    const { DocumentVectors } = require("../../models/vectors.ts");
     const { WorkspaceChats } = require("../../models/workspaceChats");
-    const { Invite } = require("../../models/invite");
+    const { Invite } = require("../../models/invite.ts");
     const { ApiKey } = require("../../models/apiKeys.ts");
 
     await SystemSettings.migrateTable();

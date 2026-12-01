@@ -4,7 +4,7 @@ const { z } = require("zod");
 const { imageSize } = require("image-size");
 const { defineTool } = require("./descriptor");
 const filesystem = require("../services/workspaceFiles");
-const { ModelCapability } = require("../models/modelCapability");
+const { ModelCapability } = require("../models/modelCapability.ts");
 const { createChatModel, selectedProvider } = require("../resources/models");
 const { contentText, userContent } = require("../agent-system/message");
 

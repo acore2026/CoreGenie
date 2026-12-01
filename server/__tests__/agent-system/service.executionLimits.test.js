@@ -3,7 +3,7 @@ const mockCreate = jest.fn();
 const mockAppend = jest.fn();
 const mockEnqueue = jest.fn();
 
-jest.mock("../../models/threadLifecycle", () => ({
+jest.mock("../../models/threadLifecycle.ts", () => ({
   acceptThreadSubmission: jest.fn().mockResolvedValue(undefined),
 }));
 
@@ -43,7 +43,7 @@ jest.mock("../../models/systemSettings", () => ({
 const { submitAgentRun } = require("../../agent-system/service");
 const { resolveAgent } = require("../../resources/agents");
 const { SystemSettings } = require("../../models/systemSettings");
-const { acceptThreadSubmission } = require("../../models/threadLifecycle");
+const { acceptThreadSubmission } = require("../../models/threadLifecycle.ts");
 
 describe("submitAgentRun execution limit override", () => {
   beforeEach(() => {

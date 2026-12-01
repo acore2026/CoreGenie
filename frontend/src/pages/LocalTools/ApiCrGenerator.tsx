@@ -33,6 +33,7 @@ import {
   packageGeneratedCrs,
   readApiImpactsWorkbook,
   readBaselineSpec,
+  sortClauses,
   type ApiCrGenerationConfig,
   type ApiImpactsWorkbookResult,
   type ApiUpdateCrDraft,
@@ -363,7 +364,7 @@ export default function ApiCrGenerator({
         });
         const clauses =
           patch.clause !== undefined
-            ? [...new Set(apis.map((a) => a.clause).filter(Boolean))].join(", ")
+            ? sortClauses(apis.map((a) => a.clause).filter(Boolean)).join(", ")
             : d.clausesAffected;
         return { ...d, apis, clausesAffected: clauses };
       })

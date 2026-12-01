@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const { Memory } = require("../../../../models/memory");
-const { ModelCapability } = require("../../../../models/modelCapability");
+const { ModelCapability } = require("../../../../models/modelCapability.ts");
 const {
   createChatModel,
   selectedProvider,

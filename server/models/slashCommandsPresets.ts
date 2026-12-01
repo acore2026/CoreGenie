@@ -1,6 +1,8 @@
-const { v4 } = require("uuid");
-const prisma = require("../utils/prisma");
-const { DisplayOrder } = require("./displayOrder");
+import { randomUUID as v4 } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { DisplayOrder } from "./displayOrder.ts";
 const CMD_REGEX = new RegExp(/[^a-zA-Z0-9_-]/g);
 
 const SlashCommandPresets = {
@@ -12,19 +14,22 @@ const SlashCommandPresets = {
     return `/${adjustedCmd.slice(1).toLowerCase().replace(CMD_REGEX, "-")}`; // replace any invalid chars with '-'
   },
 
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.slash_command_presetsWhereInput = {}) {
     try {
       const preset = await prisma.slash_command_presets.findFirst({
         where: clause,
       });
       return preset || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  where: async function (clause = {}, limit) {
+  where: async function (
+    clause: Prisma.slash_command_presetsWhereInput = {},
+    limit?: number
+  ) {
     try {
       const presets = await prisma.slash_command_presets.findMany({
         where: clause,
@@ -32,14 +37,20 @@ const SlashCommandPresets = {
       });
       return presets;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
   // Quick commands are installation-wide. The legacy userId argument is kept
   // for call-site compatibility, but all new commands use the global uid (0).
-  create: async function (_userId = null, presetData = {}) {
+  create: async function (
+    _userId: number | null,
+    presetData: Omit<
+      Prisma.slash_command_presetsUncheckedCreateInput,
+      "uid" | "userId"
+    >
+  ) {
     try {
       const existingPreset = await this.get({
         uid: 0,
@@ -62,7 +73,7 @@ const SlashCommandPresets = {
       });
       return preset;
     } catch (error) {
-      console.error("Failed to create preset", error.message);
+      console.error("Failed to create preset", errorMessage(error));
       return null;
     }
   },
@@ -84,7 +95,7 @@ const SlashCommandPresets = {
         }))
       );
     } catch (error) {
-      console.error("Failed to get user presets", error.message);
+      console.error("Failed to get user presets", errorMessage(error));
       return [];
     }
   },
@@ -94,7 +105,10 @@ const SlashCommandPresets = {
     return this.getGlobalPresets();
   },
 
-  update: async function (presetId = null, presetData = {}) {
+  update: async function (
+    presetId: number | null,
+    presetData: Prisma.slash_command_presetsUncheckedUpdateInput = {}
+  ) {
     try {
       const preset = await prisma.slash_command_presets.update({
         where: { id: Number(presetId) },
@@ -102,19 +116,19 @@ const SlashCommandPresets = {
       });
       return preset;
     } catch (error) {
-      console.error("Failed to update preset", error.message);
+      console.error("Failed to update preset", errorMessage(error));
       return null;
     }
   },
 
-  delete: async function (presetId = null) {
+  delete: async function (presetId: number | null = null) {
     try {
       await prisma.slash_command_presets.delete({
         where: { id: Number(presetId) },
       });
       return true;
     } catch (error) {
-      console.error("Failed to delete preset", error.message);
+      console.error("Failed to delete preset", errorMessage(error));
       return false;
     }
   },
@@ -125,4 +139,4 @@ const SlashCommandPresets = {
   },
 };
 
-module.exports.SlashCommandPresets = SlashCommandPresets;
+export { SlashCommandPresets };

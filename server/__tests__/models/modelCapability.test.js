@@ -6,7 +6,7 @@ const prisma = require("../../utils/prisma");
 const {
   ModelCapability,
   BUILTIN_CAPABILITIES,
-} = require("../../models/modelCapability");
+} = require("../../models/modelCapability.ts");
 
 it("rejects GLM-5.3 vision routing and repairs only old builtin records", async () => {
   expect(

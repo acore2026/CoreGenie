@@ -1,12 +1,8 @@
-const prisma = require("../utils/prisma");
+import prisma from "../utils/prisma/index.js";
 
-const TABLES = {
-  agents: "predefined_agents",
-  "quick-tasks": "predefined_quick_tasks",
-  commands: "slash_command_presets",
-};
+type ListKind = "agents" | "quick-tasks" | "commands";
 
-function sortItems(items, ids) {
+function sortItems<T extends { id: number }>(items: T[], ids: number[]) {
   const rank = new Map(ids.map((id, index) => [id, index]));
   return [...items].sort(
     (a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity)
@@ -14,7 +10,7 @@ function sortItems(items, ids) {
 }
 
 const DisplayOrder = {
-  async ids(kind) {
+  async ids(kind: ListKind): Promise<number[]> {
     const record = await prisma.system_settings.findUnique({
       where: { label: `display_order_${kind}` },
     });
@@ -25,22 +21,29 @@ const DisplayOrder = {
       return [];
     }
   },
-  async apply(kind, items) {
+  async apply<T extends { id: number }>(kind: ListKind, items: T[]) {
     return sortItems(items, await this.ids(kind));
   },
-  async save(kind, ids) {
+  async save(kind: ListKind, ids: number[]) {
     if (
-      !TABLES[kind] ||
+      !["agents", "quick-tasks", "commands"].includes(kind) ||
       !Array.isArray(ids) ||
       ids.length > 10000 ||
       ids.some((id) => !Number.isInteger(id) || id < 1) ||
       new Set(ids).size !== ids.length
     )
       throw new Error("显示顺序无效，请刷新后重试。");
-    const records = await prisma[TABLES[kind]].findMany({
-      where: { id: { in: ids }, ...(kind === "commands" ? { uid: 0 } : {}) },
-      select: { id: true },
-    });
+    const where = { id: { in: ids } };
+    const select = { id: true };
+    const records =
+      kind === "commands"
+        ? await prisma.slash_command_presets.findMany({
+            where: { ...where, uid: 0 },
+            select,
+          })
+        : kind === "agents"
+          ? await prisma.predefined_agents.findMany({ where, select })
+          : await prisma.predefined_quick_tasks.findMany({ where, select });
     if (records.length !== ids.length)
       throw new Error("列表已发生变化，请刷新后重新排序。");
     await prisma.system_settings.upsert({
@@ -51,4 +54,4 @@ const DisplayOrder = {
   },
 };
 
-module.exports = { DisplayOrder, sortItems };
+export { DisplayOrder, sortItems };

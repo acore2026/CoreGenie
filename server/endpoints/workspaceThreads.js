@@ -24,7 +24,7 @@ const { canCollaborateOnThread } = require("../utils/workspaceCollaboration");
 const {
   threadVisibility,
   updateDraftSession,
-} = require("../models/threadLifecycle");
+} = require("../models/threadLifecycle.ts");
 
 function workspaceThreadEndpoints(app) {
   if (!app) return;

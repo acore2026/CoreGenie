@@ -1,8 +1,18 @@
-const { createHash, randomBytes } = require("node:crypto");
-const prisma = require("../utils/prisma");
+import { createHash, randomBytes } from "node:crypto";
+import bcrypt from "bcryptjs";
+import prisma from "../utils/prisma/index.js";
 
-function identityFromProfile(profile, config) {
-  const required = (field) => {
+interface IdentityConfig {
+  environment: string;
+  clientId: string;
+  bindings?: { tenantId: string; employeeNumber: string; username: string }[];
+}
+
+function identityFromProfile(
+  profile: Record<string, unknown>,
+  config: IdentityConfig
+) {
+  const required = (field: string) => {
     const value = profile?.[field];
     if (typeof value !== "string" || !value.trim() || value.length > 512)
       throw new Error("INVALID_PROFILE");
@@ -11,7 +21,10 @@ function identityFromProfile(profile, config) {
   const tenantId = required("tenantId");
   const uuid = required("uuid");
   const displayName = [profile.displayNameCn, profile.displayNameEn]
-    .find((value) => typeof value === "string" && value.trim())
+    .find(
+      (value): value is string =>
+        typeof value === "string" && Boolean(value.trim())
+    )
     ?.trim();
   if (!displayName || displayName.length > 200)
     throw new Error("INVALID_PROFILE");
@@ -27,7 +40,10 @@ function identityFromProfile(profile, config) {
   return { subject, displayName, employeeNumber, tenantId };
 }
 
-async function resolveOAuthUser(profile, config) {
+async function resolveOAuthUser(
+  profile: Record<string, unknown>,
+  config: IdentityConfig
+) {
   const identity = identityFromProfile(profile, config);
   const { subject: oauthSubject, displayName, employeeNumber } = identity;
   // The unique subject prevents parallel first logins from making duplicate users.
@@ -63,10 +79,7 @@ async function resolveOAuthUser(profile, config) {
           data: {
             username: "idaas_" + oauthSubject.slice(0, 48),
             // OAuth-only accounts have no usable password or local recovery codes.
-            password: require("bcryptjs").hashSync(
-              randomBytes(32).toString("hex"),
-              10
-            ),
+            password: bcrypt.hashSync(randomBytes(32).toString("hex"), 10),
             oauthSubject,
             displayName,
             employeeNumber,
@@ -76,10 +89,16 @@ async function resolveOAuthUser(profile, config) {
         });
       });
     } catch (error) {
-      if (!["P2002", "P2034"].includes(error.code) || attempt === 2)
+      if (
+        !error ||
+        typeof error !== "object" ||
+        !("code" in error) ||
+        !["P2002", "P2034"].includes(String(error.code)) ||
+        attempt === 2
+      )
         throw error;
     }
   }
 }
 
-module.exports = { identityFromProfile, resolveOAuthUser };
+export { identityFromProfile, resolveOAuthUser };

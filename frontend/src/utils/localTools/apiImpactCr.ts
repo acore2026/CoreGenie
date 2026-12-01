@@ -793,21 +793,80 @@ function findMatchingBaselineApi(
   });
 }
 
-function sortClauses(clauses: string[]): string[] {
-  return [...clauses].sort((a, b) => {
-    const partsA = a
-      .replace(/^[A-Z]\./i, "")
+function parseClauseOrder(clause: string): {
+  isAnnex: boolean;
+  prefix: string;
+  numbers: number[];
+  raw: string;
+} {
+  const cleaned = cleanInline(clause);
+  const annex = cleaned.match(/^([A-Z])(?:\.(.+))?$/i);
+  if (annex) {
+    const numbers = (annex[2] || "")
       .split(".")
-      .map(Number);
-    const partsB = b
-      .replace(/^[A-Z]\./i, "")
-      .split(".")
-      .map(Number);
-    for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
-      const diff = (partsA[i] || 0) - (partsB[i] || 0);
+      .map((part) => Number.parseInt(part, 10))
+      .filter((n) => Number.isFinite(n));
+    return {
+      isAnnex: true,
+      prefix: annex[1].toUpperCase(),
+      numbers,
+      raw: cleaned,
+    };
+  }
+  const numeric = cleaned.match(/^(\d+(?:\.\d+)*)/);
+  if (numeric) {
+    return {
+      isAnnex: false,
+      prefix: "",
+      numbers: numeric[1].split(".").map((part) => Number.parseInt(part, 10)),
+      raw: cleaned,
+    };
+  }
+  return { isAnnex: true, prefix: "ZZZ", numbers: [], raw: cleaned };
+}
+
+export function compareClauses(a: string, b: string): number {
+  const pa = parseClauseOrder(a);
+  const pb = parseClauseOrder(b);
+  if (pa.isAnnex !== pb.isAnnex) return pa.isAnnex ? 1 : -1;
+  if (pa.prefix !== pb.prefix) return pa.prefix.localeCompare(pb.prefix);
+  const len = Math.max(pa.numbers.length, pb.numbers.length);
+  for (let i = 0; i < len; i++) {
+    const na = pa.numbers[i];
+    const nb = pb.numbers[i];
+    if (na === undefined) return -1;
+    if (nb === undefined) return 1;
+    if (na !== nb) return na - nb;
+  }
+  return pa.raw.localeCompare(pb.raw);
+}
+
+export function sortClauses(clauses: string[]): string[] {
+  const unique = [
+    ...new Set(clauses.map((c) => cleanInline(c)).filter(Boolean)),
+  ];
+  return unique.sort(compareClauses);
+}
+
+export function formatSortedClauses(raw: string): string {
+  const items = raw
+    .split(/[,;，；]+/)
+    .map((item) => cleanInline(item))
+    .filter(Boolean);
+  return sortClauses(items).join(", ");
+}
+
+function sortApisByClause(apis: ImpactedApiDraft[]): ImpactedApiDraft[] {
+  return [...apis].sort((a, b) => {
+    if (a.clause && b.clause) {
+      const diff = compareClauses(a.clause, b.clause);
       if (diff !== 0) return diff;
+    } else if (a.clause) {
+      return -1;
+    } else if (b.clause) {
+      return 1;
     }
-    return a.localeCompare(b);
+    return a.yamlFile.localeCompare(b.yamlFile);
   });
 }
 
@@ -866,16 +925,11 @@ export function applyBaselinesToDrafts(
       };
     });
 
-    const orderedApis = [...updatedApis].sort((a, b) => {
-      if (a.clause && b.clause) {
-        return sortClauses([a.clause, b.clause])[0] === a.clause ? -1 : 1;
-      }
-      return a.yamlFile.localeCompare(b.yamlFile);
-    });
+    const orderedApis = sortApisByClause(updatedApis);
 
-    const clauses = sortClauses([
-      ...new Set(orderedApis.map((a) => a.clause).filter(Boolean)),
-    ]).join(", ");
+    const clauses = sortClauses(
+      orderedApis.map((a) => a.clause).filter(Boolean)
+    ).join(", ");
 
     return {
       ...draft,
@@ -1435,11 +1489,20 @@ export function generateApiUpdateCrDocx(
   }
 
   // 2. Update Table 1 (Spec, CR, rev, Current version) and Table 3 (Cover metadata)
+  const orderedApis = sortApisByClause(draft.apis);
+  const sortedDraft: ApiUpdateCrDraft = {
+    ...draft,
+    apis: orderedApis,
+    clausesAffected:
+      formatSortedClauses(draft.clausesAffected) ||
+      sortClauses(orderedApis.map((a) => a.clause).filter(Boolean)).join(", "),
+  };
+
   const tables = wordChildren(body, "tbl");
   let formUpdated = false;
   let coverUpdated = false;
   const bulletId = addCrBulletList(entries);
-  const summaryText = buildSummaryOfChange(draft, config.copyrightYear);
+  const summaryText = buildSummaryOfChange(sortedDraft, config.copyrightYear);
   const consequencesText =
     'Incorrect API version number and incorrect TS version number in the "description" field of the "externalDocs" object.';
 
@@ -1511,7 +1574,7 @@ export function generateApiUpdateCrDocx(
               setFormattedCoverCell(
                 doc,
                 cells[i + 1],
-                reasonParagraphs(draft),
+                reasonParagraphs(sortedDraft),
                 bulletId
               );
             } else if (label === "summary of change") {
@@ -1527,7 +1590,7 @@ export function generateApiUpdateCrDocx(
               ]);
             } else if (label === "clauses affected") {
               setCellLinesPreservingStyle(doc, cells[i + 1], [
-                draft.clausesAffected,
+                sortedDraft.clausesAffected,
               ]);
             }
           }
@@ -1597,9 +1660,9 @@ export function generateApiUpdateCrDocx(
     else body.append(node);
   };
 
-  draft.apis.forEach((api, idx) => {
+  sortedDraft.apis.forEach((api, idx) => {
     // Consecutive annex clauses form a single change in C3-265629.
-    const previous = draft.apis[idx - 1]?.clause.match(/^(.+)\.(\d+)$/);
+    const previous = sortedDraft.apis[idx - 1]?.clause.match(/^(.+)\.(\d+)$/);
     const consecutive =
       previous && api.clause === `${previous[1]}.${Number(previous[2]) + 1}`;
     if (!consecutive) {
@@ -1614,7 +1677,7 @@ export function generateApiUpdateCrDocx(
     const changeNodes = buildApiYamlChangeNodes(
       doc,
       api,
-      draft,
+      sortedDraft,
       config,
       styles,
       revState

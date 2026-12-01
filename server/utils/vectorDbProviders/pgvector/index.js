@@ -543,7 +543,7 @@ class PGVector extends VectorDatabase {
     fullFilePath = null,
     skipCache = false
   ) {
-    const { DocumentVectors } = require("../../../models/vectors");
+    const { DocumentVectors } = require("../../../models/vectors.ts");
     const {
       storeVectorResult,
       cachedVectorInformation,
@@ -678,7 +678,7 @@ class PGVector extends VectorDatabase {
           `PGVector:deleteDocumentFromNamespace - namespace ${namespace} does not exist.`
         );
 
-      const { DocumentVectors } = require("../../../models/vectors");
+      const { DocumentVectors } = require("../../../models/vectors.ts");
       const vectorIds = (await DocumentVectors.where({ docId })).map(
         (record) => record.vectorId
       );

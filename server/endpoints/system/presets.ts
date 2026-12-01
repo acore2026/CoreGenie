@@ -1,7 +1,7 @@
 const { z } = require("zod");
 const { reqBody, userFromSession } = require("../../utils/http");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
-const { SlashCommandPresets } = require("../../models/slashCommandsPresets");
+const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
 const { SystemPromptVariables } = require("../../models/systemPromptVariables");
 const { VALID_COMMANDS } = require("../../utils/chats");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
@@ -73,7 +73,7 @@ function registerSystemPresetEndpoints(app: Record<string, any>) {
     [validatedRequest, flexUserRoleValid([ROLES.all])],
     async (request: any, response: any) => {
       try {
-        await require("../../models/displayOrder").DisplayOrder.save(
+        await require("../../models/displayOrder.ts").DisplayOrder.save(
           "commands",
           reqBody(request).ids
         );

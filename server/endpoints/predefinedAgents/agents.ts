@@ -14,7 +14,7 @@ const {
   ROLES,
 } = require("../../utils/middleware/multiUserProtected");
 const { handleAgentIconUpload } = require("../../utils/files/multer");
-const { ModelCapability } = require("../../models/modelCapability");
+const { ModelCapability } = require("../../models/modelCapability.ts");
 const { runtimeOptions } = require("../../agent-system/runtimes/registry");
 const { publicSkill } = require("../agentSkills");
 const {
@@ -49,7 +49,7 @@ function registerPredefinedAgentCoreEndpoints(app: Record<string, any>): void {
       if (!["agents", "quick-tasks"].includes(request.params.kind))
         return response.sendStatus(404);
       try {
-        await require("../../models/displayOrder").DisplayOrder.save(
+        await require("../../models/displayOrder.ts").DisplayOrder.save(
           request.params.kind,
           reqBody(request).ids
         );

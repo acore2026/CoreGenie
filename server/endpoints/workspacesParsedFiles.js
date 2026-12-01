@@ -13,7 +13,7 @@ const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles");
 const {
   canViewThread,
   retainThreadDraft,
-} = require("../models/threadLifecycle");
+} = require("../models/threadLifecycle.ts");
 
 function workspaceParsedFilesEndpoints(app) {
   if (!app) return;

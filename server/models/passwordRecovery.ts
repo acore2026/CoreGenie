@@ -1,11 +1,13 @@
-const { v4 } = require("uuid");
-const prisma = require("../utils/prisma");
-const bcrypt = require("bcryptjs");
+import { randomUUID as v4 } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import bcrypt from "bcryptjs";
 
 const RecoveryCode = {
   tablename: "recovery_codes",
   writable: [],
-  create: async function (userId, code) {
+  create: async function (userId: number, code: string) {
     try {
       const codeHash = await bcrypt.hash(code, 10);
       const recoveryCode = await prisma.recovery_codes.create({
@@ -13,11 +15,13 @@ const RecoveryCode = {
       });
       return { recoveryCode, error: null };
     } catch (error) {
-      console.error("FAILED TO CREATE RECOVERY CODE.", error.message);
-      return { recoveryCode: null, error: error.message };
+      console.error("FAILED TO CREATE RECOVERY CODE.", errorMessage(error));
+      return { recoveryCode: null, error: errorMessage(error) };
     }
   },
-  createMany: async function (data) {
+  createMany: async function (
+    data: Prisma.recovery_codesUncheckedCreateInput[]
+  ) {
     try {
       const recoveryCodes = await prisma.$transaction(
         data.map((recoveryCode) =>
@@ -26,44 +30,44 @@ const RecoveryCode = {
       );
       return { recoveryCodes, error: null };
     } catch (error) {
-      console.error("FAILED TO CREATE RECOVERY CODES.", error.message);
-      return { recoveryCodes: null, error: error.message };
+      console.error("FAILED TO CREATE RECOVERY CODES.", errorMessage(error));
+      return { recoveryCodes: null, error: errorMessage(error) };
     }
   },
-  findFirst: async function (clause = {}) {
+  findFirst: async function (clause: Prisma.recovery_codesWhereInput = {}) {
     try {
       const recoveryCode = await prisma.recovery_codes.findFirst({
         where: clause,
       });
       return recoveryCode;
     } catch (error) {
-      console.error("FAILED TO FIND RECOVERY CODE.", error.message);
+      console.error("FAILED TO FIND RECOVERY CODE.", errorMessage(error));
       return null;
     }
   },
-  findMany: async function (clause = {}) {
+  findMany: async function (clause: Prisma.recovery_codesWhereInput = {}) {
     try {
       const recoveryCodes = await prisma.recovery_codes.findMany({
         where: clause,
       });
       return recoveryCodes;
     } catch (error) {
-      console.error("FAILED TO FIND RECOVERY CODES.", error.message);
+      console.error("FAILED TO FIND RECOVERY CODES.", errorMessage(error));
       return null;
     }
   },
-  deleteMany: async function (clause = {}) {
+  deleteMany: async function (clause: Prisma.recovery_codesWhereInput = {}) {
     try {
       await prisma.recovery_codes.deleteMany({ where: clause });
       return true;
     } catch (error) {
-      console.error("FAILED TO DELETE RECOVERY CODES.", error.message);
+      console.error("FAILED TO DELETE RECOVERY CODES.", errorMessage(error));
       return false;
     }
   },
-  hashesForUser: async function (userId = null) {
+  hashesForUser: async function (userId: number | null = null) {
     if (!userId) return [];
-    return (await this.findMany({ user_id: userId })).map(
+    return ((await this.findMany({ user_id: userId })) ?? []).map(
       (recovery) => recovery.code_hash
     );
   },
@@ -76,40 +80,50 @@ const PasswordResetToken = {
   calcExpiry: function () {
     return new Date(Date.now() + this.resetExpiryMs);
   },
-  create: async function (userId) {
+  create: async function (userId: number) {
     try {
       const passwordResetToken = await prisma.password_reset_tokens.create({
         data: { user_id: userId, token: v4(), expiresAt: this.calcExpiry() },
       });
       return { passwordResetToken, error: null };
     } catch (error) {
-      console.error("FAILED TO CREATE PASSWORD RESET TOKEN.", error.message);
-      return { passwordResetToken: null, error: error.message };
+      console.error(
+        "FAILED TO CREATE PASSWORD RESET TOKEN.",
+        errorMessage(error)
+      );
+      return { passwordResetToken: null, error: errorMessage(error) };
     }
   },
-  findUnique: async function (clause = {}) {
+  findUnique: async function (
+    clause: Prisma.password_reset_tokensWhereUniqueInput
+  ) {
     try {
       const passwordResetToken = await prisma.password_reset_tokens.findUnique({
         where: clause,
       });
       return passwordResetToken;
     } catch (error) {
-      console.error("FAILED TO FIND PASSWORD RESET TOKEN.", error.message);
+      console.error(
+        "FAILED TO FIND PASSWORD RESET TOKEN.",
+        errorMessage(error)
+      );
       return null;
     }
   },
-  deleteMany: async function (clause = {}) {
+  deleteMany: async function (
+    clause: Prisma.password_reset_tokensWhereInput = {}
+  ) {
     try {
       await prisma.password_reset_tokens.deleteMany({ where: clause });
       return true;
     } catch (error) {
-      console.error("FAILED TO DELETE PASSWORD RESET TOKEN.", error.message);
+      console.error(
+        "FAILED TO DELETE PASSWORD RESET TOKEN.",
+        errorMessage(error)
+      );
       return false;
     }
   },
 };
 
-module.exports = {
-  RecoveryCode,
-  PasswordResetToken,
-};
+export { RecoveryCode, PasswordResetToken };

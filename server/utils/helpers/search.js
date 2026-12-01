@@ -1,6 +1,6 @@
 const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceThread } = require("../../models/workspaceThread");
-const { threadVisibility } = require("../../models/threadLifecycle");
+const { threadVisibility } = require("../../models/threadLifecycle.ts");
 const fastLevenshtein = require("fast-levenshtein");
 
 // allow a pretty loose levenshtein distance for the search

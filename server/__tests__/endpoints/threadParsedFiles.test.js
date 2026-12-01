@@ -12,8 +12,8 @@ jest.mock("../../models/workspaceParsedFiles", () => ({
     create: jest.fn(),
   },
 }));
-jest.mock("../../models/threadLifecycle", () => ({
-  ...jest.requireActual("../../models/threadLifecycle"),
+jest.mock("../../models/threadLifecycle.ts", () => ({
+  ...jest.requireActual("../../models/threadLifecycle.ts"),
   retainThreadDraft: jest.fn(),
 }));
 jest.mock("../../utils/collectorApi", () => ({ CollectorApi: jest.fn() }));
@@ -37,7 +37,7 @@ const {
 } = require("../../endpoints/workspacesParsedFiles");
 const { WorkspaceThread } = require("../../models/workspaceThread");
 const { WorkspaceParsedFiles } = require("../../models/workspaceParsedFiles");
-const { retainThreadDraft } = require("../../models/threadLifecycle");
+const { retainThreadDraft } = require("../../models/threadLifecycle.ts");
 const { CollectorApi } = require("../../utils/collectorApi");
 
 describe("thread file privacy", () => {

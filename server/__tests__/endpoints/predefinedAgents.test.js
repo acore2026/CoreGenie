@@ -37,7 +37,7 @@ describe("roster display order permissions", () => {
   });
 
   it("saves only supported list kinds and reports validation errors", async () => {
-    const { DisplayOrder } = require("../../models/displayOrder");
+    const { DisplayOrder } = require("../../models/displayOrder.ts");
     const save = jest.spyOn(DisplayOrder, "save").mockResolvedValue();
     const response = { json: jest.fn(), sendStatus: jest.fn(), status: jest.fn() };
     response.status.mockReturnValue(response);

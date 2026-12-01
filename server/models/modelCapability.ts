@@ -1,4 +1,5 @@
-const prisma = require("../utils/prisma");
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
 
 const BUILTIN_CAPABILITIES = [
   {
@@ -62,7 +63,7 @@ const ModelCapability = {
     });
   },
 
-  get: async function (provider, model) {
+  get: async function (provider: string, model: string) {
     return prisma.model_capabilities.findUnique({
       where: {
         provider_model: { provider: String(provider), model: String(model) },
@@ -70,14 +71,17 @@ const ModelCapability = {
     });
   },
 
-  list: async function (provider = null) {
+  list: async function (provider: string | null = null) {
     return prisma.model_capabilities.findMany({
       where: provider ? { provider: String(provider) } : undefined,
       orderBy: [{ provider: "asc" }, { model: "asc" }],
     });
   },
 
-  upsert: async function (input, updatedBy = null) {
+  upsert: async function (
+    input: Prisma.model_capabilitiesUncheckedCreateInput,
+    updatedBy: number | null = null
+  ) {
     const key = {
       provider: String(input.provider),
       model: String(input.model),
@@ -100,4 +104,4 @@ const ModelCapability = {
   },
 };
 
-module.exports = { BUILTIN_CAPABILITIES, ModelCapability };
+export { BUILTIN_CAPABILITIES, ModelCapability };

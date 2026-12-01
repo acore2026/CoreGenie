@@ -4,7 +4,7 @@ const { User } = require("../../models/user.ts");
 const {
   RecoveryCode,
   PasswordResetToken,
-} = require("../../models/passwordRecovery");
+} = require("../../models/passwordRecovery.ts");
 
 async function generateRecoveryCodes(userId) {
   const newRecoveryCodes = [];

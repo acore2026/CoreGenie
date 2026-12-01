@@ -1,6 +1,6 @@
 jest.mock("../../utils/prisma",()=>({$transaction:jest.fn(),oauth_sessions:{findUnique:jest.fn()}}));
 const prisma=require("../../utils/prisma");
-const {identityFromProfile,resolveOAuthUser}=require("../../models/oauthUser");
+const {identityFromProfile,resolveOAuthUser}=require("../../models/oauthUser.ts");
 const {validOAuthSession}=require("../../utils/idaas/sessions");
 const config={environment:"production",clientId:"client"};
 const profile={tenantId:"5",uuid:"uuid-1",displayNameCn:" 张三 ",displayNameEn:"Zhang San",employeeNumber:"1234"};

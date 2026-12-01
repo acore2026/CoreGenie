@@ -23,13 +23,6 @@ const tools: Array<{
     category: "local_tools.protocol.category",
   },
   {
-    id: "api-cr-generator",
-    path: paths.apiCrGenerator,
-    title: "local_tools.api_cr.title",
-    description: "local_tools.api_cr.summary",
-    category: "local_tools.api_cr.category",
-  },
-  {
     id: "tdoc-allocation",
     path: paths.tdocAllocation,
     title: "local_tools.tdoc_alloc.title",
@@ -42,6 +35,13 @@ const tools: Array<{
     title: "local_tools.title",
     description: "local_tools.tool_summary",
     category: "local_tools.category",
+  },
+  {
+    id: "api-cr-generator",
+    path: paths.apiCrGenerator,
+    title: "local_tools.api_cr.title",
+    description: "local_tools.api_cr.summary",
+    category: "local_tools.api_cr.category",
   },
 ];
 

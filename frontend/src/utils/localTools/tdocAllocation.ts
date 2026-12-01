@@ -51,7 +51,7 @@ export type AllocationRowValues = Record<AllocationColumn, string>;
 export interface AllocationItem {
   id: string;
   fileName: string;
-  kind: "cr" | "technical" | "ls" | "unknown";
+  kind: "cr" | "pcr" | "technical" | "ls" | "unknown";
   values: AllocationRowValues;
   excluded: boolean;
   error?: string;
@@ -88,11 +88,81 @@ export function emptyAllocationRow(): AllocationRowValues {
 function isPlaceholderValue(value: string): boolean {
   const v = cleanInline(value);
   if (!v) return true;
-  return /^(?:x+|tbd|\?+|-|待填写|n\/a)$/i.test(v);
+  if (/^<[^>]+>$/.test(v)) return true;
+  return /^(?:x+|x\.y(?:\.z)?|tbd|\?+|-|待填写|n\/a)$/i.test(v);
 }
 
-function normalizeSpec(raw: string): string {
-  return cleanInline(raw).replace(/^3gpp\s+(?:ts|tr)\s+/i, "");
+function normalizeVersionValue(raw: string): string {
+  const cleaned = cleanInline(raw);
+  if (isPlaceholderValue(cleaned)) return "";
+  const match = cleaned.match(/^v?(\d{1,2}\.\d{1,2}\.\d{1,2})$/i);
+  return match ? match[1] : cleaned;
+}
+
+export function splitSpecAndVersion(raw: string): {
+  spec: string;
+  version: string;
+} {
+  const cleaned = cleanInline(raw)
+    .replace(/^3gpp\s+/i, "")
+    .replace(/^(?:ts|tr)\s+/i, "");
+  if (isPlaceholderValue(cleaned)) return { spec: "", version: "" };
+
+  const combined = cleaned.match(
+    /^(\d{2}\.\d{3}(?:-\d{1,2})?)(?:[\s,;/-]+(?:\()?v?(\d{1,2}\.\d{1,2}\.\d{1,2})(?:\))?)?(?:\s|$)/i
+  );
+  if (combined) {
+    return {
+      spec: combined[1],
+      version: combined[2] || "",
+    };
+  }
+
+  const versionMatch = cleaned.match(
+    /(?:^|[\s(])v?(\d{1,2}\.\d{1,2}\.\d{1,2})(?:$|[\s)])/i
+  );
+  if (versionMatch) {
+    const specOnly = cleanInline(
+      cleaned
+        .replace(versionMatch[0], " ")
+        .replace(/^3gpp\s+/i, "")
+        .replace(/^(?:ts|tr)\s+/i, "")
+    );
+    return { spec: specOnly, version: versionMatch[1] };
+  }
+
+  return { spec: cleaned, version: "" };
+}
+
+function parseWorkItemAndRelease(raw: string): {
+  relatedWIs: string;
+  release: string;
+} {
+  const cleaned = cleanInline(raw);
+  if (isPlaceholderValue(cleaned)) return { relatedWIs: "", release: "" };
+
+  let release = "";
+  const relMatch = cleaned.match(/\bRel(?:ease)?[-\s]?(\d{2})\b/i);
+  if (relMatch) {
+    release = `Rel-${relMatch[1]}`;
+  }
+
+  const parts = cleaned
+    .split(/\s*[/|;]\s*/)
+    .map((part) =>
+      cleanInline(part.replace(/\(\s*Rel(?:ease)?[-\s]?\d{2}\s*\)/gi, ""))
+    )
+    .filter(
+      (part) =>
+        part &&
+        !isPlaceholderValue(part) &&
+        !/^Rel(?:ease)?[-\s]?\d{2}$/i.test(part)
+    );
+
+  return {
+    relatedWIs: parts.join(", "),
+    release,
+  };
 }
 
 function coverElements(body: Element): Element[] {
@@ -114,7 +184,7 @@ function extractRevisionOf(paragraphs: Element[]): string {
   for (const p of paragraphs) {
     const text = visibleWordText(p);
     const match = text.match(
-      /\brevision\s+of\s+([A-Z][A-Z0-9]*-\d{2}[\da-z_-]{2,})\b/i
+      /\b(?:revision(?:\s+of)?|was)\s+([A-Z][A-Z0-9]*-\d{2}[\da-z_-]{2,})\b/i
     );
     if (match) return match[1];
   }
@@ -166,9 +236,10 @@ export async function readWordForAllocation(
   if (crFormRow) {
     values.Type = "CR";
     values.For = "Agreement";
-    values.Spec = normalizeSpec(
+    const parsedSpec = splitSpecAndVersion(
       visibleWordText(crFormRow.cells[crFormRow.cr - 1])
     );
+    values.Spec = parsedSpec.spec;
     const crRaw = cleanInline(
       visibleWordText(crFormRow.cells[crFormRow.cr + 1])
     );
@@ -177,10 +248,10 @@ export async function readWordForAllocation(
       visibleWordText(crFormRow.cells[crFormRow.rev + 1])
     );
     values["CR revision"] = isPlaceholderValue(revRaw) ? "" : revRaw;
-    const verRaw = cleanInline(
+    const verRaw = normalizeVersionValue(
       visibleWordText(crFormRow.cells[crFormRow.version + 1])
     );
-    values.Version = isPlaceholderValue(verRaw) ? "" : verRaw;
+    values.Version = verRaw || parsedSpec.version;
 
     // Extract CR cover metadata table
     for (const table of tables) {
@@ -232,15 +303,21 @@ export async function readWordForAllocation(
   }
 
   // 2. Ordinary technical proposal / pCR / LS cover extraction
+  const COVER_LABEL_RE =
+    /^(Title|Source|From|To|Cc|Reply to|Agenda item|Document for|For|Spec|Specification|Version|Current version|Release|Work item(?:\s*\/\s*Release|\s*\/\s*Study item| code|s)?|Release\s*\/\s*Work item|Study item|WI(?:\s*\/\s*Release)?|Related WIs)$/i;
+  const COVER_LINE_RE =
+    /^\s*(Title|Source|From|To|Cc|Reply to|Agenda item|Document for|For|Spec|Specification|Version|Current version|Release|Work item(?:\s*\/\s*Release|\s*\/\s*Study item| code|s)?|Release\s*\/\s*Work item|Study item|WI(?:\s*\/\s*Release)?|Related WIs)\s*:\s*(.*)$/i;
+
   const applyField = (rawLabel: string, rawVal: string) => {
     const label = normalizeText(rawLabel).replace(/\s*:\s*$/, "");
     const val = cleanInline(rawVal);
-    if (!val) return;
+    if (!val || isPlaceholderValue(val)) return;
     if (label === "title" && !values.Title) values.Title = val;
     else if ((label === "source" || label === "from") && !values.Source) {
       values.Source = val;
     } else if (label === "agenda item" && !values["Agenda item"]) {
-      values["Agenda item"] = val.split(/\s+/)[0];
+      const firstToken = val.split(/\s+/)[0];
+      if (!isPlaceholderValue(firstToken)) values["Agenda item"] = firstToken;
     } else if (
       (label === "document for" || label === "for" || label === "response") &&
       !values.For
@@ -252,20 +329,33 @@ export async function readWordForAllocation(
         values.For =
           forMatch[1][0].toUpperCase() + forMatch[1].slice(1).toLowerCase();
       }
+    } else if (label === "spec" || label === "specification") {
+      const parsed = splitSpecAndVersion(val);
+      if (parsed.spec && !values.Spec) values.Spec = parsed.spec;
+      if (parsed.version && !values.Version) values.Version = parsed.version;
     } else if (
-      (label === "spec" || label === "specification") &&
-      !values.Spec
+      (label === "version" || label === "current version") &&
+      !values.Version
     ) {
-      values.Spec = normalizeSpec(val);
+      values.Version = normalizeVersionValue(val);
     } else if (label === "release" && !values.Release) {
-      values.Release = val;
+      const rel = parseWorkItemAndRelease(val).release;
+      values.Release = rel || val;
     } else if (
-      (label === "work item" ||
-        label === "work item code" ||
-        label === "related wis") &&
-      !values["Related WIs"]
+      label.startsWith("work item") ||
+      label.startsWith("release / work item") ||
+      label === "study item" ||
+      label === "wi" ||
+      label.startsWith("wi /") ||
+      label === "related wis"
     ) {
-      values["Related WIs"] = val;
+      const parsed = parseWorkItemAndRelease(val);
+      if (parsed.relatedWIs && !values["Related WIs"]) {
+        values["Related WIs"] = parsed.relatedWIs;
+      }
+      if (parsed.release && !values.Release) {
+        values.Release = parsed.release;
+      }
     } else if (label === "to" && !values.To) {
       values.To = val;
     } else if (label === "cc" && !values.Cc) {
@@ -277,9 +367,7 @@ export async function readWordForAllocation(
 
   for (const node of cover) {
     if (node.localName === "p") {
-      const match = visibleWordText(node).match(
-        /^\s*(Title|Source|From|To|Cc|Reply to|Agenda item|Document for|For|Spec|Specification|Release|Work item(?: code)?|Related WIs)\s*:\s*(.*)$/i
-      );
+      const match = visibleWordText(node).match(COVER_LINE_RE);
       if (match) applyField(match[1], match[2]);
     } else if (node.localName === "tbl") {
       for (const row of wordChildren(node, "tr")) {
@@ -289,11 +377,7 @@ export async function readWordForAllocation(
             /:\s*$/,
             ""
           );
-          if (
-            /^(Title|Source|From|To|Cc|Reply to|Agenda item|Document for|For|Spec|Specification|Release|Work item(?: code)?|Related WIs)$/i.test(
-              label
-            )
-          ) {
+          if (COVER_LABEL_RE.test(label)) {
             applyField(label, visibleWordText(cells[i + 1]));
           }
         }
@@ -305,14 +389,16 @@ export async function readWordForAllocation(
   const isLs =
     Boolean(values.To || values["Reply to"]) ||
     /\bliaison\s+statement\b/i.test(coverText);
-  const isPcr = /\bpseudo[-\s]?cr\b/i.test(coverText);
+  const isPcr =
+    /\bpseudo[-\s]?cr\b|\bpcr\b/i.test(coverText) ||
+    Boolean(values.Spec && values.Version && values["Related WIs"]);
 
   if (isLs) {
-    values.Type = values["Reply to"] ? "LS out" : "LS out";
+    values.Type = "LS out";
     values.For = values.For || "Action";
   } else if (isPcr) {
     values.Type = "pCR";
-    values.For = values.For || "Agreement";
+    values.For = values.For || "Approval";
   } else {
     values.Type = "discussion";
     values.For = values.For || "Discussion";
@@ -325,7 +411,7 @@ export async function readWordForAllocation(
   return {
     id,
     fileName: file.name,
-    kind: isLs ? "ls" : "technical",
+    kind: isLs ? "ls" : isPcr ? "pcr" : "technical",
     values,
     excluded: false,
   };

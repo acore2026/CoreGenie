@@ -5,7 +5,7 @@ const { resolveAgent } = require("../resources/agents");
 const { createRuntimeSnapshot } = require("./runtimeSnapshot");
 const { agentMaxConcurrency } = require("./concurrency");
 const { SystemSettings } = require("../models/systemSettings");
-const { acceptThreadSubmission } = require("../models/threadLifecycle");
+const { acceptThreadSubmission } = require("../models/threadLifecycle.ts");
 
 const DEFAULT_TIMEOUT_MS = 24 * 60 * 60 * 1_000;
 const DEFAULT_AGENT_RUN_MS = 4 * 60 * 60 * 1_000;
