@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { typedHandler } from "../../utils/http/typedHandler.ts";
-import { globalKnowledgeEndpoints } from "../globalKnowledge.js";
+import { globalKnowledgeEndpoints } from "../globalKnowledge.ts";
 import type { Request, Response, Router } from "express";
 import { viewLocalFiles } from "../../utils/files/index.ts";
 import { purgeDocument, purgeFolder } from "../../utils/files/purgeDocument.ts";

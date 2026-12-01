@@ -9,7 +9,7 @@ const {
 } = require("../../models/agentFeedback.ts");
 const { AgentRun } = require("../../models/agentRun.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
-const { agentFeedbackEndpoints } = require("../../endpoints/agentFeedback");
+const { agentFeedbackEndpoints } = require("../../endpoints/agentFeedback.ts");
 
 function feedbackHandler() {
   const routes = new Map();

@@ -1,10 +1,11 @@
-const { liveSyncEndpoints } = require("./liveSync");
+import type { Router } from "express";
+import { liveSyncEndpoints } from "./liveSync.ts";
 
 // All endpoints here are not stable and can move around - have breaking changes
 // or are opt-in features that are not fully released.
 // When a feature is promoted it should be removed from here and added to the appropriate scope.
-function experimentalEndpoints(router) {
+function experimentalEndpoints(router: Router) {
   liveSyncEndpoints(router);
 }
 
-module.exports = { experimentalEndpoints };
+export { experimentalEndpoints };

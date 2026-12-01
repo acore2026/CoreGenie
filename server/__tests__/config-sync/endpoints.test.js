@@ -17,7 +17,7 @@ const sync = require("../../config-sync/index.ts");
 const {
   flexUserRoleValid,
 } = require("../../utils/middleware/multiUserProtected.ts");
-const { configSyncEndpoints } = require("../../endpoints/configSync");
+const { configSyncEndpoints } = require("../../endpoints/configSync.ts");
 
 describe("configuration sync admin endpoints", () => {
   let routes, response;

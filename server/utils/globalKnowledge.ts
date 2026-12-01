@@ -84,7 +84,7 @@ async function getGlobalKnowledgeDownload(
     try {
       await fs.access(storedSource);
       return {
-        kind: "file",
+        kind: "file" as const,
         path: storedSource,
         filename:
           path.basename(metadata.sourceFile?.originalName || "") ||
@@ -98,7 +98,7 @@ async function getGlobalKnowledgeDownload(
   const parsed = await loadDocument(document?.docpath);
   if (typeof parsed?.pageContent !== "string") return null;
   return {
-    kind: "text",
+    kind: "text" as const,
     content: parsed.pageContent,
     filename: fallbackDownloadName(metadata.title || document.filename),
   };

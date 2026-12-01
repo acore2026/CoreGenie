@@ -1,5 +1,5 @@
 import type { Router } from "express";
-import { workspaceParsedFilesEndpoints } from "../workspacesParsedFiles.js";
+import { workspaceParsedFilesEndpoints } from "../workspacesParsedFiles.ts";
 import { registerWorkspaceCrudEndpoints } from "./crud.ts";
 import { registerWorkspaceDocumentEndpoints } from "./documents.ts";
 import { registerWorkspaceChatEndpoints } from "./chats.ts";

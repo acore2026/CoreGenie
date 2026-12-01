@@ -1,24 +1,23 @@
-const {
-  userFromSession,
-  multiUserMode,
-  safeJsonParse,
-} = require("../utils/http/index.ts");
-const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
-const {
+import { parseJsonObject } from "../utils/http/jsonObject.ts";
+import { record } from "../agent-system/message.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+import type { Router, Request, Response } from "express";
+import { userFromSession, multiUserMode } from "../utils/http/index.ts";
+import { validatedRequest } from "../utils/middleware/validatedRequest.ts";
+import {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected.ts");
-const { WorkspaceChats } = require("../models/workspaceChats.ts");
-const { Workspace } = require("../models/workspace.ts");
-const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
-const createFilesLib =
-  require("../services/generatedFiles/index.ts").generatedFiles;
+} from "../utils/middleware/multiUserProtected.ts";
+import { WorkspaceChats } from "../models/workspaceChats.ts";
+import { Workspace } from "../models/workspace.ts";
+import { ScheduledJobRun } from "../models/scheduledJobRun.ts";
+import { generatedFiles as createFilesLib } from "../services/generatedFiles/index.ts";
 
 /**
  * Endpoints for serving agent-generated files (PPTX, etc.) with authentication
  * and ownership validation.
  */
-function agentFileServerEndpoints(app) {
+function agentFileServerEndpoints(app: Router) {
   if (!app) return;
 
   /**
@@ -29,7 +28,7 @@ function agentFileServerEndpoints(app) {
   app.get(
     "/agent-skills/generated-files/:filename",
     [validatedRequest, flexUserRoleValid([ROLES.all])],
-    async (request, response) => {
+    async (request: Request, response: Response) => {
       try {
         const user = await userFromSession(request, response);
         const { filename } = request.params;
@@ -47,7 +46,7 @@ function agentFileServerEndpoints(app) {
         // Find a chat or scheduled job run that references this file
         const fileSource = await findFileSource(filename, {
           user,
-          isMultiUser: multiUserMode(response),
+          isMultiUser: Boolean(multiUserMode(response)),
         });
 
         if (!fileSource) {
@@ -78,7 +77,7 @@ function agentFileServerEndpoints(app) {
         response.send(fileData.buffer);
         return;
       } catch (error) {
-        console.error("[agentFileServer] Download error:", error.message);
+        console.error("[agentFileServer] Download error:", errorMessage(error));
         return response.status(500).json({ error: "Failed to download file" });
       }
     }
@@ -97,7 +96,14 @@ function agentFileServerEndpoints(app) {
  * @param {{ user: object|null, isMultiUser: boolean }} ctx
  * @returns {Promise<{workspaceId: number|null, displayFilename: string}|null>}
  */
-async function findFileSource(storageFilename, { user, isMultiUser }) {
+type Access = {
+  user: Awaited<ReturnType<typeof userFromSession>>;
+  isMultiUser: boolean;
+};
+async function findFileSource(
+  storageFilename: string,
+  { user, isMultiUser }: Access
+) {
   try {
     const fromChat = await findInWorkspaceChats(storageFilename, {
       user,
@@ -109,15 +115,33 @@ async function findFileSource(storageFilename, { user, isMultiUser }) {
 
     return await findInScheduledJobRuns(storageFilename);
   } catch (error) {
-    console.error("[findFileSource] Error:", error.message);
+    console.error("[findFileSource] Error:", errorMessage(error));
     return null;
   }
+}
+
+function matchingFile(encoded: string | null, filename: string) {
+  const { outputs } = parseJsonObject(encoded);
+  if (!Array.isArray(outputs)) return null;
+  for (const item of outputs) {
+    if (
+      record(item) &&
+      record(item.payload) &&
+      item.payload.storageFilename === filename
+    )
+      return item.payload;
+  }
+  return null;
 }
 
 // Search workspace chats the user has access to. In single-user mode all
 // workspaces are accessible; in multi-user mode only workspaces assigned to
 // the user are. Returns the matching chat's workspace + display filename.
-async function findInWorkspaceChats(storageFilename, { user, isMultiUser }) {
+async function findInWorkspaceChats(
+  storageFilename: string,
+  { user, isMultiUser }: Access
+) {
+  if (isMultiUser && !user) return null;
   const workspaces =
     isMultiUser && user
       ? await Workspace.whereWithUser(user)
@@ -134,15 +158,16 @@ async function findInWorkspaceChats(storageFilename, { user, isMultiUser }) {
   });
 
   for (const chat of chats) {
-    const { outputs = [] } = safeJsonParse(chat.response, { outputs: [] });
-    const output = outputs.find(
-      (o) => o?.payload?.storageFilename === storageFilename
-    );
+    const output = matchingFile(chat.response, storageFilename);
     if (!output) continue;
     return {
       workspaceId: chat.workspaceId,
       displayFilename:
-        output.payload.filename || output.payload.displayFilename,
+        typeof output.filename === "string"
+          ? output.filename
+          : typeof output.displayFilename === "string"
+            ? output.displayFilename
+            : storageFilename,
     };
   }
 
@@ -151,25 +176,23 @@ async function findInWorkspaceChats(storageFilename, { user, isMultiUser }) {
 
 // Search completed scheduled job runs. Scheduled jobs are single-user only,
 // so this skips access control. Returns the matching run's display filename.
-async function findInScheduledJobRuns(storageFilename) {
+async function findInScheduledJobRuns(storageFilename: string) {
   const runs = await ScheduledJobRun.where({
     status: "completed",
     result: { contains: storageFilename },
   });
 
   for (const run of runs) {
-    const { outputs = [] } = safeJsonParse(run.result, { outputs: [] });
-    const output = outputs.find(
-      (o) => o?.payload?.storageFilename === storageFilename
-    );
+    const output = matchingFile(run.result, storageFilename);
     if (!output) continue;
     return {
       workspaceId: null,
-      displayFilename: output.payload.filename || storageFilename,
+      displayFilename:
+        typeof output.filename === "string" ? output.filename : storageFilename,
     };
   }
 
   return null;
 }
 
-module.exports = { agentFileServerEndpoints };
+export { agentFileServerEndpoints };

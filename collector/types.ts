@@ -10,6 +10,7 @@ export interface DocumentMetadata {
   docAuthor?: string;
   description?: string;
   docSource?: string;
+  ragScope?: string;
   chunkSource?: string;
   published?: string | number;
 }

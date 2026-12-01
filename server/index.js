@@ -17,31 +17,31 @@ const { workspaceEndpoints } = require("./endpoints/workspaces/index.ts");
 const { chatEndpoints } = require("./endpoints/chat");
 const { getVectorDbClass } = require("./utils/helpers/index.ts");
 const { adminEndpoints } = require("./endpoints/admin/index.ts");
-const { inviteEndpoints } = require("./endpoints/invite");
-const { utilEndpoints } = require("./endpoints/utils");
+const { inviteEndpoints } = require("./endpoints/invite.ts");
+const { utilEndpoints } = require("./endpoints/utils.ts");
 const { developerEndpoints } = require("./endpoints/api");
-const { extensionEndpoints } = require("./endpoints/extensions");
+const { extensionEndpoints } = require("./endpoints/extensions/index.ts");
 const { bootHTTP, bootSSL } = require("./utils/boot/index.ts");
 const { workspaceThreadEndpoints } = require("./endpoints/workspaceThreads");
-const { documentEndpoints } = require("./endpoints/document");
+const { documentEndpoints } = require("./endpoints/document.ts");
 const { agentRunEndpoints } = require("./endpoints/agentRuns");
 const {
   agentSkillWhitelistEndpoints,
-} = require("./endpoints/agentSkillWhitelist");
-const { agentFileServerEndpoints } = require("./endpoints/agentFileServer");
-const { experimentalEndpoints } = require("./endpoints/experimental");
-const { mcpServersEndpoints } = require("./endpoints/mcpServers");
-const { webPushEndpoints } = require("./endpoints/webPush");
+} = require("./endpoints/agentSkillWhitelist.ts");
+const { agentFileServerEndpoints } = require("./endpoints/agentFileServer.ts");
+const { experimentalEndpoints } = require("./endpoints/experimental/index.ts");
+const { mcpServersEndpoints } = require("./endpoints/mcpServers.ts");
+const { webPushEndpoints } = require("./endpoints/webPush.ts");
 const { scheduledJobEndpoints } = require("./endpoints/scheduledJobs");
 const {
   workspaceScheduledJobEndpoints,
 } = require("./endpoints/workspaceScheduledJobs");
-const { memoryEndpoints } = require("./endpoints/memory");
-const { publicChatShareEndpoints } = require("./endpoints/publicChatShare");
+const { memoryEndpoints } = require("./endpoints/memory.ts");
+const { publicChatShareEndpoints } = require("./endpoints/publicChatShare.ts");
 const { workspaceFileEndpoints } = require("./endpoints/workspaceFiles");
 const { predefinedAgentEndpoints } = require("./endpoints/predefinedAgents/index.ts");
 const { workspaceSkillEndpoints } = require("./endpoints/agentSkills");
-const { agentFeedbackEndpoints } = require("./endpoints/agentFeedback");
+const { agentFeedbackEndpoints } = require("./endpoints/agentFeedback.ts");
 const { httpLogger } = require("./middleware/httpLogger.ts");
 const { requestDiagnostics } = require("./middleware/requestDiagnostics.ts");
 const app = express();
@@ -112,7 +112,7 @@ require("./endpoints/threeGppCatalog").threeGppCatalogEndpoints(apiRouter);
 workspaceSkillEndpoints(apiRouter);
 require("./endpoints/personalSkills").personalSkillEndpoints(apiRouter);
 agentFeedbackEndpoints(apiRouter);
-require("./endpoints/configSync").configSyncEndpoints(apiRouter);
+require("./endpoints/configSync.ts").configSyncEndpoints(apiRouter);
 require("./config-sync/index.ts").start();
 require("./agent-system/feedbackSync.ts").startAgentFeedbackSync();
 require("./agent-system/supervisor.ts")

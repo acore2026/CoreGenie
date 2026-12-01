@@ -18,7 +18,7 @@ jest.mock("../../utils/globalKnowledge.ts", () => ({
 const { GlobalDocument } = require("../../models/globalDocuments.ts");
 const prisma = require("../../utils/prisma/index.ts").default;
 const { validatedRequest } = require("../../utils/middleware/validatedRequest.ts");
-const { globalKnowledgeEndpoints } = require("../../endpoints/globalKnowledge");
+const { globalKnowledgeEndpoints } = require("../../endpoints/globalKnowledge.ts");
 const { getGlobalKnowledgeDownload, removeGlobalKnowledgeSource } = require("../../utils/globalKnowledge.ts");
 const routes = {};
 globalKnowledgeEndpoints(Object.fromEntries(["get", "post", "delete"].map(method => [method, (path, middleware, handler) => {

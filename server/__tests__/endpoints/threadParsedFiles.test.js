@@ -16,8 +16,12 @@ jest.mock("../../models/threadLifecycle.ts", () => ({
   ...jest.requireActual("../../models/threadLifecycle.ts"),
   retainThreadDraft: jest.fn(),
 }));
-jest.mock("../../utils/collectorApi/index.ts", () => ({ CollectorApi: jest.fn() }));
-jest.mock("../../utils/files/multer.ts", () => ({ handleFileUpload: jest.fn() }));
+jest.mock("../../utils/collectorApi/index.ts", () => ({
+  CollectorApi: jest.fn(),
+}));
+jest.mock("../../utils/files/multer.ts", () => ({
+  handleFileUpload: jest.fn(),
+}));
 jest.mock("../../utils/middleware/validatedRequest.ts", () => ({
   validatedRequest: jest.fn(),
 }));
@@ -34,9 +38,11 @@ jest.mock("../../models/eventLogs.ts", () => ({
 
 const {
   workspaceParsedFilesEndpoints,
-} = require("../../endpoints/workspacesParsedFiles");
+} = require("../../endpoints/workspacesParsedFiles.ts");
 const { WorkspaceThread } = require("../../models/workspaceThread.ts");
-const { WorkspaceParsedFiles } = require("../../models/workspaceParsedFiles.ts");
+const {
+  WorkspaceParsedFiles,
+} = require("../../models/workspaceParsedFiles.ts");
 const { retainThreadDraft } = require("../../models/threadLifecycle.ts");
 const { CollectorApi } = require("../../utils/collectorApi/index.ts");
 
@@ -97,7 +103,11 @@ describe("thread file privacy", () => {
   it("rejects parsing into someone else's draft before contacting the collector", async () => {
     const res = response();
     await routes["/workspace/:slug/parse"](
-      { body: { threadSlug: "draft" }, file: { originalname: "test.pdf" } },
+      {
+        params: { slug: "workspace" },
+        body: { threadSlug: "draft" },
+        file: { originalname: "test.pdf" },
+      },
       res
     );
     expect(res.sendStatus).toHaveBeenCalledWith(404);
@@ -111,7 +121,11 @@ describe("thread file privacy", () => {
     });
     const res = response(1);
     await routes["/workspace/:slug/parse"](
-      { body: { threadSlug: "draft" }, file: { originalname: "test.pdf" } },
+      {
+        params: { slug: "workspace" },
+        body: { threadSlug: "draft" },
+        file: { originalname: "test.pdf" },
+      },
       res
     );
     expect(res.status).toHaveBeenCalledWith(500);
