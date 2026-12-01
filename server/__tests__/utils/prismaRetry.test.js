@@ -2,7 +2,7 @@
 const {
   isTransientPrismaError,
   withPrismaRetry,
-} = require("../../utils/prismaRetry");
+} = require("../../utils/prismaRetry.ts");
 
 describe("withPrismaRetry", () => {
   it("retries only transient SQLite/Prisma failures", async () => {

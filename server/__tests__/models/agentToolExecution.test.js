@@ -12,7 +12,7 @@ const prisma = require("../../utils/prisma");
 const {
   ACTIVE_STATUSES,
   AgentToolExecution,
-} = require("../../models/agentToolExecution");
+} = require("../../models/agentToolExecution.ts");
 
 describe("AgentToolExecution lifecycle reconciliation", () => {
   beforeEach(() => jest.clearAllMocks());

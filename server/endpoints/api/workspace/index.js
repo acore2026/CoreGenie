@@ -1,7 +1,7 @@
 const { v4: uuidv4 } = require("uuid");
 const { Document } = require("../../../models/documents");
 const { DocumentVectors } = require("../../../models/vectors");
-const { Workspace } = require("../../../models/workspace");
+const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceChats } = require("../../../models/workspaceChats");
 const { AgentRun } = require("../../../models/agentRun");
 const {
@@ -11,7 +11,7 @@ const {
 const { reqBody } = require("../../../utils/http");
 const { validApiKey } = require("../../../utils/middleware/validApiKey");
 const { VALID_CHAT_MODE } = require("../../../utils/chats/stream");
-const { EventLogs } = require("../../../models/eventLogs");
+const { EventLogs } = require("../../../models/eventLogs.ts");
 const {
   convertToChatHistory,
   writeResponseChunk,

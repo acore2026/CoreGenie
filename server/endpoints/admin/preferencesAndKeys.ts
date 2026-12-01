@@ -1,5 +1,5 @@
-const { ApiKey } = require("../../models/apiKeys");
-const { EventLogs } = require("../../models/eventLogs");
+const { ApiKey } = require("../../models/apiKeys.ts");
+const { EventLogs } = require("../../models/eventLogs.ts");
 const { SystemSettings } = require("../../models/systemSettings");
 const { getEmbeddingEngineSelection } = require("../../utils/helpers");
 const { reqBody, userFromSession, safeJsonParse } = require("../../utils/http");

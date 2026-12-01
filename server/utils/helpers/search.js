@@ -1,4 +1,4 @@
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceThread } = require("../../models/workspaceThread");
 const { threadVisibility } = require("../../models/threadLifecycle");
 const fastLevenshtein = require("fast-levenshtein");

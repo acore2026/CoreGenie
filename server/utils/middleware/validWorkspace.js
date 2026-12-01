@@ -1,4 +1,4 @@
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceThread } = require("../../models/workspaceThread");
 const { userFromSession, multiUserMode } = require("../http");
 const { canCollaborateOnThread } = require("../workspaceCollaboration");

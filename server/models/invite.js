@@ -45,7 +45,7 @@ const Invite = {
 
   workspaceDetails: async function (invite = null) {
     if (!invite?.workspaceIds) return [];
-    const { Workspace } = require("./workspace");
+    const { Workspace } = require("./workspace.ts");
     const workspaceIds = safeJsonParse(invite.workspaceIds, [])
       .map((id) => Number(id))
       .filter((id) => Number.isInteger(id));
@@ -83,8 +83,8 @@ const Invite = {
 
       try {
         if (!!invite?.workspaceIds) {
-          const { Workspace } = require("./workspace");
-          const { WorkspaceUser } = require("./workspaceUsers");
+          const { Workspace } = require("./workspace.ts");
+          const { WorkspaceUser } = require("./workspaceUsers.ts");
           const workspaceIds = (await Workspace.where({})).map(
             (workspace) => workspace.id
           );
@@ -168,7 +168,7 @@ const Invite = {
   },
 
   whereWithUsers: async function (clause = {}, limit) {
-    const { User } = require("./user");
+    const { User } = require("./user.ts");
     try {
       const invites = await this.where(clause, limit);
       for (const invite of invites) {

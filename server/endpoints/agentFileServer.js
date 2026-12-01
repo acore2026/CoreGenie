@@ -9,7 +9,7 @@ const {
   ROLES,
 } = require("../utils/middleware/multiUserProtected");
 const { WorkspaceChats } = require("../models/workspaceChats");
-const { Workspace } = require("../models/workspace");
+const { Workspace } = require("../models/workspace.ts");
 const { ScheduledJobRun } = require("../models/scheduledJobRun");
 const createFilesLib = require("../services/generatedFiles");
 

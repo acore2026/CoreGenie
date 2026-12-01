@@ -1,13 +1,13 @@
 /* eslint-env jest, node */
 const mockWorkspaceUserGet = jest.fn();
 
-jest.mock("../../models/workspaceUsers", () => ({
+jest.mock("../../models/workspaceUsers.ts", () => ({
   WorkspaceUser: {
     get: (...args) => mockWorkspaceUserGet(...args),
   },
 }));
 
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 
 describe("workspace access modes", () => {
   beforeEach(() => jest.clearAllMocks());

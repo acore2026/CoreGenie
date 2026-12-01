@@ -1,10 +1,10 @@
 const { v4: uuidv4 } = require("uuid");
 const { Document } = require("../../../models/documents");
-const { Workspace } = require("../../../models/workspace");
+const { Workspace } = require("../../../models/workspace.ts");
 const { getEmbeddingEngineSelection } = require("../../../utils/helpers");
 const { reqBody } = require("../../../utils/http");
 const { validApiKey } = require("../../../utils/middleware/validApiKey");
-const { EventLogs } = require("../../../models/eventLogs");
+const { EventLogs } = require("../../../models/eventLogs.ts");
 const {
   OpenAICompatibleChat,
 } = require("../../../utils/chats/openaiCompatible");

@@ -1,13 +1,22 @@
-const prisma = require("../utils/prisma");
-const { safeJsonParse } = require("../utils/http");
+import type { agent_run_evidence } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
 
-function normalizeEvidence(row) {
+type EvidenceInput = Pick<agent_run_evidence, "id"> &
+  Partial<
+    Pick<
+      agent_run_evidence,
+      "kind" | "title" | "uri" | "excerpt" | "usedInFinal"
+    >
+  > & { toolExecutionId?: string | null; metadata?: unknown };
+
+function normalizeEvidence(row: agent_run_evidence | null) {
   if (!row) return null;
   return { ...row, metadata: safeJsonParse(row.metadata, {}) };
 }
 
 const AgentRunEvidence = {
-  list: async function (runId) {
+  list: async function (runId: string) {
     const rows = await prisma.agent_run_evidence.findMany({
       where: { run_id: String(runId) },
       orderBy: { createdAt: "asc" },
@@ -15,7 +24,11 @@ const AgentRunEvidence = {
     return rows.map(normalizeEvidence);
   },
 
-  upsertMany: async function (runId, taskId, evidence = []) {
+  upsertMany: async function (
+    runId: string,
+    taskId: string | null,
+    evidence: EvidenceInput[] = []
+  ) {
     const rows = [];
     for (const item of evidence) {
       const row = await prisma.agent_run_evidence.upsert({
@@ -43,7 +56,7 @@ const AgentRunEvidence = {
     return rows;
   },
 
-  markUsed: async function (ids = []) {
+  markUsed: async function (ids: string[] = []) {
     if (!ids.length) return;
     await prisma.agent_run_evidence.updateMany({
       where: { id: { in: ids.map(String) } },
@@ -52,4 +65,4 @@ const AgentRunEvidence = {
   },
 };
 
-module.exports = { AgentRunEvidence, normalizeEvidence };
+export { AgentRunEvidence, normalizeEvidence };

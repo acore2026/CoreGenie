@@ -234,7 +234,7 @@ const DocumentSyncQueue = {
   },
 
   saveRun: async function (queueId = null, status = null, result = {}) {
-    const { DocumentSyncRun } = require("./documentSyncRun");
+    const { DocumentSyncRun } = require("./documentSyncRun.ts");
     return DocumentSyncRun.save(queueId, status, result);
   },
 

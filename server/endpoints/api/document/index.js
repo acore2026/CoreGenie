@@ -8,7 +8,7 @@ const {
   isWithin,
 } = require("../../../utils/files");
 const { reqBody, safeJsonParse } = require("../../../utils/http");
-const { EventLogs } = require("../../../models/eventLogs");
+const { EventLogs } = require("../../../models/eventLogs.ts");
 const { CollectorApi } = require("../../../utils/collectorApi");
 const fs = require("fs");
 const path = require("path");

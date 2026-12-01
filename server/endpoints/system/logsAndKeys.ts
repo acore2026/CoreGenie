@@ -1,10 +1,10 @@
 const { z } = require("zod");
 const { reqBody } = require("../../utils/http");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
-const { ApiKey } = require("../../models/apiKeys");
+const { ApiKey } = require("../../models/apiKeys.ts");
 const { getCustomModels } = require("../../utils/helpers/customModels");
 const { WorkspaceChats } = require("../../models/workspaceChats");
-const { EventLogs } = require("../../models/eventLogs");
+const { EventLogs } = require("../../models/eventLogs.ts");
 const { exportChatsAsType } = require("../../utils/helpers/chat/convertTo");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const {

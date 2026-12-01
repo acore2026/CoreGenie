@@ -1,7 +1,9 @@
-const prisma = require("../utils/prisma");
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
 
 const WorkspaceUser = {
-  createMany: async function (userId, workspaceIds = []) {
+  createMany: async function (userId: number, workspaceIds: number[] = []) {
     if (workspaceIds.length === 0) return;
     try {
       await prisma.$transaction(
@@ -12,7 +14,7 @@ const WorkspaceUser = {
         )
       );
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
     }
     return;
   },
@@ -23,7 +25,10 @@ const WorkspaceUser = {
    * @param {number} workspaceId - The ID of the workspace to create workspace users for.
    * @returns {Promise<void>} A promise that resolves when the workspace users are created.
    */
-  createManyUsers: async function (userIds = [], workspaceId) {
+  createManyUsers: async function (
+    userIds: number[] = [],
+    workspaceId: number
+  ) {
     if (userIds.length === 0) return;
     try {
       await prisma.$transaction(
@@ -37,7 +42,7 @@ const WorkspaceUser = {
         )
       );
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
     }
     return;
   },
@@ -51,23 +56,26 @@ const WorkspaceUser = {
     } catch (error) {
       console.error(
         "FAILED TO CREATE WORKSPACE_USER RELATIONSHIP.",
-        error.message
+        errorMessage(error)
       );
       return false;
     }
   },
 
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.workspace_usersWhereInput = {}) {
     try {
       const result = await prisma.workspace_users.findFirst({ where: clause });
       return result || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  where: async function (clause = {}, limit = null) {
+  where: async function (
+    clause: Prisma.workspace_usersWhereInput = {},
+    limit: number | null = null
+  ) {
     try {
       const results = await prisma.workspace_users.findMany({
         where: clause,
@@ -75,29 +83,29 @@ const WorkspaceUser = {
       });
       return results;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  count: async function (clause = {}) {
+  count: async function (clause: Prisma.workspace_usersWhereInput = {}) {
     try {
       const count = await prisma.workspace_users.count({ where: clause });
       return count;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return 0;
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.workspace_usersWhereInput = {}) {
     try {
       await prisma.workspace_users.deleteMany({ where: clause });
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
     }
     return;
   },
 };
 
-module.exports.WorkspaceUser = WorkspaceUser;
+export { WorkspaceUser };

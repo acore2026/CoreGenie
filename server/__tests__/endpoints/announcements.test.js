@@ -9,7 +9,7 @@ jest.mock("../../utils/http", () => ({
   userFromSession: jest.fn(async (_, response) => response.locals.user),
   reqBody: (request) => request.body,
 }));
-jest.mock("../../models/announcement", () => {
+jest.mock("../../models/announcement.ts", () => {
   class AnnouncementError extends Error {
     constructor(message, status) {
       super(message);
@@ -27,7 +27,7 @@ jest.mock("../../models/announcement", () => {
     },
   };
 });
-const { Announcement } = require("../../models/announcement");
+const { Announcement } = require("../../models/announcement.ts");
 const { announcementEndpoints } = require("../../endpoints/announcements");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const routes = {};

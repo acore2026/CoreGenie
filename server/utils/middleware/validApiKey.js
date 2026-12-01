@@ -1,4 +1,4 @@
-const { ApiKey } = require("../../models/apiKeys");
+const { ApiKey } = require("../../models/apiKeys.ts");
 const { SystemSettings } = require("../../models/systemSettings");
 
 async function validApiKey(request, response, next) {

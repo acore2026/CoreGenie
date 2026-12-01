@@ -3,7 +3,7 @@ const fs = require("fs/promises");
 const prisma = require("../../utils/prisma");
 const { AgentRun } = require("../../models/agentRun");
 const { AgentRunTask } = require("../../models/agentRunTask");
-const { AgentRunArtifact } = require("../../models/agentRunArtifact");
+const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
 const filesystem = require("../../services/workspaceFiles");
 const {
   registerRunArtifacts,

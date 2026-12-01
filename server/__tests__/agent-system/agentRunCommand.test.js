@@ -7,11 +7,11 @@ const mockWithPrismaRetry = jest.fn((operation) => operation());
 jest.mock("../../utils/prisma", () => ({
   agent_run_commands: { upsert: mockUpsert, update: mockUpdate },
 }));
-jest.mock("../../utils/prismaRetry", () => ({
+jest.mock("../../utils/prismaRetry.ts", () => ({
   withPrismaRetry: mockWithPrismaRetry,
 }));
 
-const { AgentRunCommand } = require("../../models/agentRunCommand");
+const { AgentRunCommand } = require("../../models/agentRunCommand.ts");
 
 describe("AgentRunCommand persistence", () => {
   beforeEach(() => jest.clearAllMocks());

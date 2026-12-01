@@ -28,7 +28,7 @@ jest.mock("../../utils/middleware/multiUserProtected", () => ({
   flexUserRoleValid: jest.fn(),
   ROLES: {},
 }));
-jest.mock("../../models/eventLogs", () => ({
+jest.mock("../../models/eventLogs.ts", () => ({
   EventLogs: { logEvent: jest.fn() },
 }));
 

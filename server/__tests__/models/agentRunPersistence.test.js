@@ -11,13 +11,13 @@ let testDb;
 let mockPrisma;
 jest.mock(
   "../../utils/prisma",
-  () => new Proxy({}, { get: (_target, key) => mockPrisma[key] })
+  () => new Proxy({}, { get: (_target, key) => key === "__esModule" ? false : mockPrisma[key] })
 );
 jest.mock("../../agent-system/runtimes/registry", () => ({
   requireRuntime: jest.fn(),
 }));
 const { AgentRun } = require("../../models/agentRun");
-const { AgentRunEvent } = require("../../models/agentRunEvent");
+const { AgentRunEvent } = require("../../models/agentRunEvent.ts");
 const {
   executeAgentRunSegment,
   persistFailedAgentRun,
@@ -238,7 +238,7 @@ describe("atomic Agent response persistence", () => {
   });
 
   it("preserves downloadable files on failure and registers repeated outputs only once", async () => {
-    const { AgentRunArtifact } = require("../../models/agentRunArtifact");
+    const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
     const filesystem = require("../../services/workspaceFiles");
     const filePath = path.join(directory, "report.md");
     fs.writeFileSync(filePath, "# 已完成的部分结果");

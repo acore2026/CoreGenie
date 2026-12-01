@@ -1,9 +1,9 @@
 const path = require("path");
 const fs = require("fs");
 const { getType } = require("mime");
-const { User } = require("../../models/user");
+const { User } = require("../../models/user.ts");
 const { normalizePath, isWithin } = require(".");
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 
 function fetchPfp(pfpPath) {
   if (!fs.existsSync(pfpPath)) {

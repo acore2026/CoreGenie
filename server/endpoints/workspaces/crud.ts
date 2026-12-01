@@ -1,7 +1,7 @@
 const { z } = require("zod");
 const { reqBody, multiUserMode, userFromSession } = require("../../utils/http");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 const { Document } = require("../../models/documents");
 const { DocumentVectors } = require("../../models/vectors");
 const { WorkspaceChats } = require("../../models/workspaceChats");
@@ -11,7 +11,7 @@ const {
   flexUserRoleValid,
   ROLES,
 } = require("../../utils/middleware/multiUserProtected");
-const { EventLogs } = require("../../models/eventLogs");
+const { EventLogs } = require("../../models/eventLogs.ts");
 const { validWorkspaceSlug } = require("../../utils/middleware/validWorkspace");
 const { Invite } = require("../../models/invite");
 const {
@@ -254,7 +254,7 @@ function registerWorkspaceCrudEndpoints(app: Record<string, any>): void {
 
         response.status(200).json({
           workspaces:
-            await require("../../models/workspaceListRelation").withWorkspaceListRelation(
+            await require("../../models/workspaceListRelation.ts").withWorkspaceListRelation(
               workspaces,
               user
             ),

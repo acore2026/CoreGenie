@@ -1,6 +1,6 @@
 const { Document } = require("../../models/documents");
 const { DocumentVectors } = require("../../models/vectors");
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats");
 const { getVectorDbClass } = require("../../utils/helpers");
 const { reqBody, userFromSession } = require("../../utils/http");
@@ -23,7 +23,7 @@ function registerAdminWorkspaceEndpoints(app: Record<string, any>): void {
         const user = await userFromSession(request, response);
         response.status(200).json({
           workspaces:
-            await require("../../models/workspaceListRelation").withWorkspaceListRelation(
+            await require("../../models/workspaceListRelation.ts").withWorkspaceListRelation(
               workspaces,
               user
             ),

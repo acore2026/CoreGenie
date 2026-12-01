@@ -1,5 +1,5 @@
-const { PublicChatShare } = require("../models/publicChatShare");
-const { Workspace } = require("../models/workspace");
+const { PublicChatShare } = require("../models/publicChatShare.ts");
+const { Workspace } = require("../models/workspace.ts");
 const { WorkspaceThread } = require("../models/workspaceThread");
 const { WorkspaceChats } = require("../models/workspaceChats");
 const { userFromSession, reqBody } = require("../utils/http");

@@ -1,16 +1,16 @@
 const { v4: uuidv4 } = require("uuid");
 const { WorkspaceThread } = require("../../../models/workspaceThread");
-const { Workspace } = require("../../../models/workspace");
+const { Workspace } = require("../../../models/workspace.ts");
 const { validApiKey } = require("../../../utils/middleware/validApiKey");
 const { reqBody } = require("../../../utils/http");
 const { VALID_CHAT_MODE } = require("../../../utils/chats/stream");
-const { EventLogs } = require("../../../models/eventLogs");
+const { EventLogs } = require("../../../models/eventLogs.ts");
 const {
   writeResponseChunk,
   convertToChatHistory,
 } = require("../../../utils/helpers/chat/responses");
 const { WorkspaceChats } = require("../../../models/workspaceChats");
-const { User } = require("../../../models/user");
+const { User } = require("../../../models/user.ts");
 const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler");
 
 function apiWorkspaceThreadEndpoints(app) {

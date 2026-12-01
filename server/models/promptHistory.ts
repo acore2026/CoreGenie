@@ -1,7 +1,17 @@
-const prisma = require("../utils/prisma");
+import type { Prisma, workspaces } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
 
 const PromptHistory = {
-  new: async function ({ workspaceId, prompt, modifiedBy = null }) {
+  new: async function ({
+    workspaceId,
+    prompt,
+    modifiedBy = null,
+  }: {
+    workspaceId: number;
+    prompt: string | null;
+    modifiedBy?: number | null;
+  }) {
     try {
       const history = await prisma.prompt_history.create({
         data: {
@@ -12,8 +22,8 @@ const PromptHistory = {
       });
       return { history, message: null };
     } catch (error) {
-      console.error(error.message);
-      return { history: null, message: error.message };
+      console.error(errorMessage(error));
+      return { history: null, message: errorMessage(error) };
     }
   },
 
@@ -25,9 +35,9 @@ const PromptHistory = {
    * @returns {Promise<Array<{id: number, prompt: string, modifiedAt: Date, modifiedBy: number, user: {username: string}}>>} A promise that resolves to an array of prompt history objects.
    */
   forWorkspace: async function (
-    workspaceId = null,
-    limit = null,
-    orderBy = null
+    workspaceId: number | null = null,
+    limit: number | null = null,
+    orderBy: Prisma.prompt_historyFindManyArgs["orderBy"] | null = null
   ) {
     if (!workspaceId) return [];
     try {
@@ -47,12 +57,16 @@ const PromptHistory = {
       });
       return history;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  get: async function (clause = {}, limit = null, orderBy = null) {
+  get: async function (
+    clause: Prisma.prompt_historyWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.prompt_historyFindManyArgs["orderBy"] | null = null
+  ) {
     try {
       const history = await prisma.prompt_history.findFirst({
         where: clause,
@@ -70,28 +84,31 @@ const PromptHistory = {
       });
       return history || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.prompt_historyWhereInput = {}) {
     try {
       await prisma.prompt_history.deleteMany({ where: clause });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
   /**
    * Utility method to handle prompt changes and create history entries
-   * @param {import('./workspace').Workspace} workspaceData - The workspace object (previous state)
+   * @param {import('./workspace.ts').Workspace} workspaceData - The workspace object (previous state)
    * @param {{id: number, role: string}|null} user - The user making the change
    * @returns {Promise<void>}
    */
-  handlePromptChange: async function (workspaceData, user = null) {
+  handlePromptChange: async function (
+    workspaceData: Pick<workspaces, "id" | "openAiPrompt">,
+    user: { id: number } | null = null
+  ) {
     try {
       await this.new({
         workspaceId: workspaceData.id,
@@ -99,9 +116,9 @@ const PromptHistory = {
         modifiedBy: user?.id,
       });
     } catch (error) {
-      console.error("Failed to create prompt history:", error.message);
+      console.error("Failed to create prompt history:", errorMessage(error));
     }
   },
 };
 
-module.exports = { PromptHistory };
+export { PromptHistory };

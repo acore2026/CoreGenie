@@ -1,7 +1,7 @@
 const webpush = require("web-push");
 const fs = require("fs");
 const path = require("path");
-const { User } = require("../../models/user");
+const { User } = require("../../models/user.ts");
 const { SystemSettings } = require("../../models/systemSettings");
 const { safeJsonParse } = require("../http");
 

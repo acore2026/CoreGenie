@@ -1,15 +1,19 @@
 const TRANSIENT_PRISMA_CODES = new Set(["P1008", "P2024", "P2034"]);
-let operationTail = Promise.resolve();
+let operationTail: Promise<unknown> = Promise.resolve();
 
-function isTransientPrismaError(error) {
-  if (!error) return false;
-  if (TRANSIENT_PRISMA_CODES.has(error.code)) return true;
+function isTransientPrismaError(error: unknown) {
+  if (!error || typeof error !== "object") return false;
+  if ("code" in error && TRANSIENT_PRISMA_CODES.has(String(error.code)))
+    return true;
   return /database is locked|timed out (?:during query execution|fetching a new connection)|transaction.*(?:timed out|write conflict)/i.test(
-    String(error.message || "")
+    String("message" in error ? error.message : "")
   );
 }
 
-async function retryPrismaOperation(operation, attempts) {
+async function retryPrismaOperation<T>(
+  operation: () => PromiseLike<T>,
+  attempts: number
+): Promise<T> {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
@@ -25,7 +29,10 @@ async function retryPrismaOperation(operation, attempts) {
   throw lastError;
 }
 
-function withPrismaRetry(operation, { attempts = 3 } = {}) {
+function withPrismaRetry<T>(
+  operation: () => PromiseLike<T>,
+  { attempts = 3 } = {}
+) {
   const pending = operationTail
     .catch(() => null)
     .then(() => retryPrismaOperation(operation, attempts));
@@ -33,8 +40,4 @@ function withPrismaRetry(operation, { attempts = 3 } = {}) {
   return pending;
 }
 
-module.exports = {
-  TRANSIENT_PRISMA_CODES,
-  isTransientPrismaError,
-  withPrismaRetry,
-};
+export { TRANSIENT_PRISMA_CODES, isTransientPrismaError, withPrismaRetry };

@@ -1,16 +1,27 @@
-const prisma = require("../utils/prisma");
-const { v4: uuidv4 } = require("uuid");
-const { safeJsonParse } = require("../utils/http");
-const { createHash } = require("crypto");
+import type { agent_run_artifacts } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { safeJsonParse } from "../utils/http/index.js";
+import { createHash } from "node:crypto";
 
-function normalizeArtifact(row) {
+type ArtifactInput = Pick<agent_run_artifacts, "title"> &
+  Partial<
+    Pick<
+      agent_run_artifacts,
+      "id" | "kind" | "mimeType" | "storagePath" | "byteSize" | "content"
+    >
+  > & { runId: string; taskId?: string | null; metadata?: unknown };
+
+function normalizeArtifact(row: agent_run_artifacts | null) {
   if (!row) return null;
   return { ...row, metadata: safeJsonParse(row.metadata, {}) };
 }
 
 const AgentRunArtifact = {
   // Stable identity keeps appends, retries and concurrent workers on one card.
-  registerWorkspaceOutput: async function (data) {
+  registerWorkspaceOutput: async function (
+    data: ArtifactInput & { storagePath: string; kind: string }
+  ) {
     const id = createHash("sha256")
       .update(`${data.runId}\0${data.storagePath}`)
       .digest("hex");
@@ -46,7 +57,7 @@ const AgentRunArtifact = {
     content = null,
     metadata = {},
     byteSize = 0,
-  }) {
+  }: ArtifactInput) {
     return normalizeArtifact(
       await prisma.agent_run_artifacts.create({
         data: {
@@ -65,7 +76,7 @@ const AgentRunArtifact = {
     );
   },
 
-  forRun: async function (runId) {
+  forRun: async function (runId: string) {
     const rows = await prisma.agent_run_artifacts.findMany({
       where: { run_id: String(runId) },
       orderBy: { createdAt: "asc" },
@@ -74,4 +85,4 @@ const AgentRunArtifact = {
   },
 };
 
-module.exports = { AgentRunArtifact, normalizeArtifact };
+export { AgentRunArtifact, normalizeArtifact };

@@ -6,7 +6,7 @@ let testDb;
 let mockPrisma;
 jest.mock(
   "../../utils/prisma",
-  () => new Proxy({}, { get: (_target, key) => mockPrisma[key] })
+  () => new Proxy({}, { get: (_target, key) => key === "__esModule" ? false : mockPrisma[key] })
 );
 const { ConfigDatabase } = require("../../config-sync/database");
 const { ConfigFiles } = require("../../config-sync/files");

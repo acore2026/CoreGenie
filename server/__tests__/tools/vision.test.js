@@ -6,7 +6,7 @@ const mockManager = {
 };
 const mockImageSize = jest.fn();
 
-jest.mock("../../models/agentToolExecution", () => ({
+jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: {},
 }));
 

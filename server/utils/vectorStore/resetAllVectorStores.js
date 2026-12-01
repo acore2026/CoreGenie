@@ -9,10 +9,10 @@
  * @returns {Promise<boolean>} - True if successful, false otherwise.
  */
 async function resetAllVectorStores({ vectorDbKey }) {
-  const { Workspace } = require("../../models/workspace");
+  const { Workspace } = require("../../models/workspace.ts");
   const { Document } = require("../../models/documents");
   const { DocumentVectors } = require("../../models/vectors");
-  const { EventLogs } = require("../../models/eventLogs");
+  const { EventLogs } = require("../../models/eventLogs.ts");
   const { purgeEntireVectorCache } = require("../files");
   const { getVectorDbClass } = require("../helpers");
   try {

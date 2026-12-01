@@ -1,5 +1,7 @@
-const { makeJWT } = require("../utils/http");
-const prisma = require("../utils/prisma");
+import { makeJWT } from "../utils/http/index.js";
+import uuidAPIKey from "uuid-apikey";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
 
 /**
  * Temporary auth tokens are used for simple SSO.
@@ -12,7 +14,6 @@ const TemporaryAuthToken = {
   writable: [],
 
   makeTempToken: () => {
-    const uuidAPIKey = require("uuid-apikey");
     return `allm-tat-${uuidAPIKey.create().apiKey}`;
   },
 
@@ -21,7 +22,7 @@ const TemporaryAuthToken = {
    * @param {number} userId
    * @returns {Promise<{token: string|null, error: string | null}>}
    */
-  issue: async function (userId = null) {
+  issue: async function (userId: number | null = null) {
     if (!userId)
       throw new Error("User ID is required to issue a temporary auth token.");
     await this.invalidateUserTokens(userId);
@@ -39,8 +40,11 @@ const TemporaryAuthToken = {
 
       return { token, error: null };
     } catch (error) {
-      console.error("FAILED TO CREATE TEMPORARY AUTH TOKEN.", error.message);
-      return { token: null, error: error.message };
+      console.error(
+        "FAILED TO CREATE TEMPORARY AUTH TOKEN.",
+        errorMessage(error)
+      );
+      return { token: null, error: errorMessage(error) };
     }
   },
 
@@ -49,7 +53,7 @@ const TemporaryAuthToken = {
    * @param {number} userId
    * @returns {Promise<boolean>}
    */
-  invalidateUserTokens: async function (userId) {
+  invalidateUserTokens: async function (userId: number) {
     if (!userId)
       throw new Error(
         "User ID is required to invalidate temporary auth tokens."
@@ -91,8 +95,11 @@ const TemporaryAuthToken = {
 
       return { sessionToken, token, error: null };
     } catch (error) {
-      console.error("FAILED TO VALIDATE TEMPORARY AUTH TOKEN.", error.message);
-      return { sessionToken: null, token: null, error: error.message };
+      console.error(
+        "FAILED TO VALIDATE TEMPORARY AUTH TOKEN.",
+        errorMessage(error)
+      );
+      return { sessionToken: null, token: null, error: errorMessage(error) };
     } finally {
       // Delete the token after it has been used under all circumstances if it was retrieved
       if (token)
@@ -101,4 +108,4 @@ const TemporaryAuthToken = {
   },
 };
 
-module.exports = { TemporaryAuthToken };
+export { TemporaryAuthToken };

@@ -1,19 +1,26 @@
-const prisma = require("../utils/prisma");
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
 
 const WorkspaceSuggestedMessages = {
-  get: async function (clause = {}) {
+  get: async function (
+    clause: Prisma.workspace_suggested_messagesWhereInput = {}
+  ) {
     try {
       const message = await prisma.workspace_suggested_messages.findFirst({
         where: clause,
       });
       return message || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  where: async function (clause = {}, limit) {
+  where: async function (
+    clause: Prisma.workspace_suggested_messagesWhereInput = {},
+    limit?: number
+  ) {
     try {
       const messages = await prisma.workspace_suggested_messages.findMany({
         where: clause,
@@ -21,12 +28,18 @@ const WorkspaceSuggestedMessages = {
       });
       return messages;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  saveAll: async function (messages, workspaceSlug) {
+  saveAll: async function (
+    messages: Pick<
+      Prisma.workspace_suggested_messagesUncheckedCreateInput,
+      "heading" | "message"
+    >[],
+    workspaceSlug: string
+  ) {
     try {
       const workspace = await prisma.workspaces.findUnique({
         where: { slug: workspaceSlug },
@@ -52,11 +65,11 @@ const WorkspaceSuggestedMessages = {
         });
       }
     } catch (error) {
-      console.error("Failed to save all messages", error.message);
+      console.error("Failed to save all messages", errorMessage(error));
     }
   },
 
-  getMessages: async function (workspaceSlug) {
+  getMessages: async function (workspaceSlug: string) {
     try {
       const workspace = await prisma.workspaces.findUnique({
         where: { slug: workspaceSlug },
@@ -74,10 +87,10 @@ const WorkspaceSuggestedMessages = {
         message: msg.message,
       }));
     } catch (error) {
-      console.error("Failed to get all messages", error.message);
+      console.error("Failed to get all messages", errorMessage(error));
       return [];
     }
   },
 };
 
-module.exports.WorkspaceSuggestedMessages = WorkspaceSuggestedMessages;
+export { WorkspaceSuggestedMessages };

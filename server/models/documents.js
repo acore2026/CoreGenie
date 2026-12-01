@@ -1,7 +1,7 @@
 const { v4: uuidv4 } = require("uuid");
 const { getVectorDbClass } = require("../utils/helpers");
 const prisma = require("../utils/prisma");
-const { EventLogs } = require("./eventLogs");
+const { EventLogs } = require("./eventLogs.ts");
 const { safeJsonParse } = require("../utils/http");
 
 const Document = {
@@ -27,6 +27,7 @@ const Document = {
     return { metadata, type, source: this._stripSource(source, type) };
   },
 
+  /** @param {number | null} workspaceId */
   forWorkspace: async function (workspaceId = null) {
     if (!workspaceId) return [];
     return await prisma.workspace_documents.findMany({
@@ -326,7 +327,7 @@ const Document = {
       if (slugs.length === 0)
         return console.log(`No workspaces provided got: ${wsSlugs}`);
 
-      const { Workspace } = require("./workspace");
+      const { Workspace } = require("./workspace.ts");
       const workspaces = await Workspace.where({ slug: { in: slugs } });
       if (workspaces.length === 0)
         return console.log("No valid workspaces found for slugs: ", slugs);

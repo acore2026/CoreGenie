@@ -1,4 +1,4 @@
-jest.mock("../../../models/workspace", () => ({
+jest.mock("../../../models/workspace.ts", () => ({
   Workspace: {
     get: jest.fn(),
     getWithUser: jest.fn(),
@@ -13,7 +13,7 @@ jest.mock("../../../utils/http", () => ({
   multiUserMode: (response) => response.locals.multiUserMode,
 }));
 
-const { Workspace } = require("../../../models/workspace");
+const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceThread } = require("../../../models/workspaceThread");
 const { userFromSession } = require("../../../utils/http");
 const {

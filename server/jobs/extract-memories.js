@@ -2,7 +2,7 @@ const { log, conclude } = require("./helpers/index.js");
 const { SystemSettings } = require("../models/systemSettings.js");
 const { Memory } = require("../models/memory.js");
 const { WorkspaceChats } = require("../models/workspaceChats.js");
-const { Workspace } = require("../models/workspace.js");
+const { Workspace } = require("../models/workspace.ts");
 const truncate = require("truncate");
 const {
   groupByUserWorkspace,

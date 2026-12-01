@@ -3,7 +3,7 @@ let testDb;
 let mockPrisma;
 jest.mock(
   "../../utils/prisma",
-  () => new Proxy({}, { get: (_target, key) => mockPrisma[key] })
+  () => new Proxy({}, { get: (_target, key) => key === "__esModule" ? false : mockPrisma[key] })
 );
 const { updatePlan, planSchema } = require("../../tools/plan");
 const { AgentRunTask } = require("../../models/agentRunTask");

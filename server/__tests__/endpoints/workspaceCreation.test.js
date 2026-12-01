@@ -6,7 +6,7 @@ afterAll(() => {
   else process.env.STORAGE_DIR = previousStorage;
 });
 jest.mock("../../utils/prisma", () => ({}));
-jest.mock("../../models/workspace", () => ({
+jest.mock("../../models/workspace.ts", () => ({
   Workspace: {
     VALID_ACCESS_MODES: ["private", "public_readonly", "public_collaborative"],
     new: jest.fn(),
@@ -15,7 +15,7 @@ jest.mock("../../models/workspace", () => ({
 jest.mock("../../models/workspaceCreation", () => ({
   creationMembers: jest.fn(),
 }));
-jest.mock("../../models/eventLogs", () => ({
+jest.mock("../../models/eventLogs.ts", () => ({
   EventLogs: { logEvent: jest.fn() },
 }));
 jest.mock("../../utils/http", () => ({
@@ -33,7 +33,7 @@ jest.mock("../../utils/http", () => ({
 jest.mock("../../utils/middleware/validatedRequest", () => ({
   validatedRequest: jest.fn(),
 }));
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 const { creationMembers } = require("../../models/workspaceCreation");
 const { workspaceEndpoints } = require("../../endpoints/workspaces");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");

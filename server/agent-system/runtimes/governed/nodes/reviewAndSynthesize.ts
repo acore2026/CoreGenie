@@ -1,5 +1,5 @@
 const { AgentRunTask } = require("../../../../models/agentRunTask");
-const { AgentRunEvidence } = require("../../../../models/agentRunEvidence");
+const { AgentRunEvidence } = require("../../../../models/agentRunEvidence.ts");
 const { agentListForPrompt } = require("../../../../resources/agents");
 const { createChatModel } = require("../../../../resources/models");
 const { activatedSkillsPrompt } = require("../../../activatedSkills");

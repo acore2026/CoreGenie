@@ -1,7 +1,7 @@
 const { z } = require("zod");
 const { reqBody, multiUserMode, userFromSession } = require("../../utils/http");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 const { Document } = require("../../models/documents");
 const { DocumentVectors } = require("../../models/vectors");
 const { getVectorDbClass } = require("../../utils/helpers");
@@ -11,7 +11,7 @@ const {
   flexUserRoleValid,
   ROLES,
 } = require("../../utils/middleware/multiUserProtected");
-const { EventLogs } = require("../../models/eventLogs");
+const { EventLogs } = require("../../models/eventLogs.ts");
 const { validWorkspaceSlug } = require("../../utils/middleware/validWorkspace");
 const { CollectorApi } = require("../../utils/collectorApi");
 const { purgeDocument } = require("../../utils/files/purgeDocument");

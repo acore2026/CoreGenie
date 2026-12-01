@@ -1,7 +1,7 @@
 const { ScheduledJob } = require("../models/scheduledJob");
 const { ScheduledJobRun } = require("../models/scheduledJobRun");
 const { PredefinedAgent } = require("../models/predefinedAgent");
-const { User } = require("../models/user");
+const { User } = require("../models/user.ts");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
 const {
   flexUserRoleValid,

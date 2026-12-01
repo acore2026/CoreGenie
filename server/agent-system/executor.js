@@ -1,13 +1,15 @@
 const { AgentRun } = require("../models/agentRun");
-const { AgentRunEvent } = require("../models/agentRunEvent");
+const { AgentRunEvent } = require("../models/agentRunEvent.ts");
 const { AgentRunTask } = require("../models/agentRunTask");
-const { AgentToolExecution } = require("../models/agentToolExecution");
-const { Workspace } = require("../models/workspace");
+const { AgentToolExecution } = require("../models/agentToolExecution.ts");
+const { Workspace } = require("../models/workspace.ts");
 const { WorkspaceChats } = require("../models/workspaceChats");
 const { WorkspaceThread } = require("../models/workspaceThread");
-const { User } = require("../models/user");
-const { AgentReportPublication } = require("../models/agentReportPublication");
-const { AgentRunArtifact } = require("../models/agentRunArtifact");
+const { User } = require("../models/user.ts");
+const {
+  AgentReportPublication,
+} = require("../models/agentReportPublication.ts");
+const { AgentRunArtifact } = require("../models/agentRunArtifact.ts");
 const { v4: uuidv4 } = require("uuid");
 const { publicationOutput } = require("../tools/knowledge");
 const filesystem = require("../services/workspaceFiles");

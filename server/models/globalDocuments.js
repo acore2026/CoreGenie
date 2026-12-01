@@ -2,7 +2,7 @@ const { v4: uuidv4 } = require("uuid");
 const prisma = require("../utils/prisma");
 const { getVectorDbClass } = require("../utils/helpers");
 const { fileData } = require("../utils/files");
-const { EventLogs } = require("./eventLogs");
+const { EventLogs } = require("./eventLogs.ts");
 const { SystemSettings } = require("./systemSettings");
 const { canDeleteGlobalDocument } = require("../utils/globalKnowledgeAccess");
 const {

@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../models/workspace", () => ({ Workspace: { get: jest.fn(), accessForUser: jest.fn() } }));
+jest.mock("../../models/workspace.ts", () => ({ Workspace: { get: jest.fn(), accessForUser: jest.fn() } }));
 jest.mock("../../models/workspaceThread", () => ({ WorkspaceThread: { get: jest.fn() } }));
 jest.mock("../../utils/http", () => ({
   reqBody: request => request.body,
@@ -17,13 +17,13 @@ jest.mock("../../models/agentRun", () => ({
 jest.mock("../../models/agentRunTask", () => ({
   AgentRunTask: { list: jest.fn() },
 }));
-jest.mock("../../models/agentRunEvidence", () => ({
+jest.mock("../../models/agentRunEvidence.ts", () => ({
   AgentRunEvidence: { list: jest.fn() },
 }));
-jest.mock("../../models/agentRunArtifact", () => ({
+jest.mock("../../models/agentRunArtifact.ts", () => ({
   AgentRunArtifact: { forRun: jest.fn() },
 }));
-jest.mock("../../models/agentRunEvent", () => ({
+jest.mock("../../models/agentRunEvent.ts", () => ({
   AgentRunEvent: {
     after: jest.fn(),
     latestSequence: jest.fn(),
@@ -42,9 +42,9 @@ jest.mock("../../agent-system/observability", () => ({
 
 const { AgentRun } = require("../../models/agentRun");
 const { AgentRunTask } = require("../../models/agentRunTask");
-const { AgentRunEvidence } = require("../../models/agentRunEvidence");
-const { AgentRunArtifact } = require("../../models/agentRunArtifact");
-const { AgentRunEvent } = require("../../models/agentRunEvent");
+const { AgentRunEvidence } = require("../../models/agentRunEvidence.ts");
+const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
+const { AgentRunEvent } = require("../../models/agentRunEvent.ts");
 const prisma = require("../../utils/prisma");
 const { submitAgentRun } = require("../../agent-system/service");
 const { agentTraceId } = require("../../agent-system/observability");
@@ -56,7 +56,7 @@ const {
 } = require("../../endpoints/agentRuns");
 
 describe("public workspace run visibility", () => {
-  const { Workspace } = require("../../models/workspace");
+  const { Workspace } = require("../../models/workspace.ts");
   const { WorkspaceThread } = require("../../models/workspaceThread");
   beforeEach(() => {
     jest.clearAllMocks();

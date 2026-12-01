@@ -1,6 +1,6 @@
-const { EventLogs } = require("../../models/eventLogs");
+const { EventLogs } = require("../../models/eventLogs.ts");
 const { Invite } = require("../../models/invite");
-const { User } = require("../../models/user");
+const { User } = require("../../models/user.ts");
 const {
   validRoleSelection,
   canModifyAdmin,

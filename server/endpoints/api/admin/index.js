@@ -1,10 +1,10 @@
-const { EventLogs } = require("../../../models/eventLogs");
+const { EventLogs } = require("../../../models/eventLogs.ts");
 const { Invite } = require("../../../models/invite");
 const { SystemSettings } = require("../../../models/systemSettings");
-const { User } = require("../../../models/user");
-const { Workspace } = require("../../../models/workspace");
+const { User } = require("../../../models/user.ts");
+const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceChats } = require("../../../models/workspaceChats");
-const { WorkspaceUser } = require("../../../models/workspaceUsers");
+const { WorkspaceUser } = require("../../../models/workspaceUsers.ts");
 const { canModifyAdmin } = require("../../../utils/helpers/admin");
 const { multiUserMode, reqBody } = require("../../../utils/http");
 const { validApiKey } = require("../../../utils/middleware/validApiKey");

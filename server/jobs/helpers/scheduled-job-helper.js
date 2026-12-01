@@ -90,7 +90,7 @@ async function sendWebPushNotification(job, runId, textResponse, logFn) {
     let notificationBody = stripThinkingFromText(textResponse);
     notificationBody = truncateNotificationBody(notificationBody);
     const { SystemSettings } = require("../../models/systemSettings");
-    const { Workspace } = require("../../models/workspace");
+    const { Workspace } = require("../../models/workspace.ts");
     const multiUserMode = await SystemSettings.isMultiUserMode();
     const workspace = job.workspace_id
       ? await Workspace.get({ id: job.workspace_id })

@@ -11,7 +11,7 @@ let testDb;
 let mockPrisma;
 jest.mock(
   "../../utils/prisma",
-  () => new Proxy({}, { get: (_target, key) => mockPrisma[key] })
+  () => new Proxy({}, { get: (_target, key) => key === "__esModule" ? false : mockPrisma[key] })
 );
 jest.mock("../../models/predefinedAgentSkill", () => ({
   PredefinedAgentSkill: {

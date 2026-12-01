@@ -14,7 +14,7 @@ const {
   Announcement,
   validateAnnouncement,
   parseId,
-} = require("../../models/announcement");
+} = require("../../models/announcement.ts");
 const input = {
   title: "新公告",
   content: "## 更新\n**Markdown**",

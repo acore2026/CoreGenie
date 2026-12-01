@@ -4,7 +4,7 @@ const mockManager = {
   getAllowedDirectories: jest.fn(() => ["/storage/workspace-2"]),
 };
 
-jest.mock("../../models/agentToolExecution", () => ({
+jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: {},
 }));
 
@@ -30,7 +30,7 @@ jest.mock("../../services/workspaceFiles", () => ({
 jest.mock("../../models/documents", () => ({
   Document: { get: jest.fn(), addDocuments: jest.fn() },
 }));
-jest.mock("../../models/agentReportPublication", () => ({
+jest.mock("../../models/agentReportPublication.ts", () => ({
   AgentReportPublication: {
     get: jest.fn(),
     begin: jest.fn(),
@@ -51,7 +51,7 @@ const fs = require("fs/promises");
 const { Document } = require("../../models/documents");
 const {
   AgentReportPublication,
-} = require("../../models/agentReportPublication");
+} = require("../../models/agentReportPublication.ts");
 const { ingestDocuments, publishReport } = require("../../tools/knowledge");
 
 function context() {

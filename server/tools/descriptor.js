@@ -1,6 +1,6 @@
 const { tool } = require("@langchain/core/tools");
 const { v4: uuidv4 } = require("uuid");
-const { AgentToolExecution } = require("../models/agentToolExecution");
+const { AgentToolExecution } = require("../models/agentToolExecution.ts");
 const { isGraphBubbleUp } = require("@langchain/langgraph");
 const crypto = require("crypto");
 

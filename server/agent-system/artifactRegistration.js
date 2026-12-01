@@ -1,7 +1,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 const { getType } = require("mime");
-const { AgentRunArtifact } = require("../models/agentRunArtifact");
+const { AgentRunArtifact } = require("../models/agentRunArtifact.ts");
 const { workspaceFileRelativePath } = require("./attachments");
 
 const MAX_REFERENCED_ARTIFACTS = 500;

@@ -10,13 +10,13 @@ jest.mock("../../models/agentRun", () => ({
     releaseLease: jest.fn(),
   },
 }));
-jest.mock("../../models/agentRunEvent", () => ({
+jest.mock("../../models/agentRunEvent.ts", () => ({
   AgentRunEvent: { append: jest.fn() },
 }));
 jest.mock("../../models/agentRunTask", () => ({
   AgentRunTask: { reconcileTerminal: jest.fn() },
 }));
-jest.mock("../../models/agentToolExecution", () => ({
+jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: { reconcileActive: jest.fn() },
 }));
 jest.mock("../../agent-system/executor", () => ({
@@ -31,9 +31,9 @@ jest.mock("../../agent-system/checkpointer", () => ({
 }));
 
 const { AgentRun } = require("../../models/agentRun");
-const { AgentRunEvent } = require("../../models/agentRunEvent");
+const { AgentRunEvent } = require("../../models/agentRunEvent.ts");
 const { AgentRunTask } = require("../../models/agentRunTask");
-const { AgentToolExecution } = require("../../models/agentToolExecution");
+const { AgentToolExecution } = require("../../models/agentToolExecution.ts");
 const {
   executeAgentRun,
   persistFailedAgentRun,

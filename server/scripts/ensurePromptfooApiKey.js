@@ -1,7 +1,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
-const { ApiKey } = require("../models/apiKeys");
+const { ApiKey } = require("../models/apiKeys.ts");
 
 const KEY_NAME = "promptfoo-evaluation";
 

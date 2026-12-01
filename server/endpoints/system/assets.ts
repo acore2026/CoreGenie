@@ -7,7 +7,7 @@ const {
   handlePfpUpload,
 } = require("../../utils/files/multer");
 const { SystemSettings } = require("../../models/systemSettings");
-const { User } = require("../../models/user");
+const { User } = require("../../models/user.ts");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const {
   flexUserRoleValid,

@@ -5,7 +5,9 @@ const { v4: uuidv4 } = require("uuid");
 const { z } = require("zod");
 const { defineTool } = require("./descriptor");
 const { Document } = require("../models/documents");
-const { AgentReportPublication } = require("../models/agentReportPublication");
+const {
+  AgentReportPublication,
+} = require("../models/agentReportPublication.ts");
 const { CollectorApi } = require("../utils/collectorApi");
 const { directUploadsPath, documentsPath } = require("../utils/files");
 const filesystem = require("../services/workspaceFiles");

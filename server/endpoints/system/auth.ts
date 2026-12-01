@@ -7,7 +7,7 @@ const {
   multiUserMode,
 } = require("../../utils/http");
 const { SystemSettings } = require("../../models/systemSettings");
-const { User } = require("../../models/user");
+const { User } = require("../../models/user.ts");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const { WorkspaceChats } = require("../../models/workspaceChats");
 const {
@@ -15,7 +15,7 @@ const {
   ROLES,
   isMultiUserSetup,
 } = require("../../utils/middleware/multiUserProtected");
-const { EventLogs } = require("../../models/eventLogs");
+const { EventLogs } = require("../../models/eventLogs.ts");
 const {
   recoverAccount,
   resetPassword,
@@ -31,7 +31,7 @@ const {
 const {
   publicRegistrationRateLimit,
 } = require("../../utils/middleware/publicRegistrationRateLimit");
-const { TemporaryAuthToken } = require("../../models/temporaryAuthToken");
+const { TemporaryAuthToken } = require("../../models/temporaryAuthToken.ts");
 const { AgentSkillWhitelist } = require("../../models/agentSkillWhitelist");
 const { Memory } = require("../../models/memory");
 

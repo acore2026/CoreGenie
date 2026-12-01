@@ -4,7 +4,10 @@ const {
   ROLES,
 } = require("../utils/middleware/multiUserProtected");
 const { userFromSession, reqBody } = require("../utils/http");
-const { Announcement, AnnouncementError } = require("../models/announcement");
+const {
+  Announcement,
+  AnnouncementError,
+} = require("../models/announcement.ts");
 
 function announcementEndpoints(app) {
   const admin = [validatedRequest, flexUserRoleValid([ROLES.admin])];

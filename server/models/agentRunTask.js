@@ -1,6 +1,6 @@
 const prisma = require("../utils/prisma");
 const { safeJsonParse } = require("../utils/http");
-const { withPrismaRetry } = require("../utils/prismaRetry");
+const { withPrismaRetry } = require("../utils/prismaRetry.ts");
 
 const JSON_FIELDS = [
   "dependsOn",

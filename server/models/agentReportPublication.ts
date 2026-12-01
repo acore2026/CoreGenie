@@ -1,13 +1,19 @@
-const prisma = require("../utils/prisma");
-const { safeJsonParse } = require("../utils/http");
+import type { agent_report_publications } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
 
-function normalize(row) {
+type PublicationInput = Pick<
+  agent_report_publications,
+  "id" | "sourcePath" | "contentHash" | "title"
+> & { runId: string; workspaceId: number; metadata?: unknown };
+
+function normalize(row: agent_report_publications | null) {
   if (!row) return null;
   return { ...row, metadata: safeJsonParse(row.metadata, {}) };
 }
 
 const AgentReportPublication = {
-  get: async function (runId, sourcePath) {
+  get: async function (runId: string, sourcePath: string) {
     return normalize(
       await prisma.agent_report_publications.findUnique({
         where: {
@@ -28,7 +34,7 @@ const AgentReportPublication = {
     contentHash,
     title,
     metadata = {},
-  }) {
+  }: PublicationInput) {
     return normalize(
       await prisma.agent_report_publications.upsert({
         where: {
@@ -56,7 +62,10 @@ const AgentReportPublication = {
     );
   },
 
-  complete: async function (id, { documentId, documentPath }) {
+  complete: async function (
+    id: string,
+    { documentId, documentPath }: { documentId: number; documentPath: string }
+  ) {
     return normalize(
       await prisma.agent_report_publications.update({
         where: { id: String(id) },
@@ -71,7 +80,7 @@ const AgentReportPublication = {
     );
   },
 
-  fail: async function (id, error) {
+  fail: async function (id: string, error: unknown) {
     return normalize(
       await prisma.agent_report_publications.update({
         where: { id: String(id) },
@@ -84,7 +93,7 @@ const AgentReportPublication = {
     );
   },
 
-  forRun: async function (runId, { publishedOnly = true } = {}) {
+  forRun: async function (runId: string, { publishedOnly = true } = {}) {
     const rows = await prisma.agent_report_publications.findMany({
       where: {
         run_id: String(runId),
@@ -96,4 +105,4 @@ const AgentReportPublication = {
   },
 };
 
-module.exports = { AgentReportPublication, normalizePublication: normalize };
+export { AgentReportPublication, normalize as normalizePublication };

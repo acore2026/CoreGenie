@@ -1,12 +1,24 @@
-const prisma = require("../utils/prisma");
+import type { event_logs, workspace_users, workspaces } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
 
-function creatorFor(workspace, logs, memberships) {
+type WorkspaceEntry = Pick<workspaces, "id" | "name" | "createdAt">;
+type CreationLog = Pick<event_logs, "userId" | "metadata" | "occurredAt">;
+type Membership = Pick<
+  workspace_users,
+  "workspace_id" | "user_id" | "createdAt"
+>;
+
+function creatorFor(
+  workspace: WorkspaceEntry,
+  logs: CreationLog[],
+  memberships: Membership[]
+) {
   const createdAt = new Date(workspace.createdAt).getTime();
   const candidates = logs.filter((log) => {
     if (!log.userId) return false;
     let metadata;
     try {
-      metadata = JSON.parse(log.metadata);
+      metadata = log.metadata ? JSON.parse(log.metadata) : null;
     } catch {
       return false;
     }
@@ -32,7 +44,10 @@ function creatorFor(workspace, logs, memberships) {
   return ids.length === 1 ? ids[0] : null;
 }
 
-async function withWorkspaceListRelation(workspaces, user) {
+async function withWorkspaceListRelation<T extends WorkspaceEntry>(
+  workspaces: T[],
+  user: { id: number } | null
+) {
   if (!user?.id || !workspaces.length) return workspaces;
   const [logs, memberships] = await Promise.all([
     prisma.event_logs.findMany({
@@ -56,4 +71,4 @@ async function withWorkspaceListRelation(workspaces, user) {
           : "other",
   }));
 }
-module.exports = { creatorFor, withWorkspaceListRelation };
+export { creatorFor, withWorkspaceListRelation };

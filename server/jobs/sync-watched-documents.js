@@ -4,7 +4,7 @@ const { CollectorApi } = require("../utils/collectorApi");
 const { fileData } = require("../utils/files");
 const { log, conclude, updateSourceDocument } = require("./helpers/index.js");
 const { getVectorDbClass } = require("../utils/helpers/index.js");
-const { DocumentSyncRun } = require("../models/documentSyncRun.js");
+const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
 
 (async () => {
   try {

@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../models/agentToolExecution", () => ({
+jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: {
     get: jest.fn(),
     findOperation: jest.fn(),
@@ -18,7 +18,7 @@ const {
 } = require("@langchain/langgraph");
 const { ToolNode } = require("@langchain/langgraph/prebuilt");
 const { AIMessage } = require("@langchain/core/messages");
-const { AgentToolExecution } = require("../../models/agentToolExecution");
+const { AgentToolExecution } = require("../../models/agentToolExecution.ts");
 const { AgentToolContext } = require("../../tools/context");
 const { toLangChainTool } = require("../../tools/descriptor");
 const { askUser } = require("../../tools/userInput");

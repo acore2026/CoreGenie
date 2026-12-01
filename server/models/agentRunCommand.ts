@@ -1,9 +1,10 @@
-const prisma = require("../utils/prisma");
-const { safeJsonParse } = require("../utils/http");
-const { v4: uuidv4 } = require("uuid");
-const { withPrismaRetry } = require("../utils/prismaRetry");
+import type { agent_run_commands } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { withPrismaRetry } from "../utils/prismaRetry.ts";
 
-function normalizeCommand(row) {
+function normalizeCommand(row: agent_run_commands | null) {
   if (!row) return null;
   return {
     ...row,
@@ -19,6 +20,12 @@ const AgentRunCommand = {
     taskId = null,
     type,
     payload,
+  }: {
+    id?: string;
+    runId: string;
+    taskId?: string | null;
+    type: string;
+    payload?: unknown;
   }) {
     return normalizeCommand(
       await withPrismaRetry(() =>
@@ -37,7 +44,7 @@ const AgentRunCommand = {
     );
   },
 
-  complete: async function (id, result = {}) {
+  complete: async function (id: string, result: unknown = {}) {
     return normalizeCommand(
       await withPrismaRetry(() =>
         prisma.agent_run_commands.update({
@@ -53,4 +60,4 @@ const AgentRunCommand = {
   },
 };
 
-module.exports = { AgentRunCommand, normalizeCommand };
+export { AgentRunCommand, normalizeCommand };

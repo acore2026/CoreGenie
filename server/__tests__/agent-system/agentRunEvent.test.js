@@ -7,11 +7,11 @@ jest.mock("../../utils/prisma", () => ({
 jest.mock("../../agent-system/eventBus", () => ({
   agentRunEventBus: { publish: jest.fn() },
 }));
-jest.mock("../../utils/prismaRetry", () => ({
+jest.mock("../../utils/prismaRetry.ts", () => ({
   withPrismaRetry: (callback) => callback(),
 }));
 
-const { AgentRunEvent } = require("../../models/agentRunEvent");
+const { AgentRunEvent } = require("../../models/agentRunEvent.ts");
 
 describe("AgentRunEvent trace snapshots", () => {
   beforeEach(() => jest.clearAllMocks());

@@ -7,7 +7,7 @@ const mockCollector = {
   online: jest.fn(),
   parseDocument: jest.fn(),
 };
-jest.mock("../../models/agentToolExecution", () => ({ AgentToolExecution: {} }));
+jest.mock("../../models/agentToolExecution.ts", () => ({ AgentToolExecution: {} }));
 
 jest.mock("fs/promises", () => ({
   lstat: jest.fn(),

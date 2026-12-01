@@ -8,7 +8,7 @@ const {
   documentsPath,
 } = require(".");
 const { Document } = require("../../models/documents");
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 
 async function purgeDocument(filename = null) {
   if (!filename || !normalizePath(filename)) return;

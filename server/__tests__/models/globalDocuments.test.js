@@ -25,7 +25,7 @@ jest.mock("../../utils/files", () => ({
     docSource: "upload",
   })),
 }));
-jest.mock("../../models/eventLogs", () => ({
+jest.mock("../../models/eventLogs.ts", () => ({
   EventLogs: { logEvent: jest.fn(async () => null) },
 }));
 jest.mock("../../models/vectors", () => ({ DocumentVectors: {} }));

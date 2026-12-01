@@ -1,7 +1,7 @@
 const prisma = require("../utils/prisma");
 const { v4: uuidv4 } = require("uuid");
 const { safeJsonParse } = require("../utils/http");
-const { withPrismaRetry } = require("../utils/prismaRetry");
+const { withPrismaRetry } = require("../utils/prismaRetry.ts");
 const { safeJSONStringify } = require("../utils/helpers/chat/responses");
 
 const TERMINAL_STATUSES = new Set([

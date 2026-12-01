@@ -7,7 +7,7 @@ const prisma = require("../../utils/prisma");
 const {
   creatorFor,
   withWorkspaceListRelation,
-} = require("../../models/workspaceListRelation");
+} = require("../../models/workspaceListRelation.ts");
 const workspace = { id: 1, name: "改名后的工作区", createdAt: new Date(1000) };
 const memberships = [
   { workspace_id: 1, user_id: 7, createdAt: new Date(1010) },

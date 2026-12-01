@@ -1,7 +1,7 @@
 const path = require("path");
 const fs = require("fs");
 const { normalizePath, isWithin } = require("../../utils/files");
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 const { handlePfpUpload } = require("../../utils/files/multer");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const {

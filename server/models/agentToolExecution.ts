@@ -1,12 +1,34 @@
-const prisma = require("../utils/prisma");
-const { v4: uuidv4 } = require("uuid");
-const { safeJsonParse } = require("../utils/http");
-const { withPrismaRetry } = require("../utils/prismaRetry");
+import type { agent_tool_executions } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { safeJsonParse } from "../utils/http/index.js";
+import { withPrismaRetry } from "../utils/prismaRetry.ts";
+
+interface ExecutionInput {
+  runId: string;
+  callId: string;
+  parentId?: string | null;
+  taskId?: string | null;
+  toolId: string;
+  agentId?: number | null;
+  args: unknown;
+  operationKey?: string | null;
+  attempt?: number;
+}
+interface ExecutionResult {
+  result?: unknown;
+  error?: string | null;
+  outcomeCode?: string | null;
+  retryable?: boolean;
+  resultSummary?: string | null;
+  artifactIds?: string[];
+  status?: string | null;
+}
 
 const ACTIVE_STATUSES = ["requested", "running", "started", "retrying"];
 const TERMINAL_RUN_STATUSES = ["completed", "partial", "failed", "cancelled"];
 
-function normalizeExecution(row) {
+function normalizeExecution(row: agent_tool_executions | null) {
   if (!row) return null;
   return {
     ...row,
@@ -17,7 +39,7 @@ function normalizeExecution(row) {
 }
 
 const AgentToolExecution = {
-  get: async function (runId, callId) {
+  get: async function (runId: string, callId: string) {
     return normalizeExecution(
       await prisma.agent_tool_executions.findUnique({
         where: {
@@ -40,7 +62,7 @@ const AgentToolExecution = {
     args,
     operationKey = null,
     attempt = 1,
-  }) {
+  }: ExecutionInput) {
     return normalizeExecution(
       await withPrismaRetry(() =>
         prisma.agent_tool_executions.upsert({
@@ -75,8 +97,8 @@ const AgentToolExecution = {
   },
 
   finish: async function (
-    runId,
-    callId,
+    runId: string,
+    callId: string,
     {
       result = null,
       error = null,
@@ -85,7 +107,7 @@ const AgentToolExecution = {
       resultSummary = null,
       artifactIds = [],
       status = null,
-    } = {}
+    }: ExecutionResult = {}
   ) {
     return normalizeExecution(
       await withPrismaRetry(() =>
@@ -109,7 +131,11 @@ const AgentToolExecution = {
     );
   },
 
-  findOperation: async function (runId, taskId, operationKey) {
+  findOperation: async function (
+    runId: string,
+    taskId: string | null,
+    operationKey: string
+  ) {
     if (!operationKey) return [];
     const rows = await prisma.agent_tool_executions.findMany({
       where: {
@@ -122,7 +148,7 @@ const AgentToolExecution = {
     return rows.map(normalizeExecution);
   },
 
-  listForTask: async function (runId, taskId) {
+  listForTask: async function (runId: string, taskId: string) {
     const rows = await prisma.agent_tool_executions.findMany({
       where: {
         run_id: String(runId),
@@ -133,7 +159,7 @@ const AgentToolExecution = {
     return rows.map(normalizeExecution);
   },
 
-  completedToolIds: async function (runId) {
+  completedToolIds: async function (runId: string) {
     const rows = await prisma.agent_tool_executions.findMany({
       where: { run_id: String(runId), status: "completed" },
       select: { tool_id: true },
@@ -143,7 +169,7 @@ const AgentToolExecution = {
   },
 
   reconcileActive: async function (
-    runId,
+    runId: string,
     {
       status = "cancelled",
       error = "The run ended before this tool call completed.",
@@ -193,8 +219,4 @@ const AgentToolExecution = {
   },
 };
 
-module.exports = {
-  ACTIVE_STATUSES,
-  AgentToolExecution,
-  normalizeExecution,
-};
+export { ACTIVE_STATUSES, AgentToolExecution, normalizeExecution };

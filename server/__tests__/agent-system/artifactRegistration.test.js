@@ -5,7 +5,7 @@ const mockArtifact = {
 };
 
 jest.mock("fs/promises", () => ({ stat: jest.fn(), readFile: jest.fn() }));
-jest.mock("../../models/agentRunArtifact", () => ({
+jest.mock("../../models/agentRunArtifact.ts", () => ({
   AgentRunArtifact: mockArtifact,
 }));
 

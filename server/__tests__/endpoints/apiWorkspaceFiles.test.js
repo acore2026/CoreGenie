@@ -8,7 +8,7 @@ const {
   registerWorkspaceFileRoutes,
   safeWorkspaceEntryName,
 } = require("../../endpoints/workspaceFiles");
-const { Workspace } = require("../../models/workspace");
+const { Workspace } = require("../../models/workspace.ts");
 
 describe("developer workspace file API", () => {
   afterEach(() => jest.restoreAllMocks());

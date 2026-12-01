@@ -1,18 +1,17 @@
-const { Prisma } = require("@prisma/client");
-const prisma = require("../utils/prisma");
-const { EventLogs } = require("./eventLogs");
+import { Prisma, type users } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import prisma from "../utils/prisma/index.js";
+import { EventLogs } from "./eventLogs.ts";
+import { checkPasswordComplexity } from "./user/passwordPolicy.ts";
+import { errorMessage } from "../utils/errors/message.ts";
 
-/**
- * @typedef {Object} User
- * @property {number} id
- * @property {string} username
- * @property {string} password
- * @property {string} pfpFilename
- * @property {string} role
- * @property {boolean} suspended
- * @property {number|null} dailyMessageLimit
- */
-
+type CreateAccount = {
+  username: string;
+  password: string;
+  role?: string;
+  dailyMessageLimit?: number | null;
+  bio?: string;
+};
 const User = {
   usernameRegex: new RegExp(/^[a-z][a-z0-9._@-]*$/),
   writable: [
@@ -33,21 +32,17 @@ const User = {
      * - Can contain lowercase letters, digits, underscores, hyphens, @ signs, and periods
      * - 2-64 characters long
      */
-    username: (newValue = "") => {
-      try {
-        const username = String(newValue);
-        if (username.length > 64)
-          throw new Error("Username cannot be longer than 64 characters");
-        if (username.length < 2)
-          throw new Error("Username must be at least 2 characters");
-        if (!User.usernameRegex.test(username))
-          throw new Error(
-            "Username must start with a lowercase letter and only contain lowercase letters, numbers, underscores, hyphens, and periods"
-          );
-        return username;
-      } catch (e) {
-        throw new Error(e.message);
-      }
+    username: (newValue: unknown = "") => {
+      const username = String(newValue);
+      if (username.length > 64)
+        throw new Error("Username cannot be longer than 64 characters");
+      if (username.length < 2)
+        throw new Error("Username must be at least 2 characters");
+      if (!User.usernameRegex.test(username))
+        throw new Error(
+          "Username must start with a lowercase letter and only contain lowercase letters, numbers, underscores, hyphens, and periods"
+        );
+      return username;
     },
     role: (role = "default") => {
       const VALID_ROLES = ["default", "admin", "manager"];
@@ -58,7 +53,7 @@ const User = {
       }
       return String(role);
     },
-    dailyMessageLimit: (dailyMessageLimit = null) => {
+    dailyMessageLimit: (dailyMessageLimit: unknown = null) => {
       if (dailyMessageLimit === null) return null;
       const limit = Number(dailyMessageLimit);
       if (isNaN(limit) || limit < 1) {
@@ -82,7 +77,7 @@ const User = {
     },
   },
   // validations for the above writable fields.
-  castColumnValue: function (key, value) {
+  castColumnValue: function (key: string, value: unknown) {
     switch (key) {
       case "suspended":
         return Number(Boolean(value));
@@ -93,7 +88,7 @@ const User = {
     }
   },
 
-  filterFields: function (user = {}) {
+  filterFields: function (user: Partial<users> = {}) {
     const {
       password: _password,
       web_push_subscription_config: _web_push_subscription_config,
@@ -102,15 +97,15 @@ const User = {
     } = user;
     return { ...rest, authProvider: _oauthSubject ? "idaas" : "local" };
   },
-  _identifyErrorAndFormatMessage: function (error) {
+  _identifyErrorAndFormatMessage: function (error: unknown) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       // P2002 is the unique constraint violation error code
       if (error.code === "P2002") {
         const target = error.meta?.target;
-        return `A user with that ${target?.join(", ")} already exists`;
+        return `A user with that ${Array.isArray(target) ? target.join(", ") : String(target)} already exists`;
       }
     }
-    return error.message;
+    return errorMessage(error);
   },
 
   create: async function ({
@@ -119,7 +114,7 @@ const User = {
     role = "default",
     dailyMessageLimit = null,
     bio = "",
-  }) {
+  }: CreateAccount) {
     const passwordCheck = this.checkPasswordComplexity(password);
     if (!passwordCheck.checkedOK) {
       return { user: null, error: passwordCheck.error };
@@ -129,7 +124,6 @@ const User = {
       // Validate username format (validation function handles all checks)
       const validatedUsername = this.validations.username(username);
 
-      const bcrypt = require("bcryptjs");
       const hashedPassword = bcrypt.hashSync(password, 10);
       const user = await prisma.users.create({
         data: {
@@ -143,14 +137,17 @@ const User = {
       });
       return { user: this.filterFields(user), error: null };
     } catch (error) {
-      console.error("FAILED TO CREATE USER.", error.message);
+      console.error("FAILED TO CREATE USER.", errorMessage(error));
       return { user: null, error: this._identifyErrorAndFormatMessage(error) };
     }
   },
   // Log the changes to a user object, but omit sensitive fields
   // that are not meant to be logged.
-  loggedChanges: function (updates, prev = {}) {
-    const changes = {};
+  loggedChanges: function (
+    updates: Record<string, unknown>,
+    prev: Record<string, unknown> = {}
+  ) {
+    const changes: Record<string, string> = {};
     const sensitiveFields = ["password"];
 
     Object.keys(updates).forEach((key) => {
@@ -162,11 +159,14 @@ const User = {
     return changes;
   },
 
-  update: async function (userId, updates = {}) {
+  update: async function (
+    userId: string | number,
+    updates: Record<string, unknown> = {}
+  ) {
     try {
       if (!userId) throw new Error("No user id provided for update");
       const currentUser = await prisma.users.findUnique({
-        where: { id: parseInt(userId) },
+        where: { id: parseInt(String(userId)) },
       });
       if (!currentUser) return { success: false, error: "User not found" };
       if (
@@ -185,19 +185,33 @@ const User = {
 
       // Removes non-writable fields for generic updates
       // and force-casts to the proper type;
-      Object.entries(updates).forEach(([key, value]) => {
-        if (this.writable.includes(key)) {
-          if (this.validations.hasOwnProperty(key)) {
-            updates[key] = this.validations[key](
+      for (const [key, value] of Object.entries(updates)) {
+        if (!this.writable.includes(key)) {
+          delete updates[key];
+          continue;
+        }
+        switch (key) {
+          case "username":
+            updates[key] = this.validations.username(String(value));
+            break;
+          case "role":
+            updates[key] = this.validations.role(String(value));
+            break;
+          case "bio":
+            updates[key] = this.validations.bio(String(value));
+            break;
+          case "systemPrompt":
+            updates[key] = this.validations.systemPrompt(String(value));
+            break;
+          case "dailyMessageLimit":
+            updates[key] = this.validations.dailyMessageLimit(
               this.castColumnValue(key, value)
             );
-          } else {
+            break;
+          default:
             updates[key] = this.castColumnValue(key, value);
-          }
-          return;
         }
-        delete updates[key];
-      });
+      }
 
       if (Object.keys(updates).length === 0)
         return { success: false, error: "No valid updates applied." };
@@ -208,12 +222,11 @@ const User = {
         if (!passwordCheck.checkedOK) {
           return { success: false, error: passwordCheck.error };
         }
-        const bcrypt = require("bcryptjs");
-        updates.password = bcrypt.hashSync(updates.password, 10);
+        updates.password = bcrypt.hashSync(String(updates.password), 10);
       }
 
       const user = await prisma.users.update({
-        where: { id: parseInt(userId) },
+        where: { id: parseInt(String(userId)) },
         data: updates,
       });
 
@@ -227,7 +240,7 @@ const User = {
       );
       return { success: true, error: null };
     } catch (error) {
-      console.error("FAILED TO UPDATE USER.", error.message);
+      console.error("FAILED TO UPDATE USER.", errorMessage(error));
       return {
         success: false,
         error: this._identifyErrorAndFormatMessage(error),
@@ -243,7 +256,10 @@ const User = {
    * @param {Object} data - The data to update the user with.
    * @returns {Promise<Object>} The updated user object.
    */
-  _update: async function (id = null, data = {}) {
+  _update: async function (
+    id: number | null = null,
+    data: Prisma.usersUncheckedUpdateInput = {}
+  ) {
     if (!id) throw new Error("No user id provided for update");
 
     try {
@@ -253,8 +269,8 @@ const User = {
       });
       return { user, message: null };
     } catch (error) {
-      console.error(error.message);
-      return { user: null, message: error.message };
+      console.error(errorMessage(error));
+      return { user: null, message: errorMessage(error) };
     }
   },
 
@@ -265,7 +281,10 @@ const User = {
    * @param {number|null} limit - The maximum number of users to return.
    * @returns {Promise<Array<User>>} The users that match the given clause.
    */
-  _where: async function (clause = {}, limit = null) {
+  _where: async function (
+    clause: Prisma.usersWhereInput = {},
+    limit: number | null = null
+  ) {
     try {
       const users = await prisma.users.findMany({
         where: clause,
@@ -273,7 +292,7 @@ const User = {
       });
       return users;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
@@ -283,47 +302,50 @@ const User = {
    * @param {Object} clause - The clause to use to find the user.
    * @returns {Promise<import("@prisma/client").users|null>} The user object or null if not found.
    */
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.usersWhereInput = {}) {
     try {
       const user = await prisma.users.findFirst({ where: clause });
       return user ? this.filterFields({ ...user }) : null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
   // Returns user object with all fields
-  _get: async function (clause = {}) {
+  _get: async function (clause: Prisma.usersWhereInput = {}) {
     try {
       const user = await prisma.users.findFirst({ where: clause });
       return user ? { ...user } : null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  count: async function (clause = {}) {
+  count: async function (clause: Prisma.usersWhereInput = {}) {
     try {
       const count = await prisma.users.count({ where: clause });
       return count;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return 0;
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.usersWhereInput = {}) {
     try {
       await prisma.users.deleteMany({ where: clause });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
-  where: async function (clause = {}, limit = null) {
+  where: async function (
+    clause: Prisma.usersWhereInput = {},
+    limit: number | null = null
+  ) {
     try {
       const users = await prisma.users.findMany({
         where: clause,
@@ -331,42 +353,12 @@ const User = {
       });
       return users.map((usr) => this.filterFields(usr));
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  checkPasswordComplexity: function (passwordInput = "") {
-    const passwordComplexity = require("joi-password-complexity");
-    // Can be set via ENV variable on boot. No frontend config at this time.
-    // Docs: https://www.npmjs.com/package/joi-password-complexity
-    const complexityOptions = {
-      min: process.env.PASSWORDMINCHAR || 8,
-      max: process.env.PASSWORDMAXCHAR || 250,
-      lowerCase: process.env.PASSWORDLOWERCASE || 0,
-      upperCase: process.env.PASSWORDUPPERCASE || 0,
-      numeric: process.env.PASSWORDNUMERIC || 0,
-      symbol: process.env.PASSWORDSYMBOL || 0,
-      // reqCount should be equal to how many conditions you are testing for (1-4)
-      requirementCount: process.env.PASSWORDREQUIREMENTS || 0,
-    };
-
-    const complexityCheck = passwordComplexity(
-      complexityOptions,
-      "password"
-    ).validate(passwordInput);
-    if (complexityCheck.hasOwnProperty("error")) {
-      let myError = "";
-      let prepend = "";
-      for (let i = 0; i < complexityCheck.error.details.length; i++) {
-        myError += prepend + complexityCheck.error.details[i].message;
-        prepend = ", ";
-      }
-      return { checkedOK: false, error: myError };
-    }
-
-    return { checkedOK: true, error: "No error." };
-  },
+  checkPasswordComplexity,
 
   /**
    * Check if a user can send a chat based on their daily message limit.
@@ -375,16 +367,17 @@ const User = {
    * @param {User} user The user object record.
    * @returns {Promise<boolean>} True if the user can send a chat, false otherwise.
    */
-  canSendChat: async function (user) {
-    const { ROLES } = require("../utils/middleware/multiUserProtected");
-    if (!user || user.dailyMessageLimit === null || user.role === ROLES.admin)
+  canSendChat: async function (
+    user: Pick<users, "id" | "dailyMessageLimit" | "role"> | null
+  ) {
+    if (!user || user.dailyMessageLimit === null || user.role === "admin")
       return true;
 
-    const { WorkspaceChats } = require("./workspaceChats");
+    const { WorkspaceChats } = await import("./workspaceChats.js");
     const currentChatCount = await WorkspaceChats.count({
       user_id: user.id,
       createdAt: {
-        gte: new Date(new Date() - 24 * 60 * 60 * 1000), // 24 hours
+        gte: new Date(Date.now() - 24 * 60 * 60 * 1000), // 24 hours
       },
     });
 
@@ -392,4 +385,4 @@ const User = {
   },
 };
 
-module.exports = { User };
+export { User };

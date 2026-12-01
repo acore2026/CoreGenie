@@ -1,6 +1,6 @@
 const bcrypt = require("bcryptjs");
 const { v4, validate } = require("uuid");
-const { User } = require("../../models/user");
+const { User } = require("../../models/user.ts");
 const {
   RecoveryCode,
   PasswordResetToken,

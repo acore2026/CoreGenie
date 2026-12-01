@@ -13,7 +13,7 @@ jest.mock("../../models/agentRun", () => ({
     create: (...args) => mockCreate(...args),
   },
 }));
-jest.mock("../../models/agentRunEvent", () => ({
+jest.mock("../../models/agentRunEvent.ts", () => ({
   AgentRunEvent: { append: (...args) => mockAppend(...args) },
 }));
 jest.mock("../../agent-system/supervisor", () => ({

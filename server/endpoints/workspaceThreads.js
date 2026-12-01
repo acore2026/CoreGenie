@@ -9,7 +9,7 @@ const {
   flexUserRoleValid,
   ROLES,
 } = require("../utils/middleware/multiUserProtected");
-const { EventLogs } = require("../models/eventLogs");
+const { EventLogs } = require("../models/eventLogs.ts");
 const { WorkspaceThread } = require("../models/workspaceThread");
 const {
   validWorkspaceSlug,
@@ -18,7 +18,7 @@ const {
   manageWorkspaceThread,
 } = require("../utils/middleware/validWorkspace");
 const { WorkspaceChats } = require("../models/workspaceChats");
-const { User } = require("../models/user");
+const { User } = require("../models/user.ts");
 const { convertToChatHistory } = require("../utils/helpers/chat/responses");
 const { canCollaborateOnThread } = require("../utils/workspaceCollaboration");
 const {

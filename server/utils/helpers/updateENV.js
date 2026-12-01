@@ -358,7 +358,7 @@ async function executeValidationChecks(checks, value, force) {
 }
 
 async function logChangesToEventLog(newValues = {}, userId = null) {
-  const { EventLogs } = require("../../models/eventLogs");
+  const { EventLogs } = require("../../models/eventLogs.ts");
   const eventMapping = {
     LLMProvider: "update_llm_provider",
     EmbeddingEngine: "update_embedding_engine",

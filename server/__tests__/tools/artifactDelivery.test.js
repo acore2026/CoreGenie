@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../models/agentToolExecution", () => ({
+jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: {
     get: jest.fn().mockResolvedValue(null),
     findOperation: jest.fn().mockResolvedValue([]),
@@ -16,7 +16,7 @@ const { AgentToolContext } = require("../../tools/context");
 const {
   registerToolArtifacts,
 } = require("../../agent-system/artifactRegistration");
-const { AgentToolExecution } = require("../../models/agentToolExecution");
+const { AgentToolExecution } = require("../../models/agentToolExecution.ts");
 
 beforeEach(() => jest.clearAllMocks());
 function wrapped(execute) {

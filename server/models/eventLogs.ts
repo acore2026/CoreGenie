@@ -1,7 +1,13 @@
-const prisma = require("../utils/prisma");
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
 
 const EventLogs = {
-  logEvent: async function (event, metadata = {}, userId = null) {
+  logEvent: async function (
+    event: string,
+    metadata: unknown = {},
+    userId: number | string | null = null
+  ) {
     try {
       const eventLog = await prisma.event_logs.create({
         data: {
@@ -16,13 +22,17 @@ const EventLogs = {
     } catch (error) {
       console.error(
         `\x1b[31m[Event Logging Failed]\x1b[0m - ${event}`,
-        error.message
+        errorMessage(error)
       );
-      return { eventLog: null, message: error.message };
+      return { eventLog: null, message: errorMessage(error) };
     }
   },
 
-  getByEvent: async function (event, limit = null, orderBy = null) {
+  getByEvent: async function (
+    event: string,
+    limit: number | null = null,
+    orderBy: Prisma.event_logsFindManyArgs["orderBy"] | null = null
+  ) {
     try {
       const logs = await prisma.event_logs.findMany({
         where: { event },
@@ -33,12 +43,16 @@ const EventLogs = {
       });
       return logs;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  getByUserId: async function (userId, limit = null, orderBy = null) {
+  getByUserId: async function (
+    userId: number,
+    limit: number | null = null,
+    orderBy: Prisma.event_logsFindManyArgs["orderBy"] | null = null
+  ) {
     try {
       const logs = await prisma.event_logs.findMany({
         where: { userId },
@@ -49,16 +63,16 @@ const EventLogs = {
       });
       return logs;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
   where: async function (
-    clause = {},
-    limit = null,
-    orderBy = null,
-    offset = null
+    clause: Prisma.event_logsWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.event_logsFindManyArgs["orderBy"] | null = null,
+    offset: number | null = null
   ) {
     try {
       const logs = await prisma.event_logs.findMany({
@@ -71,59 +85,62 @@ const EventLogs = {
       });
       return logs;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
   whereWithData: async function (
-    clause = {},
-    limit = null,
-    offset = null,
-    orderBy = null
+    clause: Prisma.event_logsWhereInput = {},
+    limit: number | null = null,
+    offset: number | null = null,
+    orderBy: Prisma.event_logsFindManyArgs["orderBy"] | null = null
   ) {
-    const { User } = require("./user");
+    const { User } = await import("./user.ts");
 
     try {
       const results = await this.where(clause, limit, orderBy, offset);
 
-      for (const res of results) {
-        const user = res.userId ? await User.get({ id: res.userId }) : null;
-        res.user = user
-          ? { username: user.username }
-          : { username: "unknown user" };
+      const logs = [];
+      for (const record of results) {
+        const user = record.userId
+          ? await User.get({ id: record.userId })
+          : null;
+        logs.push({
+          ...record,
+          user: { username: user ? user.username : "unknown user" },
+        });
       }
-
-      return results;
+      return logs;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  count: async function (clause = {}) {
+  count: async function (clause: Prisma.event_logsWhereInput = {}) {
     try {
       const count = await prisma.event_logs.count({
         where: clause,
       });
       return count;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return 0;
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.event_logsWhereInput = {}) {
     try {
       await prisma.event_logs.deleteMany({
         where: clause,
       });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 };
 
-module.exports = { EventLogs };
+export { EventLogs };

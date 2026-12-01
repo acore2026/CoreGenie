@@ -5,20 +5,20 @@ jest.mock("../../utils/prisma", () => ({
   },
 }));
 
-jest.mock("../../models/workspace", () => ({
+jest.mock("../../models/workspace.ts", () => ({
   Workspace: {
     where: jest.fn(),
   },
 }));
 
-jest.mock("../../models/workspaceUsers", () => ({
+jest.mock("../../models/workspaceUsers.ts", () => ({
   WorkspaceUser: {
     where: jest.fn(),
     createMany: jest.fn(),
   },
 }));
 
-jest.mock("../../models/user", () => ({
+jest.mock("../../models/user.ts", () => ({
   User: {
     get: jest.fn(),
   },
@@ -26,8 +26,8 @@ jest.mock("../../models/user", () => ({
 
 const prisma = require("../../utils/prisma");
 const { Invite } = require("../../models/invite");
-const { Workspace } = require("../../models/workspace");
-const { WorkspaceUser } = require("../../models/workspaceUsers");
+const { Workspace } = require("../../models/workspace.ts");
+const { WorkspaceUser } = require("../../models/workspaceUsers.ts");
 
 describe("reusable invitations", () => {
   beforeEach(() => jest.clearAllMocks());

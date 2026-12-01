@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../models/agentToolExecution", () => ({
+jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: {
     get: jest.fn().mockResolvedValue(null),
     findOperation: jest.fn().mockResolvedValue([]),
@@ -9,7 +9,7 @@ jest.mock("../../models/agentToolExecution", () => ({
 }));
 
 const { z } = require("zod");
-const { AgentToolExecution } = require("../../models/agentToolExecution");
+const { AgentToolExecution } = require("../../models/agentToolExecution.ts");
 const { AgentToolContext } = require("../../tools/context");
 const { defineTool, toLangChainTool } = require("../../tools/descriptor");
 

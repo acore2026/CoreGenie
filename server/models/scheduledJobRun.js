@@ -303,7 +303,7 @@ const ScheduledJobRun = {
    */
   continueInThread: async function (runId) {
     try {
-      const { Workspace } = require("./workspace");
+      const { Workspace } = require("./workspace.ts");
       const { WorkspaceThread } = require("./workspaceThread");
       const { WorkspaceChats } = require("./workspaceChats");
       const { safeJsonParse } = require("../utils/http");

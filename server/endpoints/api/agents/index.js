@@ -1,4 +1,4 @@
-const { Workspace } = require("../../../models/workspace");
+const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceThread } = require("../../../models/workspaceThread");
 const { PredefinedAgent } = require("../../../models/predefinedAgent");
 const {

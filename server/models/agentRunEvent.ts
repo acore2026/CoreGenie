@@ -1,10 +1,11 @@
-const prisma = require("../utils/prisma");
-const { safeJsonParse } = require("../utils/http");
-const { agentRunEventBus } = require("../agent-system/eventBus");
-const { withPrismaRetry } = require("../utils/prismaRetry");
-const appendQueues = new Map();
+import type { agent_run_events } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
+import { agentRunEventBus } from "../agent-system/eventBus.js";
+import { withPrismaRetry } from "../utils/prismaRetry.ts";
+const appendQueues = new Map<string, Promise<unknown>>();
 
-function normalizeEvent(event) {
+function normalizeEvent(event: agent_run_events | null) {
   if (!event) return null;
   return {
     id: event.sequence,
@@ -17,7 +18,7 @@ function normalizeEvent(event) {
 }
 
 const AgentRunEvent = {
-  append: async function (runId, type, payload = {}) {
+  append: async function (runId: string, type: string, payload: unknown = {}) {
     const id = String(runId);
     const previous = appendQueues.get(id) || Promise.resolve();
     const pending = previous
@@ -60,7 +61,7 @@ const AgentRunEvent = {
     return pending;
   },
 
-  after: async function (runId, sequence = 0, take = 1_000) {
+  after: async function (runId: string, sequence = 0, take = 1_000) {
     const rows = await prisma.agent_run_events.findMany({
       where: {
         run_id: String(runId),
@@ -72,7 +73,7 @@ const AgentRunEvent = {
     return rows.map(normalizeEvent);
   },
 
-  traceSnapshot: async function (runId) {
+  traceSnapshot: async function (runId: string) {
     const activityTypes = [
       "activity.updated",
       "input.requested",
@@ -105,7 +106,7 @@ const AgentRunEvent = {
       .map(normalizeEvent);
   },
 
-  latestSequence: async function (runId) {
+  latestSequence: async function (runId: string) {
     const run = await prisma.agent_runs.findUnique({
       where: { id: String(runId) },
       select: { nextEventSequence: true },
@@ -114,4 +115,4 @@ const AgentRunEvent = {
   },
 };
 
-module.exports = { AgentRunEvent, normalizeEvent };
+export { AgentRunEvent, normalizeEvent };

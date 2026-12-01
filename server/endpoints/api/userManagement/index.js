@@ -1,5 +1,5 @@
-const { User } = require("../../../models/user");
-const { TemporaryAuthToken } = require("../../../models/temporaryAuthToken");
+const { User } = require("../../../models/user.ts");
+const { TemporaryAuthToken } = require("../../../models/temporaryAuthToken.ts");
 const { multiUserMode } = require("../../../utils/http");
 const {
   simpleSSOEnabled,

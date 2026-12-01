@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../models/agentToolExecution", () => ({
+jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: {
     begin: jest.fn().mockResolvedValue(null),
     findOperation: jest.fn().mockResolvedValue([]),

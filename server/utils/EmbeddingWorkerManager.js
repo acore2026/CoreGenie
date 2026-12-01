@@ -1,5 +1,5 @@
 const path = require("path");
-const { EventLogs } = require("../models/eventLogs");
+const { EventLogs } = require("../models/eventLogs.ts");
 
 /** @type {Map<string, { worker: ChildProcess, jobId: string }>} */
 const runningWorkers = new Map();

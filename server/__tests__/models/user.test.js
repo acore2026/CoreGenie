@@ -1,4 +1,4 @@
-const { User } = require("../../models/user");
+const { User } = require("../../models/user.ts");
 
 describe("username validation restrictions", () => {
   beforeEach(() => {
@@ -54,5 +54,55 @@ describe("username validation restrictions", () => {
     expect(() => User.validations.username([])).toThrow(failureMessages[3]);
     expect(() => User.validations.username(true)).not.toThrow();
     expect(() => User.validations.username(false)).not.toThrow();
+  });
+});
+
+describe("deployment password rules", () => {
+  const names = [
+    "PASSWORDMINCHAR",
+    "PASSWORDMAXCHAR",
+    "PASSWORDLOWERCASE",
+    "PASSWORDUPPERCASE",
+    "PASSWORDNUMERIC",
+    "PASSWORDSYMBOL",
+    "PASSWORDREQUIREMENTS",
+  ];
+  const original = Object.fromEntries(
+    names.map((key) => [key, process.env[key]])
+  );
+  beforeEach(() => {
+    for (const key of names) delete process.env[key];
+  });
+  afterEach(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it("enforces both inclusive length limits with the default policy", () => {
+    for (const value of [null, 12, "", "a".repeat(7), "a".repeat(251)])
+      expect(User.checkPasswordComplexity(value).checkedOK).toBe(false);
+    for (const length of [8, 250])
+      expect(User.checkPasswordComplexity("a".repeat(length)).checkedOK).toBe(
+        true
+      );
+  });
+
+  it("enforces the configured minimum number of matching character classes", () => {
+    Object.assign(process.env, {
+      PASSWORDNUMERIC: "2",
+      PASSWORDSYMBOL: "1",
+      PASSWORDUPPERCASE: "1",
+      PASSWORDREQUIREMENTS: "2",
+    });
+    expect(User.checkPasswordComplexity("abcdef12!").checkedOK).toBe(true);
+    const rejected = User.checkPasswordComplexity("abcdef12");
+    expect(rejected.checkedOK).toBe(false);
+    expect(rejected.error).toContain(
+      "at least 2 of the complexity requirements"
+    );
+    delete process.env.PASSWORDREQUIREMENTS;
+    expect(User.checkPasswordComplexity("abcdef12!").checkedOK).toBe(false);
   });
 });

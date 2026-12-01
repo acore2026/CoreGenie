@@ -5,7 +5,7 @@ const {
 } = require("./helpers/scheduled-job-helper.js");
 const { ScheduledJob } = require("../models/scheduledJob.js");
 const { ScheduledJobRun } = require("../models/scheduledJobRun.js");
-const { Workspace } = require("../models/workspace.js");
+const { Workspace } = require("../models/workspace.ts");
 const { runAgentToCompletion } = require("../agent-system/service.js");
 
 /** Status of the scheduled job run @type {'success' | 'failed' | 'timed_out' | 'not_found' | 'killed' | undefined} */
