@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { API_BASE } from "@/utils/constants";
 import {
   controlClass,
@@ -10,12 +11,111 @@ import {
   fetchDocumentBlob,
   triggerBlobDownload,
   tr,
+  type ConvertProgress,
   type DocZipMember,
   type TdocLookupResult,
   type RfcLookupResult,
   type DraftLookupResult,
   type AgendaFileItem,
 } from "./api";
+
+function formatElapsed(
+  ms: number,
+  t: (key: string, params?: Record<string, unknown>) => string
+) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  if (sec < 60) return t("local_tools.protocol.duration_sec", { sec });
+  const min = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return rem > 0
+    ? t("local_tools.protocol.duration_min_sec", { min, rem })
+    : t("local_tools.protocol.duration_min", { min });
+}
+
+function ConvertProgressPanel({
+  status,
+  progress,
+  localElapsedMs,
+  wordBytes = 0,
+}: {
+  status: string;
+  progress?: ConvertProgress;
+  localElapsedMs: number;
+  wordBytes?: number;
+}) {
+  const { t } = useTranslation();
+  const stage = progress?.stage || status;
+  const elapsedMs = Math.max(progress?.elapsedMs || 0, localElapsedMs);
+  const effectiveBytes = progress?.wordBytes || wordBytes;
+
+  let label = t("local_tools.protocol.progress_converting");
+  let determinatePercent: number | null = null;
+
+  if (stage === "queued") {
+    label =
+      progress?.queuePosition && progress.queuePosition > 1
+        ? t("local_tools.protocol.progress_queued_pos", {
+            count: progress.queuePosition - 1,
+          })
+        : t("local_tools.protocol.progress_queued");
+  } else if (stage === "downloading") {
+    const loaded = progress?.downloadedBytes || 0;
+    const total = progress?.downloadTotalBytes || 0;
+    if (total > 0) {
+      const pct = Math.min(100, Math.round((loaded / total) * 100));
+      determinatePercent = pct;
+      label = t("local_tools.protocol.progress_downloading", {
+        loaded: formatBytes(loaded) || "0 KB",
+        total: formatBytes(total),
+        percent: pct,
+      });
+    } else {
+      label = t("local_tools.protocol.progress_downloading_simple");
+    }
+  } else if (stage === "writing_pdf" && progress?.pdfBytes) {
+    label = t("local_tools.protocol.progress_writing_pdf", {
+      size: formatBytes(progress.pdfBytes),
+    });
+  } else if (stage === "finalizing") {
+    label = t("local_tools.protocol.progress_finalizing");
+    determinatePercent = 98;
+  }
+
+  const elapsedText =
+    elapsedMs >= 1000
+      ? t("local_tools.protocol.progress_elapsed", {
+          time: formatElapsed(elapsedMs, t),
+        })
+      : "";
+  const showSlowHint =
+    (stage === "converting" || stage === "writing_pdf") &&
+    (effectiveBytes >= 8 * 1024 * 1024 || elapsedMs >= 10_000);
+
+  return (
+    <div
+      className="w-full space-y-1.5 rounded-md border border-theme-sidebar-border bg-theme-bg-secondary/30 px-3 py-2 text-xs text-theme-text-secondary"
+      role="status"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span>{label}</span>
+        {elapsedText && <span className="font-mono">{elapsedText}</span>}
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-theme-sidebar-border/60">
+        {determinatePercent !== null ? (
+          <div
+            className="h-full rounded-full bg-primary-button transition-all duration-300"
+            style={{ width: `${Math.max(4, determinatePercent)}%` }}
+          />
+        ) : (
+          <div className="h-full w-2/5 animate-pulse rounded-full bg-primary-button/80" />
+        )}
+      </div>
+      {showSlowHint && (
+        <p className="text-[11px] leading-relaxed">{tr("convertSlowHint")}</p>
+      )}
+    </div>
+  );
+}
 
 export function FileActions({
   url,
@@ -24,6 +124,8 @@ export function FileActions({
   convertible,
   pdfPath,
   status = "idle",
+  initialProgress,
+  wordBytes = 0,
   mirrored = false,
 }: {
   url: string;
@@ -32,6 +134,8 @@ export function FileActions({
   convertible?: boolean;
   pdfPath?: string;
   status?: string;
+  initialProgress?: ConvertProgress;
+  wordBytes?: number;
   mirrored?: boolean;
 }) {
   const [request, setRequest] = useState("");
@@ -39,8 +143,14 @@ export function FileActions({
   const [preview, setPreview] = useState("");
   const [ready, setReady] = useState(pdfPath);
   const [job, setJob] = useState(status);
+  const [progress, setProgress] = useState<ConvertProgress | undefined>(
+    initialProgress
+  );
+  const [localElapsedMs, setLocalElapsedMs] = useState(0);
+  const startedAt = useRef<number | null>(null);
   const active = useRef<AbortController | null>(null);
   const payload = member ? { zipUrl: url, member } : { directUrl: url };
+  const converting = isWorkingStatus(job) || request === "convert";
 
   useEffect(() => () => active.current?.abort(), []);
   useEffect(
@@ -49,6 +159,21 @@ export function FileActions({
     },
     [preview]
   );
+  useEffect(() => {
+    if (!converting) {
+      startedAt.current = null;
+      setLocalElapsedMs(0);
+      return;
+    }
+    if (!startedAt.current) startedAt.current = Date.now();
+    const tick = setInterval(() => {
+      if (startedAt.current) {
+        setLocalElapsedMs(Date.now() - startedAt.current);
+      }
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [converting]);
+
   useEffect(() => {
     if (!isWorkingStatus(job)) return;
     const controller = new AbortController();
@@ -62,8 +187,9 @@ export function FileActions({
         if (controller.signal.aborted) return;
         setReady(data.pdfPath);
         setError(data.error || "");
+        setProgress(data.progress);
         setJob(data.status);
-        if (isWorkingStatus(data.status)) timer = setTimeout(poll, 1500);
+        if (isWorkingStatus(data.status)) timer = setTimeout(poll, 1200);
       } catch (e) {
         if (!controller.signal.aborted) {
           setError(e instanceof Error ? e.message : tr("failed"));
@@ -71,7 +197,7 @@ export function FileActions({
         }
       }
     }
-    timer = setTimeout(poll, 1200);
+    timer = setTimeout(poll, 1000);
     return () => {
       controller.abort();
       clearTimeout(timer);
@@ -85,8 +211,11 @@ export function FileActions({
     setError("");
     try {
       if (action === "convert") {
+        startedAt.current = Date.now();
+        setLocalElapsedMs(0);
         const data = await startDocConvert(payload, controller.signal);
         setReady(data.pdfPath);
+        setProgress(data.progress);
         setJob(data.status);
         setError(data.error || "");
       } else {
@@ -136,13 +265,7 @@ export function FileActions({
           disabled={!!request || isWorkingStatus(job)}
           onClick={() => run("convert")}
         >
-          {tr(
-            isWorkingStatus(job) || request === "convert"
-              ? "working"
-              : job === "failed"
-                ? "retry"
-                : "makePdf"
-          )}
+          {tr(converting ? "working" : job === "failed" ? "retry" : "makePdf")}
         </button>
       ) : (
         /\.pdf$/i.test(name) &&
@@ -156,6 +279,14 @@ export function FileActions({
             {tr(request === "pdf" ? "pending" : "preview")}
           </button>
         )
+      )}
+      {converting && !ready && (
+        <ConvertProgressPanel
+          status={job === "idle" ? "downloading" : job}
+          progress={progress}
+          localElapsedMs={localElapsedMs}
+          wordBytes={wordBytes}
+        />
       )}
       {error && (
         <p role="alert" className="w-full text-sm text-red-400">
@@ -215,6 +346,7 @@ export function AgendaFile({
           convertible={file.convertible}
           status={file.status}
           pdfPath={file.pdfPath}
+          initialProgress={file.progress}
         />
       </div>
     </li>
@@ -234,6 +366,8 @@ function Member({ member, url }: { member: DocZipMember; url: string }) {
         convertible={member.convertible}
         status={member.status}
         pdfPath={member.pdfPath}
+        initialProgress={member.progress}
+        wordBytes={member.size}
       />
       {member.reason && (
         <p className="w-full text-xs text-theme-text-secondary">

@@ -227,7 +227,6 @@ describe("mounted mirror", () => {
     expect(ct1.agenda.map((f) => f.name)).toEqual([
       "C1-266005.zip",
       "C1-266000.zip",
-      "agenda.csv",
     ]);
     expect(ct1.agenda[0]).toMatchObject({
       tdoc: "C1-266005",
@@ -270,7 +269,6 @@ describe("mounted mirror", () => {
     });
     expect(sa2.agenda.map((f) => f.name)).toEqual([
       "S2-2603539_SA2-175-Session Plan -r12.zip",
-      "agenda.csv",
     ]);
     expect(sa2.chairNotes.map((f) => f.name)).toEqual(["ChairNotes_Andy.doc"]);
   });

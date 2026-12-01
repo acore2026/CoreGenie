@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { extractTdocIdsFromText } from "@/utils/localTools/docClassifier";
 import { AgendaFile } from "./TdocResultView";
 import {
@@ -37,6 +38,7 @@ export default function DocumentLists({
   mode: Mode;
   onViewTdoc: (id: string, meeting: string) => void;
 }) {
+  const { t } = useTranslation();
   const [source, setSource] = useState<"meeting" | "url" | "excel" | "paste">(
     "meeting"
   );
@@ -59,9 +61,21 @@ export default function DocumentLists({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState("");
+  const [busyElapsedSec, setBusyElapsedSec] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const active = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!busy) {
+      setBusyElapsedSec(0);
+      return;
+    }
+    const started = Date.now();
+    const timer = setInterval(() => {
+      setBusyElapsedSec(Math.floor((Date.now() - started) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
   const needsMeeting =
     mode === "agenda" || (mode === "batch" && source === "meeting");
   const limit = config?.maxBatchItems || 50;
@@ -380,16 +394,51 @@ export default function DocumentLists({
         </fieldset>
       </form>
       {busy && (
-        <button
-          className={controlClass}
-          onClick={() => {
-            active.current?.abort();
-            setBusy("");
-            setMessage(tr("cancelled"));
-          }}
+        <div
+          className="space-y-2 rounded-lg border border-theme-sidebar-border bg-theme-bg-secondary/30 p-3 text-sm text-theme-text-secondary"
+          role="status"
         >
-          {tr("cancel")}
-        </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {busy === "download"
+                ? tr("packing")
+                : mode === "agenda"
+                  ? tr(
+                      busyElapsedSec >= 5
+                        ? "agendaLoadingLong"
+                        : "agendaLoading"
+                    )
+                  : mode === "cr"
+                    ? tr("crLoading")
+                    : tr("batchLoading")}
+            </span>
+            <div className="flex items-center gap-2">
+              {busyElapsedSec >= 1 && (
+                <span className="font-mono text-xs">
+                  {t("local_tools.protocol.progress_elapsed", {
+                    time: t("local_tools.protocol.duration_sec", {
+                      sec: busyElapsedSec,
+                    }),
+                  })}
+                </span>
+              )}
+              <button
+                type="button"
+                className={controlClass}
+                onClick={() => {
+                  active.current?.abort();
+                  setBusy("");
+                  setMessage(tr("cancelled"));
+                }}
+              >
+                {tr("cancel")}
+              </button>
+            </div>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-theme-sidebar-border/60">
+            <div className="h-full w-2/5 animate-pulse rounded-full bg-primary-button/80" />
+          </div>
+        </div>
       )}
       {error && (
         <p className="text-sm text-red-400" role="alert">

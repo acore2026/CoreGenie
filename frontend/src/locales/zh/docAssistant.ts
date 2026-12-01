@@ -76,6 +76,13 @@ export default {
   unavailable: "查询中断，请重试。",
   result: "查询结果",
   pending: "正在查询…",
+  agendaLoading: "正在读取 3GPP 会议目录和议程清单，通常需要几秒钟，请稍候…",
+  agendaLoadingLong:
+    "正在解析会议 TDoc 清单与主席纪要，快完成了，请再耐心等一下…",
+  crLoading: "正在从 3GPP Portal 查询 CR 列表，请稍候…",
+  batchLoading: "正在读取目录文件列表，请稍候…",
+  convertSlowHint:
+    "正在排版转换，文档较大或图表较多时会稍慢一点，快完成了；转换后会自动缓存，下次可直接打开。",
   previewClose: "关闭预览",
   excelError: "无法读取表格，请检查文件格式。",
   packError: "暂时无法打包，请稍后重试。",

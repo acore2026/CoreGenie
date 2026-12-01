@@ -78,6 +78,14 @@ export default {
   unavailable: "Lookup interrupted. Please try again.",
   result: "Results",
   pending: "Searching…",
+  agendaLoading:
+    "Reading 3GPP meeting folders and agenda list — usually takes a few seconds…",
+  agendaLoadingLong:
+    "Parsing the meeting TDoc list and chair's notes — almost done, thanks for your patience…",
+  crLoading: "Querying CR records from the 3GPP Portal…",
+  batchLoading: "Loading directory file list…",
+  convertSlowHint:
+    "Rendering PDF (may take a little longer for large or diagram-heavy files) — almost done. Once converted, it is cached for instant reopening.",
   previewClose: "Close preview",
   excelError: "Could not read workbook. Please check the file format.",
   packError: "Could not create ZIP archive. Please try again later.",

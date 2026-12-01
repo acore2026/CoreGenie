@@ -1,5 +1,5 @@
 import AdmZip from "adm-zip";
-import ExcelJS from "exceljs";
+import { load as loadXml } from "cheerio";
 import * as pdfTools from "../protocolFinderPdf/index.ts";
 import {
   invalid,
@@ -26,7 +26,6 @@ interface MeetingFileCandidate extends ListedEntry {
   tdoc?: string;
   title?: string;
   docSource?: string;
-  isCsvIndex?: boolean;
 }
 
 interface ParsedTdocListRow {
@@ -49,35 +48,84 @@ const cleanCellText = (value: unknown) =>
     .replace(/\s+/g, " ")
     .trim();
 
-function isMeetingDocFile(name: string) {
-  if (!name || name.startsWith("~$") || name.startsWith(".")) return false;
-  return /\.(?:html?|docx?|rtf|pdf|zip|xlsx?|pptx?|csv)$/i.test(name);
-}
-
 function isAgendaCsvFile(name: string) {
   return /^agenda\.csv$/i.test(name);
 }
 
-async function parseTdocListMetadata(
-  buffer: Buffer
-): Promise<ParsedTdocListRow[]> {
+function isMeetingDocFile(name: string) {
+  if (!name || name.startsWith("~$") || name.startsWith(".")) return false;
+  if (isAgendaCsvFile(name)) return false;
+  return /\.(?:html?|docx?|rtf|pdf|zip|xlsx?|pptx?|csv)$/i.test(name);
+}
+
+function excelColToIndex(ref: string): number {
+  const letters = ref.replace(/\d+$/, "").toUpperCase();
+  let col = 0;
+  for (let i = 0; i < letters.length; i++) {
+    col = col * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return col;
+}
+
+function parseTdocListMetadata(buffer: Buffer): ParsedTdocListRow[] {
   const zip = new AdmZip(buffer);
-  const totalSize = zip
-    .getEntries()
-    .reduce((sum, entry) => sum + entry.header.size, 0);
+  const entries = zip.getEntries();
+  const totalSize = entries.reduce((sum, entry) => sum + entry.header.size, 0);
   if (totalSize > MAX_TDOC_LIST_UNZIPPED_BYTES) return [];
 
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(Uint8Array.from(buffer).buffer);
+  // Read shared string table once (fast XML mode, avoids ExcelJS style/hyperlink overhead)
+  const sharedStrings: string[] = [];
+  const ssEntry = zip.getEntry("xl/sharedStrings.xml");
+  if (ssEntry) {
+    const $ss = loadXml(ssEntry.getData().toString("utf8"), { xmlMode: true });
+    $ss("si").each((_, si) => {
+      sharedStrings.push(cleanCellText($ss(si).find("t").text()));
+    });
+  }
 
-  for (const sheet of workbook.worksheets) {
-    const maxHeaderRow = Math.min(sheet.rowCount, 20);
-    for (let headerRow = 1; headerRow <= maxHeaderRow; headerRow++) {
+  const sheetEntries = entries
+    .filter((e) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(e.entryName))
+    .sort((a, b) =>
+      a.entryName.localeCompare(b.entryName, "en", { numeric: true })
+    );
+
+  for (const sheetEntry of sheetEntries) {
+    const $ = loadXml(sheetEntry.getData().toString("utf8"), { xmlMode: true });
+    const rowNodes = $("sheetData > row").toArray();
+    if (!rowNodes.length) continue;
+
+    const readRowCells = (rowNode: (typeof rowNodes)[number]) => {
+      const cells = new Map<number, string>();
+      let fallbackCol = 1;
+      $(rowNode)
+        .children("c")
+        .each((_, c) => {
+          const $c = $(c);
+          const ref = $c.attr("r") || "";
+          const col = ref ? excelColToIndex(ref) : fallbackCol;
+          fallbackCol = col + 1;
+          const type = $c.attr("t");
+          let val = "";
+          if (type === "s") {
+            const idx = Number.parseInt($c.children("v").text(), 10);
+            val = Number.isFinite(idx) ? sharedStrings[idx] || "" : "";
+          } else if (type === "inlineStr") {
+            val = cleanCellText($c.find("t").text());
+          } else {
+            val = cleanCellText($c.children("v").text());
+          }
+          if (val) cells.set(col, val);
+        });
+      return cells;
+    };
+
+    const maxHeaderScan = Math.min(rowNodes.length, 20);
+    for (let h = 0; h < maxHeaderScan; h++) {
+      const headerCells = readRowCells(rowNodes[h]);
       const columns = new Map<string, number>();
-      sheet.getRow(headerRow).eachCell((cell, col) => {
-        const text = cleanCellText(cell.text).toLowerCase();
-        if (text) columns.set(text, col);
-      });
+      for (const [col, text] of headerCells.entries()) {
+        columns.set(text.toLowerCase(), col);
+      }
       if (
         !columns.has("tdoc") ||
         !columns.has("title") ||
@@ -86,22 +134,23 @@ async function parseTdocListMetadata(
         continue;
       }
 
+      const tdocCol = columns.get("tdoc")!;
+      const titleCol = columns.get("title")!;
+      const sourceCol = columns.get("source");
+      const typeCol = columns.get("type")!;
+
       const rows: ParsedTdocListRow[] = [];
       const seen = new Set<string>();
-      for (let rowNum = headerRow + 1; rowNum <= sheet.rowCount; rowNum++) {
-        const row = sheet.getRow(rowNum);
-        const at = (name: string) => {
-          const col = columns.get(name);
-          return col === undefined ? "" : cleanCellText(row.getCell(col).text);
-        };
-        const tdoc = at("tdoc").toUpperCase();
+      for (let i = h + 1; i < rowNodes.length; i++) {
+        const cells = readRowCells(rowNodes[i]);
+        const tdoc = (cells.get(tdocCol) || "").toUpperCase();
         if (!tdoc || seen.has(tdoc)) continue;
         seen.add(tdoc);
         rows.push({
           tdoc,
-          title: at("title"),
-          source: at("source"),
-          type: at("type").toLowerCase(),
+          title: cells.get(titleCol) || "",
+          source: sourceCol !== undefined ? cells.get(sourceCol) || "" : "",
+          type: (cells.get(typeCol) || "").toLowerCase(),
         });
       }
       return rows;
@@ -124,7 +173,7 @@ async function loadMeetingTdocListRows(
     signal,
     maxBytes: MAX_TDOC_LIST_BYTES,
   });
-  const rows = await parseTdocListMetadata(buffer);
+  const rows = parseTdocListMetadata(buffer);
   tdocListCache.set(cacheKey, {
     expires: Date.now() + TDOC_LIST_CACHE_TTL_MS,
     rows,
@@ -160,6 +209,20 @@ function dedupeCandidates(items: MeetingFileCandidate[]) {
     }
   }
   return [...byUrl.values()];
+}
+
+async function safeListDir(
+  source: DirectorySource,
+  dir: ListedEntry | undefined,
+  signal?: AbortSignal
+): Promise<ListedEntry[]> {
+  if (!dir) return [];
+  try {
+    return await listFromSource(source, dir.relPath, { signal });
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    return [];
+  }
 }
 
 export async function listWgMeetings({
@@ -308,109 +371,88 @@ export async function resolveAgendaAndNotes({
       if (item.isDir || !isMeetingDocFile(item.name)) continue;
       const lower = item.name.toLowerCase();
       if (/tdocsbyagenda|agenda/i.test(lower)) {
-        agendaFiles.push({ ...item, isCsvIndex: isAgendaCsvFile(item.name) });
+        agendaFiles.push(item);
       }
       if (/chair.*note|chairman.*note|chair_note/i.test(lower)) {
         chairNoteFiles.push(item);
       }
     }
 
-    // Check Agenda/ subfolder (includes Session Plan, Meeting Agenda zips, TdocsByAgenda, etc.)
     const agendaDir = rootFiles.find(
       (e) => e.isDir && /^agenda$/i.test(e.name)
     );
-    if (agendaDir) {
-      try {
-        const sub = await listFromSource(source, agendaDir.relPath, { signal });
-        for (const item of sub) {
-          if (item.isDir || !isMeetingDocFile(item.name)) continue;
-          const lower = item.name.toLowerCase();
-          if (/chair.*note|chairman.*note|chair_note/i.test(lower)) {
-            chairNoteFiles.push(item);
-          } else {
-            agendaFiles.push({
-              ...item,
-              isCsvIndex: isAgendaCsvFile(item.name),
-            });
-          }
-        }
-      } catch (err) {
-        if (isAbortError(err)) throw err;
-      }
-    }
-
-    // Check Report/ subfolder: Minutes_report*, Draft meeting report, and chair notes
     const reportDir = rootFiles.find(
       (e) => e.isDir && /^report$/i.test(e.name)
     );
-    if (reportDir) {
-      try {
-        const sub = await listFromSource(source, reportDir.relPath, { signal });
-        for (const item of sub) {
-          if (item.isDir || !isMeetingDocFile(item.name)) continue;
-          const lower = item.name.toLowerCase();
-          if (/minutes_report|report/i.test(lower)) {
-            reportFiles.push(item);
-          }
-          if (/chair.*note|chairman.*note|chair_note/i.test(lower)) {
-            chairNoteFiles.push(item);
-          }
-        }
-      } catch (err) {
-        if (isAbortError(err)) throw err;
-      }
-    }
-
-    // Check Inbox/ and Inbox/ChairNotes (or INBOX/Chair_Notes) for chair notes
-    let inboxChairEntries: ListedEntry[] = [];
     const inboxDir = rootFiles.find((e) => e.isDir && /^inbox$/i.test(e.name));
-    if (inboxDir) {
-      try {
-        const sub = await listFromSource(source, inboxDir.relPath, {
-          signal,
-        });
-        for (const item of sub) {
-          if (item.isDir) continue;
-          if (
-            isMeetingDocFile(item.name) &&
-            /chair.*note|chairman.*note|chair_note/i.test(item.name)
-          ) {
-            chairNoteFiles.push(item);
-          }
-        }
-        const chairNotesSubdir = sub.find(
-          (e) => e.isDir && /^chair[_ -]?notes?$/i.test(e.name)
-        );
-        if (chairNotesSubdir) {
-          try {
-            const notes = await listFromSource(
-              source,
-              chairNotesSubdir.relPath,
-              { signal }
-            );
-            inboxChairEntries = notes.filter(
-              (item) => !item.isDir && isMeetingDocFile(item.name)
-            );
-            chairNoteFiles.push(...inboxChairEntries);
-          } catch (err) {
-            if (isAbortError(err)) throw err;
-          }
-        }
-      } catch (err) {
-        if (isAbortError(err)) throw err;
+    const docsDir = rootFiles.find((e) => e.isDir && /^docs$/i.test(e.name));
+    const prefetchDocs = Boolean(docsDir && !agendaFiles.length);
+
+    // Fetch Agenda/, Report/, Inbox/ (+ ChairNotes), and Docs/ in parallel to cut latency
+    const [agendaSub, reportSub, inboxResult, prefetchedDocs] =
+      await Promise.all([
+        safeListDir(source, agendaDir, signal),
+        safeListDir(source, reportDir, signal),
+        (async () => {
+          const inboxEntries = await safeListDir(source, inboxDir, signal);
+          const chairNotesSubdir = inboxEntries.find(
+            (e) => e.isDir && /^chair[_ -]?notes?$/i.test(e.name)
+          );
+          const chairEntries = await safeListDir(
+            source,
+            chairNotesSubdir,
+            signal
+          );
+          return { inboxEntries, chairEntries };
+        })(),
+        prefetchDocs
+          ? safeListDir(source, docsDir, signal)
+          : Promise.resolve(null),
+      ]);
+
+    for (const item of agendaSub) {
+      if (item.isDir || !isMeetingDocFile(item.name)) continue;
+      const lower = item.name.toLowerCase();
+      if (/chair.*note|chairman.*note|chair_note/i.test(lower)) {
+        chairNoteFiles.push(item);
+      } else {
+        agendaFiles.push(item);
       }
     }
 
-    // For WGs like CT1/CT3/CT4 where Agenda/ only has agenda.csv (or Report/ is empty),
+    for (const item of reportSub) {
+      if (item.isDir || !isMeetingDocFile(item.name)) continue;
+      const lower = item.name.toLowerCase();
+      if (/minutes_report|report/i.test(lower)) {
+        reportFiles.push(item);
+      }
+      if (/chair.*note|chairman.*note|chair_note/i.test(lower)) {
+        chairNoteFiles.push(item);
+      }
+    }
+
+    for (const item of inboxResult.inboxEntries) {
+      if (item.isDir) continue;
+      if (
+        isMeetingDocFile(item.name) &&
+        /chair.*note|chairman.*note|chair_note/i.test(item.name)
+      ) {
+        chairNoteFiles.push(item);
+      }
+    }
+    const inboxChairEntries = inboxResult.chairEntries.filter(
+      (item) => !item.isDir && isMeetingDocFile(item.name)
+    );
+    chairNoteFiles.push(...inboxChairEntries);
+
+    // For WGs like CT1/CT3/CT4 where Agenda/ has no formal agenda docs (or Report/ is empty),
     // resolve official agenda & report TDocs from Docs/TDoc_List_Meeting_*.xlsx.
-    const hasFormalAgenda = agendaFiles.some((f) => !f.isCsvIndex);
+    const needsFormalAgenda = !agendaFiles.length;
     const needsFormalReports = !reportFiles.length;
-    const docsDir = rootFiles.find((e) => e.isDir && /^docs$/i.test(e.name));
-    if (docsDir && (!hasFormalAgenda || needsFormalReports)) {
+    if (docsDir && (needsFormalAgenda || needsFormalReports)) {
       try {
-        const docsEntries = await listFromSource(source, docsDir.relPath, {
-          signal,
-        });
+        const docsEntries =
+          prefetchedDocs ?? (await safeListDir(source, docsDir, signal));
         const tdocListEntry =
           docsEntries.find(
             (e) => !e.isDir && /^tdoc_list_meeting_.*\.xlsx$/i.test(e.name)
@@ -424,7 +466,6 @@ export async function resolveAgendaAndNotes({
           const docsByTdoc = indexEntriesByTdoc(docsEntries);
           const chairByTdoc = indexEntriesByTdoc(inboxChairEntries);
 
-          // Enrich ChairNotes entries that correspond to numbered TDocs with their official title
           chairNoteFiles = chairNoteFiles.map((item) => {
             const stem = item.name.replace(/\.[^.]+$/, "").toUpperCase();
             const meta = rowsByTdoc.get(stem);
@@ -442,13 +483,12 @@ export async function resolveAgendaAndNotes({
               docsByTdoc.get(row.tdoc) || chairByTdoc.get(row.tdoc);
             if (!matchedFile) continue;
 
-            if (!hasFormalAgenda && row.type === "agenda") {
+            if (needsFormalAgenda && row.type === "agenda") {
               agendaFiles.push({
                 ...matchedFile,
                 tdoc: row.tdoc,
                 title: row.title || undefined,
                 docSource: row.source || undefined,
-                isCsvIndex: false,
               });
             } else if (needsFormalReports && row.type === "report") {
               reportFiles.push({
@@ -471,7 +511,6 @@ export async function resolveAgendaAndNotes({
 
     agendaFiles.sort(
       (a, b) =>
-        Number(Boolean(a.isCsvIndex)) - Number(Boolean(b.isCsvIndex)) ||
         Number(/tdocsbyagenda/i.test(b.name)) -
           Number(/tdocsbyagenda/i.test(a.name)) ||
         Number(/\.html?$/i.test(b.name)) - Number(/\.html?$/i.test(a.name)) ||

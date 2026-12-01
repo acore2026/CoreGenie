@@ -400,7 +400,10 @@ type ConversionTarget = {
   directUrl?: string;
   member?: string;
 };
-type ConversionResult = Pick<DocZipMember, "status" | "pdfPath" | "error">;
+type ConversionResult = Pick<
+  DocZipMember,
+  "status" | "pdfPath" | "error" | "progress"
+>;
 
 export function startDocConvert(
   payload: ConversionTarget,
