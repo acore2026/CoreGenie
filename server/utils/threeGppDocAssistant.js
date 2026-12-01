@@ -26,7 +26,7 @@ const {
   downloadDocument,
 } = require("./threeGppSources.ts");
 const { resolveProtocol } = require("./protocolFinder");
-const pdfTools = require("./protocolFinderPdf");
+const pdfTools = require("./protocolFinderPdf/index.ts");
 
 const MAX_DEFAULT_CONFERENCES = 20;
 const MAX_BATCH_ITEMS = 50;

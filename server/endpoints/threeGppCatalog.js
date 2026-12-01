@@ -55,7 +55,7 @@ function threeGppCatalogEndpoints(app) {
   const {
     verifySignedPdf,
     startCacheMaintenance,
-  } = require("../utils/protocolFinderPdf");
+  } = require("../utils/protocolFinderPdf/index.ts");
   startCacheMaintenance();
 
   app.get(

@@ -1,7 +1,7 @@
-const fs = require("node:fs/promises");
-const os = require("node:os");
-const path = require("node:path");
-const {
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {
   TEMP_PREFIX,
   STALE_TEMP_MS,
   JOB_RETENTION_MS,
@@ -13,13 +13,10 @@ const {
   pdfCacheKey,
   displayPdfFilename,
   getCachedPdfInfo,
-} = require("./configAndSigning.ts");
-const {
-  extractRemoteZipEntry,
-  downloadDirectWordFile,
-} = require("./remoteZip.ts");
-const { assertAllowedThreeGppUrl } = require("../threeGppSources.ts");
-const { moveFileAtomic, convertWordToPdf } = require("./converter.ts");
+} from "./configAndSigning.ts";
+import { extractRemoteZipEntry, downloadDirectWordFile } from "./remoteZip.ts";
+import { assertAllowedThreeGppUrl } from "../threeGppSources.ts";
+import { moveFileAtomic, convertWordToPdf } from "./converter.ts";
 
 type ZipEntryInfo = import("./remoteZip.ts").ZipEntryInfo;
 
@@ -449,7 +446,7 @@ function resetJobsForTest(): void {
   activeCount = 0;
 }
 
-module.exports = {
+export {
   cleanupStaleTempDirs,
   prunePdfCache,
   startCacheMaintenance,

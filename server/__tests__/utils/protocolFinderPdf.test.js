@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const AdmZip = require("adm-zip");
-const pdfTools = require("../../utils/protocolFinderPdf");
+const pdfTools = require("../../utils/protocolFinderPdf/index.ts");
 
 let storage;
 let prevEnv;

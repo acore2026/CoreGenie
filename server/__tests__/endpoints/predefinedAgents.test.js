@@ -1,9 +1,9 @@
 /* eslint-env jest, node */
-jest.mock("../../utils/MCP", () =>
+jest.mock("../../utils/MCP/index.ts", () => ({MCPCompatibilityLayer:
   jest.fn().mockImplementation(() => ({
     activeMCPServers: jest.fn().mockResolvedValue([]),
   }))
-);
+}));
 
 const {
   activeToolOptions,

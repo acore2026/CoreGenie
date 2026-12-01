@@ -1,11 +1,12 @@
-const { reqBody, queryParams } = require("./index.ts");
+import { reqBody, queryParams } from "./index.ts";
+import type { Request, Response } from "express";
 
 export interface TypedRequest<
   TBody = unknown,
   TQuery = unknown,
   TParams = unknown,
 > {
-  raw: Record<string, any>;
+  raw: Request;
   body: TBody;
   query: TQuery;
   params: TParams;
@@ -51,15 +52,12 @@ function typedHandler<TBody = unknown, TQuery = unknown, TParams = unknown>(
   schemas: TypedHandlerSchemas<TBody, TQuery, TParams>,
   handler: (
     ctx: TypedRequest<TBody, TQuery, TParams>,
-    response: Record<string, any>
+    response: Response
   ) => Promise<unknown> | unknown
 ) {
   const errorKey = schemas.errorFormat || "error";
 
-  return async (
-    request: Record<string, any>,
-    response: Record<string, any>
-  ) => {
+  return async (request: Request, response: Response) => {
     let parsedBody: TBody = reqBody(request) as TBody;
     let parsedQuery: TQuery = queryParams(request) as TQuery;
     let parsedParams: TParams = (request.params || {}) as TParams;
@@ -124,6 +122,4 @@ function typedHandler<TBody = unknown, TQuery = unknown, TParams = unknown>(
   };
 }
 
-module.exports = {
-  typedHandler,
-};
+export { typedHandler };

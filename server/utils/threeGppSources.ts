@@ -405,7 +405,9 @@ async function localFileForUrl(url: string) {
     )
   )
     return null;
-  return checkFileInSource(source, relPath);
+  const file = await checkFileInSource(source, relPath);
+  if (!file || !file.localPath || file.size === undefined) return null;
+  return { ...file, localPath: file.localPath, size: file.size };
 }
 
 async function downloadDocument(

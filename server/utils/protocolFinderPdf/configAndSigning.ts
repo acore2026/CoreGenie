@@ -1,6 +1,7 @@
-const fs = require("node:fs/promises");
-const path = require("node:path");
-const crypto = require("node:crypto");
+import { serverRoot } from "../paths.mts";
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
 
 const USER_AGENT = "Mozilla/5.0 AnythingLLM-Agent/1.0";
 const TEMP_PREFIX = "protocol-finder-job-";
@@ -80,7 +81,7 @@ function getConfig(): ProtocolFinderConfig {
 
 function storageRoot(): string {
   return path.join(
-    process.env.STORAGE_DIR || path.join(__dirname, "../../storage"),
+    process.env.STORAGE_DIR || path.join(serverRoot, "storage"),
     "protocol-finder"
   );
 }
@@ -243,7 +244,7 @@ async function getCachedPdfInfo(
   }
 }
 
-module.exports = {
+export {
   USER_AGENT,
   TEMP_PREFIX,
   STALE_TEMP_MS,

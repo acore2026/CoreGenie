@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const YAML = require("yaml");
 const { validateWizard } = require("../../utils/agentWizard");
-jest.mock("../../utils/MCP", () => jest.fn());
+jest.mock("../../utils/MCP/index.ts", () => ({MCPCompatibilityLayer:jest.fn()}));
 const {
   validateAgentPayload,
   predefinedAgentEndpoints,

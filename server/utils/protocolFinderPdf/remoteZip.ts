@@ -1,22 +1,22 @@
-const fs = require("node:fs/promises");
-const os = require("node:os");
-const path = require("node:path");
-const zlib = require("node:zlib");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
-const AdmZip = require("adm-zip");
-const {
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import zlib from "node:zlib";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import AdmZip from "adm-zip";
+import {
   USER_AGENT,
   TEMP_PREFIX,
   invalid,
   getConfig,
   assertOfficialZipUrl,
-} = require("./configAndSigning.ts");
-const {
+} from "./configAndSigning.ts";
+import {
   assertAllowedThreeGppUrl,
   getMirrorConfig,
   localFileForUrl,
-} = require("../threeGppSources.ts");
+} from "../threeGppSources.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -762,7 +762,7 @@ async function downloadDirectWordFile(
   return stat.size;
 }
 
-module.exports = {
+export {
   parseHeadHeaders,
   parseEndOfCentralDirectory,
   parseCentralDirectoryEntries,

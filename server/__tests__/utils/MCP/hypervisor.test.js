@@ -19,7 +19,7 @@ jest.mock("pkce-challenge", () => ({
   default: async () => ({ code_verifier: "", code_challenge: "" }),
 }));
 
-const MCPHypervisor = require("../../../utils/MCP/hypervisor");
+const { MCPHypervisor } = require("../../../utils/MCP/hypervisor/index.ts");
 
 /**
  * Minimal in-process SSE MCP server so the hypervisor has something real

@@ -1,5 +1,5 @@
 const { reqBody } = require("../utils/http/index.ts");
-const MCPCompatibilityLayer = require("../utils/MCP");
+const { MCPCompatibilityLayer } = require("../utils/MCP/index.ts");
 const {
   flexUserRoleValid,
   ROLES,

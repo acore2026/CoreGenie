@@ -19,8 +19,8 @@ jest.mock("pkce-challenge", () => ({
   default: async () => ({ code_verifier: "", code_challenge: "" }),
 }));
 
-const MCPCompatibilityLayer = require("../../../utils/MCP");
-const MCPHypervisor = require("../../../utils/MCP/hypervisor");
+const { MCPCompatibilityLayer } = require("../../../utils/MCP/index.ts");
+const { MCPHypervisor } = require("../../../utils/MCP/hypervisor/index.ts");
 
 const GOOD_TOOL = {
   name: "echo",

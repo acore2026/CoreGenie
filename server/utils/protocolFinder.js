@@ -5,7 +5,7 @@ const { load } = require("cheerio");
 const exec = require("node:util").promisify(
   require("node:child_process").execFile
 );
-const pdfTools = require("./protocolFinderPdf");
+const pdfTools = require("./protocolFinderPdf/index.ts");
 const {
   parseSpecNumber,
   matchSpecFilename,

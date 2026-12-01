@@ -1,10 +1,10 @@
-const fs = require("node:fs/promises");
-const path = require("node:path");
-const crypto = require("node:crypto");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
-const { invalid, getConfig } = require("./configAndSigning.ts");
-const { watchFileSize } = require("./remoteZip.ts");
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { invalid, getConfig } from "./configAndSigning.ts";
+import { watchFileSize } from "./remoteZip.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -122,7 +122,4 @@ async function convertWordToPdf(
   return expectedPdf;
 }
 
-module.exports = {
-  moveFileAtomic,
-  convertWordToPdf,
-};
+export { moveFileAtomic, convertWordToPdf };

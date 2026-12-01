@@ -1,60 +1,42 @@
-const { safeJsonParse } = require("../../http/index.ts");
-const path = require("path");
-const fs = require("fs");
-const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
-const {
-  StdioClientTransport,
-} = require("@modelcontextprotocol/sdk/client/stdio.js");
-const {
-  SSEClientTransport,
-} = require("@modelcontextprotocol/sdk/client/sse.js");
-const {
-  StreamableHTTPClientTransport,
-} = require("@modelcontextprotocol/sdk/client/streamableHttp.js");
-const { patchShellEnvironmentPath } = require("../../helpers/shell.ts");
+import { safeJsonParse } from "../../http/index.ts";
+import path from "node:path";
+import { serverRoot } from "../../paths.mts";
+import fs from "node:fs";
+import { errorMessage } from "../../errors/message.ts";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { patchShellEnvironmentPath } from "../../helpers/shell.ts";
 
-/**
- * @typedef {'stdio' | 'http'} MCPServerTypes
- */
+interface ServerDefinition {
+  command?: string;
+  args?: string[];
+  type?: string;
+  url?: string;
+  env?: Record<string, string>;
+  headers?: Record<string, string>;
+  anythingllm?: { autoStart?: boolean; suppressedTools?: string[] };
+}
+type ServerType = "http" | "stdio";
+interface LoadResult {
+  status: "success" | "failed";
+  message: string;
+}
+interface ServerFile {
+  mcpServers: Record<string, ServerDefinition>;
+}
 
-/**
- * @class MCPHypervisor
- * @description A class that manages MCP servers found in the storage/plugins/anythingllm_mcp_servers.json file.
- * This class is responsible for booting, stopping, and reloading MCP servers - it is the user responsibility for the MCP server definitions
- * to me correct and also functioning tools depending on their deployment (docker vs local) as well as the security of said tools
- * since MCP is basically arbitrary code execution.
- *
- * @notice This class is a singleton.
- * @notice Each MCP tool has dependencies specific to it and this call WILL NOT check for them.
- * For example, if the tools requires `npx` then the context in which AnythingLLM mains process is running will need to access npx.
- * This is typically not common in our pre-built image so may not function. But this is the case anywhere MCP is used.
- *
- * AnythingLLM will take care of porting MCP servers to agent-callable functions via @agent directive.
- * @see MCPCompatibilityLayer.convertServerToolsToPlugins
- */
-class MCPHypervisor {
-  static _instance;
-  /**
-   * The path to the JSON file containing the MCP server definitions.
-   * @type {string}
-   */
-  mcpServerJSONPath;
-
-  /**
-   * The MCP servers currently running.
-   * @type { { [key: string]: Client & {transport: {_process: import('child_process').ChildProcess}, aibitatToolIds: string[]} } }
-   */
-  mcps = {};
-  /**
-   * The results of the MCP server loading process.
-   * @type { { [key: string]: {status: 'success' | 'failed', message: string} } }
-   */
-  mcpLoadingResults = {};
+export class MCPHypervisor {
+  static _instance?: MCPHypervisor;
+  readonly className = "MCPHypervisor";
+  mcpServerJSONPath!: string;
+  mcps: Record<string, Client> = {};
+  mcpLoadingResults: Record<string, LoadResult> = {};
 
   constructor() {
     if (MCPHypervisor._instance) return MCPHypervisor._instance;
     MCPHypervisor._instance = this;
-    this.className = "MCPHypervisor";
     this.log("Initializing MCP Hypervisor - subsequent calls will boot faster");
     this.#setupConfigFile();
     return this;
@@ -68,12 +50,11 @@ class MCPHypervisor {
     this.mcpServerJSONPath =
       process.env.NODE_ENV === "development"
         ? path.resolve(
-            __dirname,
-            `../../../storage/plugins/anythingllm_mcp_servers.json`
+            serverRoot,
+            "storage/plugins/anythingllm_mcp_servers.json"
           )
         : path.resolve(
-            process.env.STORAGE_DIR ??
-              path.resolve(__dirname, `../../../storage`),
+            process.env.STORAGE_DIR ?? path.join(serverRoot, "storage"),
             `plugins/anythingllm_mcp_servers.json`
           );
 
@@ -89,7 +70,7 @@ class MCPHypervisor {
     this.log(`MCP Config File: ${this.mcpServerJSONPath}`);
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[${this.className}]\x1b[0m ${text}`, ...args);
   }
 
@@ -97,11 +78,26 @@ class MCPHypervisor {
    * Get the MCP servers from the JSON file.
    * @returns { { name: string, server: { command: string, args: string[], env: { [key: string]: string } } }[] } The MCP servers.
    */
-  get mcpServerConfigs() {
-    const servers = safeJsonParse(
+  #readConfig(): ServerFile {
+    const data = safeJsonParse(
       fs.readFileSync(this.mcpServerJSONPath, "utf8"),
       { mcpServers: {} }
     );
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !("mcpServers" in data) ||
+      !data.mcpServers ||
+      typeof data.mcpServers !== "object" ||
+      Array.isArray(data.mcpServers)
+    )
+      throw new Error("Invalid MCP server configuration");
+    // Individual entries are checked by transport type when the server starts.
+    return data as ServerFile;
+  }
+
+  get mcpServerConfigs() {
+    const servers = this.#readConfig();
     return Object.entries(servers.mcpServers).map(([name, server]) => ({
       name,
       server,
@@ -113,11 +109,8 @@ class MCPHypervisor {
    * @param {string} name - The name of the MCP server to remove
    * @returns {boolean} - True if the MCP server was removed, false otherwise
    */
-  removeMCPServerFromConfig(name) {
-    const servers = safeJsonParse(
-      fs.readFileSync(this.mcpServerJSONPath, "utf8"),
-      { mcpServers: {} }
-    );
+  removeMCPServerFromConfig(name: string) {
+    const servers = this.#readConfig();
     if (!servers.mcpServers[name]) return false;
 
     delete servers.mcpServers[name];
@@ -137,11 +130,12 @@ class MCPHypervisor {
    * @param {boolean} enabled - Whether the tool should be enabled (true) or suppressed (false)
    * @returns {{success: boolean, error: string | null, suppressedTools: string[]}}
    */
-  updateSuppressedTools(serverName, toolName, enabled) {
-    const servers = safeJsonParse(
-      fs.readFileSync(this.mcpServerJSONPath, "utf8"),
-      { mcpServers: {} }
-    );
+  updateSuppressedTools(
+    serverName: string,
+    toolName: string,
+    enabled: boolean
+  ) {
+    const servers = this.#readConfig();
 
     if (!servers.mcpServers[serverName]) {
       return {
@@ -185,7 +179,7 @@ class MCPHypervisor {
    * @param {string} serverName - The name of the MCP server
    * @returns {string[]} - Array of suppressed tool names
    */
-  getSuppressedTools(serverName) {
+  getSuppressedTools(serverName: string) {
     const config = this.mcpServerConfigs.find((s) => s.name === serverName);
     return config?.server?.anythingllm?.suppressedTools || [];
   }
@@ -204,7 +198,7 @@ class MCPHypervisor {
    * @param {string} name - The name of the MCP server to start
    * @returns {Promise<{success: boolean, error: string | null}>}
    */
-  async startMCPServer(name) {
+  async startMCPServer(name: string) {
     if (this.mcps[name])
       return { success: false, error: `MCP server ${name} already running` };
     const config = this.mcpServerConfigs.find((s) => s.name === name);
@@ -223,41 +217,43 @@ class MCPHypervisor {
 
       return { success: true, message: `MCP server ${name} started` };
     } catch (e) {
-      this.log(`Failed to start single MCP server: ${name}`, {
-        error: e.message,
-        code: e.code,
-        syscall: e.syscall,
-        path: e.path,
-        stack: e.stack,
-      });
+      this.log(`Failed to start single MCP server: ${name}`, e);
       this.mcpLoadingResults[name] = {
         status: "failed",
-        message: `Failed to start MCP server: ${name} [${e.code || "NO_CODE"}] ${e.message}`,
+        message: `Failed to start MCP server: ${name} [${(e instanceof Error && "code" in e && e.code) || "NO_CODE"}] ${errorMessage(e)}`,
       };
 
       // Clean up failed connection
-      if (this.mcps[name]) {
-        this.mcps[name].close();
-        delete this.mcps[name];
-      }
+      await this.#discardFailedClient(name);
 
-      return { success: false, error: e.message };
+      return { success: false, error: errorMessage(e) };
     }
   }
+  async #discardFailedClient(name: string) {
+    const client = this.mcps[name];
+    if (!client) return;
+    delete this.mcps[name];
+    try {
+      await client.close();
+    } catch (cause) {
+      this.log(`Failed to close ${name}`, cause);
+    }
+  }
+
   /**
    * Prune a single MCP server by its server name
    * @param {string} name - The name of the MCP server to prune
    * @returns {boolean} - True if the MCP server was pruned, false otherwise
    */
-  pruneMCPServer(name) {
+  pruneMCPServer(name: string) {
     if (!name || !this.mcps[name]) return true;
 
     this.log(`Pruning MCP server: ${name}`);
     const mcp = this.mcps[name];
     if (!mcp.transport) return true;
-    const childProcess = mcp.transport._process;
-    if (childProcess) childProcess.kill("SIGTERM");
-    mcp.transport.close();
+    void Promise.resolve(mcp.close()).catch((error) =>
+      this.log(`Failed to close ${name}`, error)
+    );
 
     delete this.mcps[name];
     this.mcpLoadingResults[name] = {
@@ -278,14 +274,9 @@ class MCPHypervisor {
       if (!this.mcps[name]) continue;
       const mcp = this.mcps[name];
       if (!mcp.transport) continue;
-      const childProcess = mcp.transport._process;
-      if (childProcess)
-        this.log(`Killing MCP ${name} (PID: ${childProcess.pid})`, {
-          killed: childProcess.kill("SIGTERM"),
-        });
-
-      mcp.transport.close();
-      mcp.close();
+      void Promise.resolve(mcp.close()).catch((error) =>
+        this.log(`Failed to close ${name}`, error)
+      );
     }
     this.mcps = {};
     this.mcpLoadingResults = {};
@@ -297,9 +288,9 @@ class MCPHypervisor {
    * @param {Object} server - The server definition
    * @returns {Promise<{env: { [key: string]: string } | {}}}> - The environment variables
    */
-  async #buildMCPServerENV(server) {
+  async #buildMCPServerENV(server: ServerDefinition) {
     const shellEnv = await patchShellEnvironmentPath();
-    let baseEnv = {
+    const baseEnv: Record<string, string> = {
       PATH:
         shellEnv.PATH ||
         process.env.PATH ||
@@ -308,19 +299,9 @@ class MCPHypervisor {
         shellEnv.NODE_PATH ||
         process.env.NODE_PATH ||
         "/usr/local/lib/node_modules",
-      ...shellEnv, // Include all shell environment variables
     };
-
-    // Docker-specific environment setup
-    if (process.env.ANYTHING_LLM_RUNTIME === "docker") {
-      baseEnv = {
-        // Fixed: NODE_PATH should point to modules directory, not node binary
-        NODE_PATH: "/usr/local/lib/node_modules",
-        PATH: "/usr/local/bin:/usr/bin:/bin",
-        ...baseEnv, // Allow inheritance to override docker defaults if needed
-      };
-    }
-
+    for (const [key, value] of Object.entries(shellEnv))
+      if (value !== undefined) baseEnv[key] = value;
     // No custom environment specified - return base environment
     if (!server?.env || Object.keys(server.env).length === 0) {
       return { env: baseEnv };
@@ -341,7 +322,7 @@ class MCPHypervisor {
    * @param {Object} server - The server definition
    * @returns {MCPServerTypes | null} - The server type
    */
-  #parseServerType(server) {
+  #parseServerType(server: ServerDefinition) {
     if (
       server.type === "sse" ||
       server.type === "streamable" ||
@@ -361,7 +342,11 @@ class MCPHypervisor {
    * @param {MCPServerTypes} type - The server type
    * @returns {void}
    */
-  #validateServerDefinitionByType(name, server, type) {
+  #validateServerDefinitionByType(
+    name: string,
+    server: ServerDefinition,
+    type: ServerType
+  ) {
     if (type === "http") {
       // "type" is optional for http servers - when omitted, SSE is assumed
       // (see createHttpTransport). An explicit unknown value is a config error.
@@ -402,10 +387,11 @@ class MCPHypervisor {
    * @param {MCPServerTypes} type - The server type
    * @returns {Promise<StdioClientTransport | StreamableHTTPClientTransport | SSEClientTransport>} - The server transport
    */
-  async #setupServerTransport(server, type) {
+  async #setupServerTransport(server: ServerDefinition, type: ServerType) {
     // if not stdio then it is http or sse
     if (type !== "stdio") return this.createHttpTransport(server);
 
+    if (!server.command) throw new Error("MCP server command is required");
     return new StdioClientTransport({
       command: server.command,
       args: server?.args ?? [],
@@ -418,7 +404,8 @@ class MCPHypervisor {
    * @param {Object} server - The server definition
    * @returns {StreamableHTTPClientTransport | SSEClientTransport} - The server transport
    */
-  createHttpTransport(server) {
+  createHttpTransport(server: ServerDefinition) {
+    if (!server.url) throw new Error("MCP server URL is required");
     const url = new URL(server.url);
 
     // If the server block has a type property then use that to determine the transport type
@@ -445,7 +432,13 @@ class MCPHypervisor {
    * @param {Object} server - The server definition
    * @returns {Promise<boolean>}
    */
-  async #startMCPServer({ name, server }) {
+  async #startMCPServer({
+    name,
+    server,
+  }: {
+    name: string;
+    server: ServerDefinition;
+  }) {
     if (!name) throw new Error("MCP server name is required");
     if (!server) throw new Error("MCP server definition is required");
     const serverType = this.#parseServerType(server);
@@ -467,7 +460,7 @@ class MCPHypervisor {
     this.mcps[name] = mcp;
     const connectionPromise = mcp.connect(transport);
 
-    let timeoutId;
+    let timeoutId: NodeJS.Timeout | undefined;
     const timeoutPromise = new Promise((_, reject) => {
       timeoutId = setTimeout(
         () => reject(new Error("Connection timeout")),
@@ -521,23 +514,14 @@ class MCPHypervisor {
           message: `Successfully connected to MCP server: ${name}`,
         };
       } catch (e) {
-        this.log(`Failed to start MCP server: ${name}`, {
-          error: e.message,
-          code: e.code,
-          syscall: e.syscall,
-          path: e.path,
-          stack: e.stack, // Adding stack trace for better debugging
-        });
+        this.log(`Failed to start MCP server: ${name}`, e);
         this.mcpLoadingResults[name] = {
           status: "failed",
-          message: `Failed to start MCP server: ${name} [${e.code || "NO_CODE"}] ${e.message}`,
+          message: `Failed to start MCP server: ${name} [${(e instanceof Error && "code" in e && e.code) || "NO_CODE"}] ${errorMessage(e)}`,
         };
 
         // Clean up failed connection
-        if (this.mcps[name]) {
-          this.mcps[name].close();
-          delete this.mcps[name];
-        }
+        await this.#discardFailedClient(name);
       }
     }
 
@@ -549,5 +533,3 @@ class MCPHypervisor {
     return this.mcpLoadingResults;
   }
 }
-
-module.exports = MCPHypervisor;
