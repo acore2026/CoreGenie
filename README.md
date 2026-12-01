@@ -180,10 +180,12 @@ LibreOffice 和 `pdftoppm` 仅在需要生成部分嵌入图形预览时使用�
 ```bash
 git clone https://github.com/acore2026/CoreGenie.git
 cd CoreGenie
-pnpm setup
+# 将连接串换成自己的开发库，先创建对应的 PostgreSQL 数据库
+export DATABASE_URL='postgresql://USER:PASSWORD@localhost:5432/coregenie'
+pnpm run setup
 ```
 
-`pnpm setup` 会安装 `server`、`collector` 和 `frontend` 的依赖，复制环境变量示例，生成 Prisma 客户端并初始化数据库。
+`pnpm run setup` 会安装 `server`、`collector` 和 `frontend` 的依赖，复制环境变量示例，生成 Prisma 客户端并初始化数据库。
 
 首次运行前请检查：
 

@@ -14,8 +14,9 @@ on:
       - "pnpm-lock.yaml"
       - ".github/workflows/lint.yaml"
       - "tsconfig.base.json"
-      - "scripts/check-source-extensions.ts"
-      - "scripts/typecheck.ts"
+      - "scripts/**"
+      - "evals/agent/**"
+      - "eslint.config.*"
       - "packages/**"
       - "server/**"
       - "collector/**"
@@ -45,6 +46,9 @@ jobs:
         env:
           SHARP_IGNORE_GLOBAL_LIBVIPS: "true"
 
+      - name: Generate Prisma Client
+        run: pnpm prisma:generate
+
       - name: Typecheck workspace
         run: pnpm typecheck
 
@@ -53,11 +57,14 @@ jobs:
         env:
           SOURCE_BASE: ${{ github.event.pull_request.base.sha }}
 
-      - name: Build frontend and check server entry assets
-        working-directory: frontend
+      - name: Build workspace
+        run: pnpm build
+
+      - name: Check production entry points and frontend assets
         run: |
-          pnpm build
-          test -s dist/_index.html && test -s dist/index.js && test -s dist/index.css
+          for asset in packages/contracts/dist/index.mjs collector/dist/service.js server/dist/index.js server/dist/prisma/seed.js frontend/dist/{_index.html,index.js,index.css}; do
+            test -s "$asset" || { echo "::error::Missing or empty build output $asset"; exit 1; }
+          done
 
       - name: Install Chromium for browser regression tests
         run: pnpm --dir frontend exec playwright install --with-deps chromium

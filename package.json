@@ -2,7 +2,6 @@
   "name": "coregenie",
   "version": "1.15.5",
   "description": "A Chinese Agent workbench for 3GPP standards research and knowledge workflows.",
-  "main": "index.js",
   "type": "module",
   "packageManager": "pnpm@12.4.2",
   "author": "CoreGenie contributors",

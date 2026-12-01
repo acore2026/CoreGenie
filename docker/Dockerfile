@@ -216,7 +216,7 @@ RUN pnpm --filter @coregenie/contracts build && \
 FROM backend-deps AS production-build
 WORKDIR /app
 RUN mkdir -p collector/hotdir collector/storage/tmp
-COPY --chown=anythingllm:anythingllm ./server/prisma/schema.prisma ./server/prisma/
+COPY --chown=anythingllm:anythingllm ./server/prisma/schema.prisma ./server/prisma/run-seed.ts ./server/prisma/
 COPY --chown=anythingllm:anythingllm ./server/prisma/migrations/ ./server/prisma/migrations/
 COPY --chown=anythingllm:anythingllm ./server/services/generatedFiles/assets/ ./server/services/generatedFiles/assets/
 COPY --chown=anythingllm:anythingllm ./server/storage/assets/ ./server/storage/assets/
