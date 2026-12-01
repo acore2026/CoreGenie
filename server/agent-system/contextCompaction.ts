@@ -1,18 +1,21 @@
-const fs = require("fs");
-const path = require("path");
-const { randomUUID } = require("crypto");
-const { createMiddleware } = require("langchain");
-const { REMOVE_ALL_MESSAGES } = require("@langchain/langgraph");
-const {
+import { serverRoot } from "../utils/paths.mts";
+import type { AIMessage, BaseMessage } from "@langchain/core/messages";
+import type { RuntimeContext } from "./runtimes/types.ts";
+import type { createChatModel } from "../resources/models.ts";
+import { record } from "./message.ts";
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { createMiddleware } from "langchain";
+import { REMOVE_ALL_MESSAGES } from "@langchain/langgraph";
+import {
   HumanMessage,
   RemoveMessage,
   SystemMessage,
-} = require("@langchain/core/messages");
-const { getEncoding } = require("js-tiktoken");
-const {
-  convertToOpenAITool,
-} = require("@langchain/core/utils/function_calling");
-const { contentText, messageRole } = require("./message.ts");
+} from "@langchain/core/messages";
+import { getEncoding } from "js-tiktoken";
+import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
+import { contentText, messageRole } from "./message.ts";
 
 // This configurable first version uses the gateway input budget agreed for ReAct.
 const INPUT_LIMIT = 169984;
@@ -27,14 +30,45 @@ const PROTECTED_TOOLS = new Set([
   "skill.activate",
   "skill.read_resource",
 ]);
-let encoder;
-let prompts;
+type HistoryMessage = BaseMessage & {
+  tool_calls?: AIMessage["tool_calls"];
+  tool_call_id?: string;
+};
+type Estimate = (messages: HistoryMessage[]) => number;
+type Summarize = (input: {
+  messages: HistoryMessage[];
+  userMessages: HistoryMessage[];
+  signal?: AbortSignal;
+}) => Promise<string>;
+type CompactOptions = {
+  messages: HistoryMessage[];
+  estimate: Estimate;
+  summarize: Summarize;
+  signal?: AbortSignal;
+  emit?: RuntimeContext["emit"];
+  trigger?: number;
+  target?: number;
+};
+type Unit = {
+  start: number;
+  end: number;
+  messages: HistoryMessage[];
+  toolGroup: boolean;
+  protected: boolean;
+};
+type Prompts = {
+  instruction: string;
+  summaryPrefix: string;
+  prunedPrefix: string;
+};
+let encoder: ReturnType<typeof getEncoding>;
+let prompts: Prompts;
 
 function compactionPrompts() {
   if (!prompts) {
     prompts = JSON.parse(
       fs.readFileSync(
-        path.resolve(__dirname, "../../agent-config/context-compaction.json"),
+        path.resolve(serverRoot, "../agent-config/context-compaction.json"),
         "utf8"
       )
     );
@@ -42,13 +76,13 @@ function compactionPrompts() {
   return prompts;
 }
 
-function countText(text) {
+function countText(text: unknown) {
   encoder ||= getEncoding("cl100k_base");
   // Treat special-token-looking strings as ordinary document content.
   return encoder.encode(String(text), [], []).length;
 }
 
-function wireMessage(message) {
+function wireMessage(message: HistoryMessage) {
   return {
     role: messageRole(message),
     content: message.content,
@@ -61,29 +95,33 @@ function wireMessage(message) {
   };
 }
 
-function createEstimator(systemPrompt, tools) {
+function createEstimator(
+  systemPrompt: string,
+  tools: Parameters<typeof convertToOpenAITool>[0][]
+): Estimate {
   const fixedTokens =
     countText(systemPrompt || "") +
     countText(JSON.stringify(tools.map((tool) => convertToOpenAITool(tool)))) +
     256;
-  const cache = new WeakMap();
+  const cache = new WeakMap<HistoryMessage, number>();
   return (messages) =>
     fixedTokens +
     messages.reduce((total, message) => {
-      if (!cache.has(message))
-        cache.set(
-          message,
-          countText(JSON.stringify(wireMessage(message))) + 12
-        );
-      return total + cache.get(message);
+      const cached = cache.get(message);
+      if (cached !== undefined) return total + cached;
+      const count = countText(JSON.stringify(wireMessage(message))) + 12;
+      cache.set(message, count);
+      return total + count;
     }, 0);
 }
 
-function isInternalNote(message) {
-  return ["summary", "pruned"].includes(message.additional_kwargs?.[NOTE_KEY]);
+function isInternalNote(message: HistoryMessage) {
+  return ["summary", "pruned"].includes(
+    String(message.additional_kwargs?.[NOTE_KEY])
+  );
 }
 
-function note(kind, content) {
+function note(kind: string, content: string) {
   return new HumanMessage({
     id: randomUUID(),
     content,
@@ -93,7 +131,7 @@ function note(kind, content) {
 
 // One assistant tool call batch and ALL its results form an indivisible unit.
 // Interleaved, incomplete, duplicate or orphan results are never removed.
-function historyUnits(messages) {
+function historyUnits(messages: HistoryMessage[]): Unit[] {
   const units = [];
   for (let index = 0; index < messages.length; index += 1) {
     const first = messages[index];
@@ -145,7 +183,11 @@ function historyUnits(messages) {
   return units;
 }
 
-function replaceUnits(messages, units, replacement) {
+function replaceUnits(
+  messages: HistoryMessage[],
+  units: Unit[],
+  replacement: HistoryMessage
+) {
   const removed = new Set(units.flatMap((unit) => unit.messages));
   const first = units[0]?.messages[0];
   return messages.flatMap((message) =>
@@ -153,14 +195,14 @@ function replaceUnits(messages, units, replacement) {
   );
 }
 
-function pruneNote(unit) {
+function pruneNote(unit: Unit) {
   const results = unit.messages.slice(1);
-  const operations = unit.messages[0].tool_calls.map((call) => {
+  const operations = (unit.messages[0].tool_calls ?? []).map((call) => {
     const message = results.find((result) => result.tool_call_id === call.id);
-    let result = {};
+    let result: Record<string, unknown> = {};
     try {
       const parsed = JSON.parse(contentText(message?.content));
-      if (parsed && typeof parsed === "object") result = parsed;
+      if (record(parsed)) result = parsed;
     } catch {
       // Legacy tool responses can be plain text.
     }
@@ -184,7 +226,7 @@ function pruneNote(unit) {
   );
 }
 
-function assertActive(signal) {
+function assertActive(signal?: AbortSignal) {
   signal?.throwIfAborted();
 }
 
@@ -192,8 +234,7 @@ function budgetError() {
   const error = new Error(
     "上下文整理后仍超过安全阈值；用户要求、必要指令和近期工具交互已保留，请根据已保存的产物继续任务。"
   );
-  error.code = "CONTEXT_BUDGET_EXCEEDED";
-  return error;
+  return Object.assign(error, { code: "CONTEXT_BUDGET_EXCEEDED" });
 }
 
 async function compactHistory({
@@ -204,7 +245,7 @@ async function compactHistory({
   emit = async () => {},
   trigger = TRIGGER_TOKENS,
   target = TARGET_TOKENS,
-}) {
+}: CompactOptions) {
   assertActive(signal);
   const before = estimate(messages);
   if (before < trigger) return null;
@@ -247,7 +288,10 @@ async function compactHistory({
       summaryUsed = true;
     } catch (error) {
       assertActive(signal);
-      summaryFailure = error.code || "SUMMARY_UNAVAILABLE";
+      summaryFailure =
+        record(error) && typeof error.code === "string"
+          ? error.code
+          : "SUMMARY_UNAVAILABLE";
     }
   }
 
@@ -303,6 +347,12 @@ function contextCompactionMiddleware({
   estimate = createEstimator(systemPrompt, tools),
   trigger = TRIGGER_TOKENS,
   target = TARGET_TOKENS,
+}: Pick<CompactOptions, "emit" | "signal" | "trigger" | "target"> & {
+  run: Pick<RuntimeContext["run"], "prompt">;
+  systemPrompt: string;
+  tools: Parameters<typeof convertToOpenAITool>[0][];
+  createSummaryModel: () => ReturnType<typeof createChatModel>;
+  estimate?: Estimate;
 }) {
   return createMiddleware({
     name: "ContextCompaction",
@@ -331,8 +381,7 @@ function contextCompactionMiddleware({
           // Never send that same oversized history to the summarizer.
           if (createEstimator("", [])(input) >= INPUT_LIMIT - SUMMARY_TOKENS) {
             const error = new Error("SUMMARY_INPUT_TOO_LARGE");
-            error.code = "SUMMARY_INPUT_TOO_LARGE";
-            throw error;
+            throw Object.assign(error, { code: "SUMMARY_INPUT_TOO_LARGE" });
           }
           const timeoutSignal = AbortSignal.timeout(120_000);
           const summarySignal = signal
@@ -346,7 +395,7 @@ function contextCompactionMiddleware({
           if (
             response.tool_calls?.length ||
             ["length", "max_tokens"].includes(
-              response.response_metadata?.finish_reason
+              String(response.response_metadata?.finish_reason)
             )
           )
             throw new Error("INCOMPLETE_SUMMARY");
@@ -366,7 +415,7 @@ function contextCompactionMiddleware({
   });
 }
 
-module.exports = {
+export {
   INPUT_LIMIT,
   TRIGGER_TOKENS,
   TARGET_TOKENS,

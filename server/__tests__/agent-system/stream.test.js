@@ -6,7 +6,7 @@ const {
   HumanMessage,
   ToolMessage,
 } = require("@langchain/core/messages");
-const { consumeGraphStream } = require("../../agent-system/executor");
+const { consumeGraphStream } = require("../../agent-system/executor.ts");
 
 describe("native Agent graph streaming", () => {
   it("streams model deltas and retains the final graph state", async () => {

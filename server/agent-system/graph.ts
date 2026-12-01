@@ -181,7 +181,7 @@ async function buildAgentGraph({
     run.configuration?.contextCompactionEnabled === true
   ) {
     const { contextCompactionMiddleware, SUMMARY_TOKENS } =
-      await import("./contextCompaction.js");
+      await import("./contextCompaction.ts");
     middleware.push(
       contextCompactionMiddleware({
         run,

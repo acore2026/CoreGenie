@@ -24,7 +24,7 @@ const { AgentRunEvent } = require("../../models/agentRunEvent.ts");
 const {
   executeAgentRunSegment,
   persistFailedAgentRun,
-} = require("../../agent-system/executor");
+} = require("../../agent-system/executor.ts");
 const { requireRuntime } = require("../../agent-system/runtimes/registry.ts");
 const {
   recoverCancelledChat,

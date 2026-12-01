@@ -2,7 +2,7 @@
 const {
   applicableCompletionTools,
   artifactOutput,
-} = require("../../agent-system/executor");
+} = require("../../agent-system/executor.ts");
 
 describe("Agent run completion requirements", () => {
   it("does not require publication for a direct answer without tasks", () => {

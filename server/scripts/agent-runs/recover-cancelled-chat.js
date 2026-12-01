@@ -4,7 +4,7 @@ const { AgentRun } = require("../../models/agentRun.ts");
 const {
   interruptedAgentResponse,
   persistFailedAgentRun,
-} = require("../../agent-system/executor");
+} = require("../../agent-system/executor.ts");
 
 async function recoverCancelledChat(runId, { apply = false } = {}) {
   const run = await AgentRun.get(runId);

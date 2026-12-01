@@ -1,40 +1,50 @@
-const { AgentRun } = require("../models/agentRun.ts");
-const { AgentRunEvent } = require("../models/agentRunEvent.ts");
-const { AgentRunTask } = require("../models/agentRunTask.ts");
-const { AgentToolExecution } = require("../models/agentToolExecution.ts");
-const { Workspace } = require("../models/workspace.ts");
-const { WorkspaceChats } = require("../models/workspaceChats.ts");
-const { WorkspaceThread } = require("../models/workspaceThread.ts");
-const { User } = require("../models/user.ts");
-const {
-  AgentReportPublication,
-} = require("../models/agentReportPublication.ts");
-const { AgentRunArtifact } = require("../models/agentRunArtifact.ts");
-const { v4: uuidv4 } = require("uuid");
-const { publicationOutput } = require("../tools/knowledge.ts");
-const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
-const { resolveAgent } = require("../resources/agents.ts");
-const { normalizedHistory } = require("./message.ts");
-const { withAgentTrace } = require("./observability");
-const { requireRuntime } = require("./runtimes/registry.ts");
-const { consumeGraphStream } = require("./runtimes/stream.ts");
-const { deleteCheckpointThread } = require("./checkpointer.ts");
-const {
+import { z } from "zod";
+import fs from "fs/promises";
+import { record } from "./message.ts";
+import type { RunEvent } from "./submission.ts";
+import type { ToolRun } from "../tools/context.ts";
+import type { RuntimeContext } from "./runtimes/types.ts";
+import type { RunnableConfig } from "@langchain/core/runnables";
+import { errorMessage } from "../utils/errors/message.ts";
+import { AgentRun } from "../models/agentRun.ts";
+import { AgentRunEvent } from "../models/agentRunEvent.ts";
+import { AgentRunTask } from "../models/agentRunTask.ts";
+import { AgentToolExecution } from "../models/agentToolExecution.ts";
+import { Workspace } from "../models/workspace.ts";
+import { WorkspaceChats } from "../models/workspaceChats.ts";
+import { WorkspaceThread } from "../models/workspaceThread.ts";
+import { User } from "../models/user.ts";
+import { AgentReportPublication } from "../models/agentReportPublication.ts";
+import { AgentRunArtifact } from "../models/agentRunArtifact.ts";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { publicationOutput } from "../tools/knowledge.ts";
+import { filesystem } from "../services/workspaceFiles/manager.ts";
+import { resolveAgent } from "../resources/agents.ts";
+import { normalizedHistory } from "./message.ts";
+import { withAgentTrace } from "./observability.js";
+import { requireRuntime } from "./runtimes/registry.ts";
+import { consumeGraphStream } from "./runtimes/stream.ts";
+import { deleteCheckpointThread } from "./checkpointer.ts";
+import {
   appendText,
   appendToolCall,
   cloneParts,
   paragraphSeparator,
   partsFromEvents,
   plainTextFromParts,
-} = require("./messageTimeline.ts");
-const {
+} from "./messageTimeline.ts";
+import {
   artifactOutput,
   collectRunOutputs,
   completeInlineDatasetResponse,
   registerRunArtifacts,
-} = require("./artifactRegistration.ts");
+} from "./artifactRegistration.ts";
 
-function historicalTrace(events = []) {
+function historicalTrace(history: RunEvent[] = []) {
+  const events = history.map((event) => ({
+    ...event,
+    payload: record(event.payload) ? event.payload : {},
+  }));
   const agentTrace = events
     .filter((event) => event.type === "activity.updated")
     .map((event) => ({
@@ -79,60 +89,104 @@ function historicalTrace(events = []) {
   };
 }
 
-function snapshottedAgent(run) {
-  const agent = run.runtimeSnapshot?.agent;
-  if (!agent?.id) return null;
+const skillReference = z.object({
+  id: z.number(),
+  name: z.string(),
+  revision: z.string().nullable().optional(),
+  description: z.string().optional(),
+});
+const snapshotAgentSchema = z
+  .object({
+    id: z.number().int().positive(),
+    name: z.string().default(""),
+    description: z.string().default(""),
+    systemPrompt: z.string().nullable().default(""),
+    tools: z.array(z.string()).nullable().default(null),
+    skillIds: z.array(z.number()).default([]),
+    skills: z.array(skillReference).optional(),
+    pinnedSkills: z
+      .array(
+        z.object({ id: z.number(), name: z.string(), revision: z.string() })
+      )
+      .optional(),
+  })
+  .passthrough();
+function snapshottedAgent(run: ToolRun) {
+  const value = run.runtimeSnapshot?.agent;
+  if (!record(value) || !value.id) return null;
+  const agent = snapshotAgentSchema.parse(value);
   return {
     ...agent,
-    runtimeKey: run.runtimeKey,
-    runtimeConfig: run.runtimeSnapshot?.runtimeConfig || {},
+    systemPrompt: agent.systemPrompt ?? "",
+    runtimeKey: run.runtimeKey || undefined,
+    runtimeConfig: record(run.runtimeSnapshot?.runtimeConfig)
+      ? run.runtimeSnapshot.runtimeConfig
+      : {},
   };
 }
-
-function applicableCompletionTools(requiredToolIds = [], tasks = []) {
+function applicableCompletionTools(
+  requiredToolIds: unknown = [],
+  tasks: ({ allowedToolIds?: unknown } | null)[] = []
+) {
   // Run-level completion tools apply only when the plan assigned them to a
   // worker task. A direct controller answer has no publication obligation.
   if (!tasks.length) return [];
-  const allowed = new Set(tasks.flatMap((task) => task.allowedToolIds || []));
-  return requiredToolIds.filter((toolId) => allowed.has(toolId));
+  const allowed = new Set(
+    tasks.flatMap((task) =>
+      Array.isArray(task?.allowedToolIds) ? task.allowedToolIds : []
+    )
+  );
+  return Array.isArray(requiredToolIds)
+    ? requiredToolIds.filter(
+        (toolId): toolId is string =>
+          typeof toolId === "string" && allowed.has(toolId)
+      )
+    : [];
 }
 
-async function executeAgentRun(runId, signal) {
+async function executeAgentRun(runId: string, signal?: AbortSignal) {
   const run = await AgentRun.get(runId);
   if (!run || AgentRun.isTerminal(run.status)) return run;
 
-  return withAgentTrace(run, (runnableConfig) =>
+  return withAgentTrace(run, (runnableConfig: RunnableConfig) =>
     executeAgentRunSegment(run, signal, runnableConfig)
   );
 }
 
-async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
-  let run = initialRun;
-  const emit = (type, payload = {}) =>
-    AgentRunEvent.append(run.id, type, payload);
-  const workspace = await Workspace.get({ id: run.workspace_id });
+async function executeAgentRunSegment(
+  initialRun: ToolRun,
+  signal?: AbortSignal,
+  runnableConfig: RunnableConfig = {}
+) {
+  const emit = async (type: string, payload: Record<string, unknown> = {}) => {
+    await AgentRunEvent.append(initialRun.id, type, payload);
+  };
+  const workspace = await Workspace.get({ id: initialRun.workspace_id });
   if (!workspace) throw new Error("Agent run workspace no longer exists.");
-  const user = run.user_id ? await User.get({ id: run.user_id }) : null;
-  const thread = run.thread_id
+  const user = initialRun.user_id
+    ? await User.get({ id: initialRun.user_id })
+    : null;
+  const thread = initialRun.thread_id
     ? await WorkspaceThread.get({
-        id: run.thread_id,
+        id: initialRun.thread_id,
         workspace_id: workspace.id,
       })
     : null;
-  const agent = snapshottedAgent(run) || (await resolveAgent(run.agent_id));
+  const agent =
+    snapshottedAgent(initialRun) || (await resolveAgent(initialRun.agent_id));
   if (!agent) throw new Error("No enabled Agent is configured.");
   const { definition, runtime } = await requireRuntime(
-    run.runtimeKey || "default-react",
-    run.runtimeVersion || 1
+    initialRun.runtimeKey || "default-react",
+    initialRun.runtimeVersion || 1
   );
 
-  run = await AgentRun.update(
-    run.id,
+  const run = await AgentRun.update(
+    initialRun.id,
     {
       status: "running",
       phase: "initializing",
       agent_id: agent.id,
-      startedAt: run.startedAt || new Date(),
+      startedAt: initialRun.startedAt || new Date(),
     },
     { onlyActive: true }
   );
@@ -150,7 +204,7 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
       user,
       onRename: (renamed) =>
         emit("thread.renamed", { slug: renamed.slug, name: renamed.name }),
-    }).catch((error) => console.error(error.message));
+    }).catch((error) => console.error(errorMessage(error)));
   }
   await emit("activity.updated", {
     phase: "planning",
@@ -169,7 +223,10 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
           workspaceId: workspace.id,
           thread_id: thread?.id || null,
           ...(thread?.id ? {} : { user_id: user?.id || null }),
-          api_session_id: run.configuration?.apiSessionId || null,
+          api_session_id:
+            typeof run.configuration?.apiSessionId === "string"
+              ? run.configuration.apiSessionId
+              : null,
           include: true,
         },
         workspace.openAiHistory || 20,
@@ -189,8 +246,8 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
   let streamedText = usesReactTimeline ? plainTextFromParts(messageParts) : "";
   let deltaBuffer = "";
   let partDeltaBuffer = "";
-  let deltaPartId = null;
-  let currentTurnId = null;
+  let deltaPartId: string | null = null;
+  let currentTurnId: string | null = null;
   let lastDeltaFlush = Date.now();
   const flushDelta = async () => {
     if (!deltaBuffer) return;
@@ -207,15 +264,19 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
       ...(usesReactTimeline ? { partId, partDelta } : {}),
     });
   };
-  const scopedTurnId = (turnId) => `${segmentId}:${turnId || "turn-1"}`;
-  const onAssistantTurn = async ({ turnId } = {}) => {
+  const scopedTurnId = (turnId?: string) =>
+    `${segmentId}:${turnId || "turn-1"}`;
+  const onAssistantTurn = async ({ turnId }: { turnId?: string } = {}) => {
     if (!usesReactTimeline) return;
     const nextTurnId = scopedTurnId(turnId);
     if (currentTurnId === nextTurnId) return;
     await flushDelta();
     currentTurnId = nextTurnId;
   };
-  const onToken = async (token, { turnId } = {}) => {
+  const onToken = async (
+    token: string,
+    { turnId }: { turnId?: string } = {}
+  ) => {
     if (!usesReactTimeline) {
       streamedText += token;
       deltaBuffer += token;
@@ -235,7 +296,7 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
     if (deltaBuffer.length >= 80 || Date.now() - lastDeltaFlush >= 50)
       await flushDelta();
   };
-  const runtimeEmit = async (type, payload = {}) => {
+  const runtimeEmit: RuntimeContext["emit"] = async (type, payload = {}) => {
     if (!usesReactTimeline || !type.startsWith("tool.") || !payload.callId)
       return emit(type, payload);
     await flushDelta();
@@ -264,7 +325,7 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
     onAssistantTurn,
   });
   const currentRun = await AgentRun.get(run.id);
-  if (AgentRun.isTerminal(currentRun?.status)) return currentRun;
+  if (!currentRun || AgentRun.isTerminal(currentRun.status)) return currentRun;
   signal?.throwIfAborted();
   await flushDelta();
 
@@ -310,7 +371,9 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
     : String(result.text || streamedText || "");
   let partial = Boolean(result.partial);
   const requiredCompletionTools = applicableCompletionTools(
-    run.runtimeSnapshot?.runtimeConfig?.requiredCompletionTools || [],
+    record(run.runtimeSnapshot?.runtimeConfig)
+      ? run.runtimeSnapshot.runtimeConfig.requiredCompletionTools
+      : [],
     await AgentRunTask.list(run.id)
   );
   if (requiredCompletionTools.length) {
@@ -347,14 +410,18 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
   const workspaceManager = filesystem.forWorkspace(workspace.id);
   await workspaceManager.ensureInitialized();
   const publicationRows = await AgentReportPublication.forRun(run.id);
-  const tasks = await AgentRunTask.list(run.id);
+  const tasks = (await AgentRunTask.list(run.id)).filter(
+    (task) => task !== null
+  );
   const referencedArtifacts = await registerRunArtifacts({
     runId: run.id,
     tasks,
     finalResponse: responseText,
     workspaceManager,
   });
-  const artifactRows = await AgentRunArtifact.forRun(run.id);
+  const artifactRows = (await AgentRunArtifact.forRun(run.id)).filter(
+    (artifact) => artifact !== null
+  );
   const completedResponse = await completeInlineDatasetResponse({
     request: run.prompt,
     responseText,
@@ -386,7 +453,7 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
       const absolute = await workspaceManager.validatePath(
         publication.sourcePath
       );
-      const stats = await require("fs/promises").stat(absolute);
+      const stats = await fs.stat(absolute);
       outputs.push(publicationOutput(publication, workspace, stats));
       outputPaths.add(publication.sourcePath);
     } catch {}
@@ -453,11 +520,13 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
 }
 
 async function interruptedAgentResponse(
-  run,
-  error,
+  run: ToolRun,
+  error: unknown,
   { cancelled = false } = {}
 ) {
-  const tasks = await AgentRunTask.list(run.id);
+  const tasks = (await AgentRunTask.list(run.id)).filter(
+    (task) => task !== null
+  );
   const completed = tasks.filter(
     (task) => task.status === "completed" && task.resultSummary
   );
@@ -473,8 +542,8 @@ async function interruptedAgentResponse(
       ? "任务已停止，以上是停止前的内容。"
       : "任务已停止。"
     : partial
-      ? `Incomplete work: ${error.message}`
-      : `I could not complete this request: ${error.message}`;
+      ? `Incomplete work: ${errorMessage(error)}`
+      : `I could not complete this request: ${errorMessage(error)}`;
   let streamDelta = null;
   let responseText;
   if (usesReactTimeline) {
@@ -511,14 +580,14 @@ async function interruptedAgentResponse(
             parts: cloneParts(messageParts),
           }
         : {}),
-      error: cancelled || partial ? null : error.message,
+      error: cancelled || partial ? null : errorMessage(error),
     },
   };
 }
 
 async function persistFailedAgentRun(
-  runId,
-  error,
+  runId: string,
+  error: unknown,
   { cancelled = false, timedOut = false, recoverCancelled = false } = {}
 ) {
   const run = await AgentRun.get(runId);
@@ -535,17 +604,18 @@ async function persistFailedAgentRun(
     error,
     { cancelled }
   );
+  let outputs: Awaited<ReturnType<typeof collectRunOutputs>> = [];
   // Keep completed files downloadable even if a later step fails or is stopped.
   try {
     const workspaceManager = filesystem.forWorkspace(workspace.id);
     await workspaceManager.ensureInitialized();
     const referencedArtifacts = await registerRunArtifacts({
       runId: run.id,
-      tasks: await AgentRunTask.list(run.id),
+      tasks: (await AgentRunTask.list(run.id)).filter((task) => task !== null),
       finalResponse: response.text,
       workspaceManager,
     });
-    response.outputs = await collectRunOutputs({
+    outputs = await collectRunOutputs({
       runId: run.id,
       workspace,
       workspaceManager,
@@ -557,11 +627,11 @@ async function persistFailedAgentRun(
   } catch (artifactError) {
     console.warn(
       "[Agent artifacts] Unable to restore outputs:",
-      artifactError.message
+      errorMessage(artifactError)
     );
   }
   const persisted = await AgentRun.finalizeWithResponse(run.id, {
-    response,
+    response: { ...response, outputs },
     status: cancelled ? "cancelled" : partial ? "partial" : "failed",
     terminationReason: cancelled
       ? "cancelled_by_user"
@@ -570,7 +640,7 @@ async function persistFailedAgentRun(
         : partial
           ? "partial_results_after_error"
           : "runtime_error",
-    error: error.message,
+    error: errorMessage(error),
     recoverCancelled,
   });
   if (!persisted) return null;
@@ -581,11 +651,11 @@ async function persistFailedAgentRun(
     responseText: persisted.run.finalResponse,
     streamDelta,
     messageParts: response.parts || null,
-    outputs: response.outputs || [],
+    outputs,
   };
 }
 
-module.exports = {
+export {
   applicableCompletionTools,
   artifactOutput,
   consumeGraphStream,

@@ -19,7 +19,7 @@ jest.mock("../../models/agentRunTask.ts", () => ({
 jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: { reconcileActive: jest.fn() },
 }));
-jest.mock("../../agent-system/executor", () => ({
+jest.mock("../../agent-system/executor.ts", () => ({
   executeAgentRun: jest.fn(),
   persistFailedAgentRun: jest.fn(),
 }));
@@ -37,7 +37,7 @@ const { AgentToolExecution } = require("../../models/agentToolExecution.ts");
 const {
   executeAgentRun,
   persistFailedAgentRun,
-} = require("../../agent-system/executor");
+} = require("../../agent-system/executor.ts");
 const { AgentRunSupervisor } = require("../../agent-system/supervisor.ts");
 
 function deferred() {

@@ -33,14 +33,14 @@ jest.mock("../../models/agentSkillWhitelist.ts", () => ({
 jest.mock("../../agent-skills/registry.ts", () => ({
   skillCatalogPrompt: jest.fn(async () => ""),
 }));
-jest.mock("../../agent-system/contextCompaction", () => ({
+jest.mock("../../agent-system/contextCompaction.ts", () => ({
   contextCompactionMiddleware: jest.fn(() => ({ name: "ContextCompaction" })),
   SUMMARY_TOKENS: 4000,
 }));
 const { buildAgentGraph } = require("../../agent-system/graph.ts");
 const {
   contextCompactionMiddleware,
-} = require("../../agent-system/contextCompaction");
+} = require("../../agent-system/contextCompaction.ts");
 const { createChatModel } = require("../../resources/models.ts");
 beforeEach(() => jest.clearAllMocks());
 

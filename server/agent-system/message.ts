@@ -61,7 +61,17 @@ function normalizedHistory(entries: unknown[] = []) {
       !["user", "assistant", "system"].includes(role)
     )
       return [];
-    return [{ role, content: entry.content || "" }];
+    const content = entry.content;
+    return [
+      {
+        role,
+        content: Array.isArray(content)
+          ? content
+          : typeof content === "string"
+            ? content
+            : "",
+      },
+    ];
   });
 }
 

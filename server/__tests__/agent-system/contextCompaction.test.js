@@ -18,7 +18,7 @@ const {
   TARGET_TOKENS,
   NOTE_KEY,
   INTERNAL_TAG,
-} = require("../../agent-system/contextCompaction");
+} = require("../../agent-system/contextCompaction.ts");
 const { consumeGraphStream } = require("../../agent-system/runtimes/stream.ts");
 
 const estimate = (messages) =>
