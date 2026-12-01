@@ -1,19 +1,25 @@
-const { EventLogs } = require("../../../models/eventLogs.ts");
-const { Invite } = require("../../../models/invite.ts");
-const { SystemSettings } = require("../../../models/systemSettings.ts");
-const { User } = require("../../../models/user.ts");
-const { Workspace } = require("../../../models/workspace.ts");
-const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
-const { WorkspaceUser } = require("../../../models/workspaceUsers.ts");
-const { canModifyAdmin } = require("../../../utils/helpers/admin/index.ts");
-const { multiUserMode, reqBody } = require("../../../utils/http/index.ts");
-const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
+import { z } from "zod";
+import { typedHandler } from "../../../utils/http/typedHandler.ts";
+import type { Router, Request, Response } from "express";
+import { EventLogs } from "../../../models/eventLogs.ts";
+import { Invite } from "../../../models/invite.ts";
+import { SystemSettings } from "../../../models/systemSettings.ts";
+import { User } from "../../../models/user.ts";
+import { Workspace } from "../../../models/workspace.ts";
+import { WorkspaceChats } from "../../../models/workspaceChats.ts";
+import { WorkspaceUser } from "../../../models/workspaceUsers.ts";
+import { canModifyAdmin } from "../../../utils/helpers/admin/index.ts";
+import { multiUserMode } from "../../../utils/http/index.ts";
+import { validApiKey } from "../../../utils/middleware/validApiKey.ts";
 
-function apiAdminEndpoints(app) {
+function apiAdminEndpoints(app: Router) {
   if (!app) return;
 
-  app.get("/v1/admin/is-multi-user-mode", [validApiKey], (_, response) => {
-    /*
+  app.get(
+    "/v1/admin/is-multi-user-mode",
+    [validApiKey],
+    (_: Request, response: Response) => {
+      /*
     #swagger.tags = ['Admin']
     #swagger.description = 'Check to see if the instance is in multi-user-mode first. Methods are disabled until multi user mode is enabled via the UI.'
     #swagger.responses[200] = {
@@ -34,12 +40,16 @@ function apiAdminEndpoints(app) {
       }
     }
     */
-    const isMultiUser = multiUserMode(response);
-    response.status(200).json({ isMultiUser });
-  });
+      const isMultiUser = multiUserMode(response);
+      response.status(200).json({ isMultiUser });
+    }
+  );
 
-  app.get("/v1/admin/users", [validApiKey], async (request, response) => {
-    /*
+  app.get(
+    "/v1/admin/users",
+    [validApiKey],
+    async (_request: Request, response: Response) => {
+      /*
     #swagger.tags = ['Admin']
     #swagger.description = 'Check to see if the instance is in multi-user-mode first. Methods are disabled until multi user mode is enabled via the UI.'
     #swagger.responses[200] = {
@@ -68,22 +78,36 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-    try {
-      if (!multiUserMode(response)) {
-        response.sendStatus(401).end();
-        return;
+      try {
+        if (!multiUserMode(response)) {
+          response.sendStatus(401).end();
+          return;
+        }
+
+        const users = await User.where();
+        response.status(200).json({ users });
+      } catch (e) {
+        console.error(e);
+        response.sendStatus(500).end();
       }
-
-      const users = await User.where();
-      response.status(200).json({ users });
-    } catch (e) {
-      console.error(e);
-      response.sendStatus(500).end();
     }
-  });
+  );
 
-  app.post("/v1/admin/users/new", [validApiKey], async (request, response) => {
-    /*
+  app.post(
+    "/v1/admin/users/new",
+    [validApiKey],
+    typedHandler(
+      {
+        body: z.object({
+          username: z.string(),
+          password: z.string(),
+          role: z.string().optional(),
+          bio: z.string().optional(),
+          dailyMessageLimit: z.number().int().nullish(),
+        }),
+      },
+      async ({ body: parsedBody }, response) => {
+        /*
     #swagger.tags = ['Admin']
     #swagger.description = 'Create a new user with username and password. Methods are disabled until multi user mode is enabled via the UI.'
     #swagger.requestBody = {
@@ -125,23 +149,37 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-    try {
-      if (!multiUserMode(response)) {
-        response.sendStatus(401).end();
-        return;
+        try {
+          if (!multiUserMode(response)) {
+            response.sendStatus(401).end();
+            return;
+          }
+
+          const newUserParams = parsedBody;
+          const { user: newUser, error } = await User.create(newUserParams);
+          response.status(newUser ? 200 : 400).json({ user: newUser, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
+    )
+  );
 
-      const newUserParams = reqBody(request);
-      const { user: newUser, error } = await User.create(newUserParams);
-      response.status(newUser ? 200 : 400).json({ user: newUser, error });
-    } catch (e) {
-      console.error(e);
-      response.sendStatus(500).end();
-    }
-  });
-
-  app.post("/v1/admin/users/:id", [validApiKey], async (request, response) => {
-    /*
+  app.post(
+    "/v1/admin/users/:id",
+    [validApiKey],
+    typedHandler(
+      {
+        body: z.looseObject({
+          username: z.string().optional(),
+          password: z.string().optional(),
+          role: z.string().optional(),
+        }),
+        params: z.object({ id: z.string().min(1) }),
+      },
+      async ({ body: parsedBody, params: routeParams }, response) => {
+        /*
     #swagger.tags = ['Admin']
     #swagger.parameters['id'] = {
       in: 'path',
@@ -186,37 +224,49 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-    try {
-      if (!multiUserMode(response)) {
-        response.sendStatus(401).end();
-        return;
+        try {
+          if (!multiUserMode(response)) {
+            response.sendStatus(401).end();
+            return;
+          }
+
+          const { id } = routeParams;
+          const updates = parsedBody;
+          const user = await User.get({ id: Number(id) });
+          if (!user)
+            return response
+              .status(404)
+              .json({ success: false, error: "User not found." });
+          const validAdminRoleModification = await canModifyAdmin(
+            user,
+            updates
+          );
+
+          if (!validAdminRoleModification.valid) {
+            response.status(200).json({
+              success: false,
+              error: validAdminRoleModification.error,
+            });
+            return;
+          }
+
+          const { success, error } = await User.update(id, updates);
+          response.status(200).json({ success, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-
-      const { id } = request.params;
-      const updates = reqBody(request);
-      const user = await User.get({ id: Number(id) });
-      const validAdminRoleModification = await canModifyAdmin(user, updates);
-
-      if (!validAdminRoleModification.valid) {
-        response
-          .status(200)
-          .json({ success: false, error: validAdminRoleModification.error });
-        return;
-      }
-
-      const { success, error } = await User.update(id, updates);
-      response.status(200).json({ success, error });
-    } catch (e) {
-      console.error(e);
-      response.sendStatus(500).end();
-    }
-  });
+    )
+  );
 
   app.delete(
     "/v1/admin/users/:id",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      { params: z.object({ id: z.string().min(1) }) },
+      async ({ params: routeParams }, response) => {
+        /*
     #swagger.tags = ['Admin']
     #swagger.description = 'Delete existing user by id. Methods are disabled until multi user mode is enabled via the UI.'
     #swagger.parameters['id'] = {
@@ -247,28 +297,36 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-      try {
-        if (!multiUserMode(response)) {
-          response.sendStatus(401).end();
-          return;
-        }
+        try {
+          if (!multiUserMode(response)) {
+            response.sendStatus(401).end();
+            return;
+          }
 
-        const { id } = request.params;
-        const user = await User.get({ id: Number(id) });
-        await User.delete({ id: user.id });
-        await EventLogs.logEvent("api_user_deleted", {
-          userName: user.username,
-        });
-        response.status(200).json({ success: true, error: null });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+          const { id } = routeParams;
+          const user = await User.get({ id: Number(id) });
+          if (!user)
+            return response
+              .status(404)
+              .json({ success: false, error: "User not found." });
+          await User.delete({ id: user.id });
+          await EventLogs.logEvent("api_user_deleted", {
+            userName: user.username,
+          });
+          response.status(200).json({ success: true, error: null });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
-  app.get("/v1/admin/invites", [validApiKey], async (request, response) => {
-    /*
+  app.get(
+    "/v1/admin/invites",
+    [validApiKey],
+    async (_request: Request, response: Response) => {
+      /*
     #swagger.tags = ['Admin']
     #swagger.description = 'List all existing invitations to instance regardless of status. Methods are disabled until multi user mode is enabled via the UI.'
     #swagger.responses[200] = {
@@ -299,22 +357,36 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-    try {
-      if (!multiUserMode(response)) {
-        response.sendStatus(401).end();
-        return;
+      try {
+        if (!multiUserMode(response)) {
+          response.sendStatus(401).end();
+          return;
+        }
+
+        const invites = await Invite.whereWithUsers();
+        response.status(200).json({ invites });
+      } catch (e) {
+        console.error(e);
+        response.sendStatus(500).end();
       }
-
-      const invites = await Invite.whereWithUsers();
-      response.status(200).json({ invites });
-    } catch (e) {
-      console.error(e);
-      response.sendStatus(500).end();
     }
-  });
+  );
 
-  app.post("/v1/admin/invite/new", [validApiKey], async (request, response) => {
-    /*
+  app.post(
+    "/v1/admin/invite/new",
+    [validApiKey],
+    typedHandler(
+      {
+        body: z
+          .object({
+            workspaceIds: z
+              .array(z.coerce.number().int().positive())
+              .optional(),
+          })
+          .default({}),
+      },
+      async ({ body: parsedBody }, response) => {
+        /*
     #swagger.tags = ['Admin']
     #swagger.description = 'Create a reusable invite code for people to register with the instance. The code remains active until disabled. Methods are disabled until multi user mode is enabled via the UI.'
     #swagger.requestBody = {
@@ -354,28 +426,32 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-    try {
-      if (!multiUserMode(response)) {
-        response.sendStatus(401).end();
-        return;
-      }
+        try {
+          if (!multiUserMode(response)) {
+            response.sendStatus(401).end();
+            return;
+          }
 
-      const body = reqBody(request);
-      const { invite, error } = await Invite.create({
-        workspaceIds: body?.workspaceIds ?? [],
-      });
-      response.status(200).json({ invite, error });
-    } catch (e) {
-      console.error(e);
-      response.sendStatus(500).end();
-    }
-  });
+          const body = parsedBody;
+          const { invite, error } = await Invite.create({
+            workspaceIds: body?.workspaceIds ?? [],
+          });
+          response.status(200).json({ invite, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
+      }
+    )
+  );
 
   app.delete(
     "/v1/admin/invite/:id",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      { params: z.object({ id: z.string().min(1) }) },
+      async ({ params: routeParams }, response) => {
+        /*
     #swagger.tags = ['Admin']
     #swagger.description = 'Deactivates (soft-delete) invite by id. Methods are disabled until multi user mode is enabled via the UI.'
     #swagger.parameters['id'] = {
@@ -406,42 +482,43 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-      try {
-        if (!multiUserMode(response)) {
-          response.sendStatus(401).end();
-          return;
-        }
+        try {
+          if (!multiUserMode(response)) {
+            response.sendStatus(401).end();
+            return;
+          }
 
-        const { id } = request.params;
-        const parsedId = Number(id);
-        if (isNaN(parsedId)) {
-          response
-            .status(400)
-            .json({ success: false, error: "Invalid invite id" });
-          return;
-        }
+          const { id } = routeParams;
+          const parsedId = Number(id);
+          if (isNaN(parsedId)) {
+            response
+              .status(400)
+              .json({ success: false, error: "Invalid invite id" });
+            return;
+          }
 
-        const { success, error } = await Invite.deactivate(parsedId);
-        if (!success) {
-          response.status(404).json({
-            success: false,
-            error: "Invite not found or already disabled",
-          });
-          return;
-        }
+          const { success, error } = await Invite.deactivate(parsedId);
+          if (!success) {
+            response.status(404).json({
+              success: false,
+              error: "Invite not found or already disabled",
+            });
+            return;
+          }
 
-        response.status(200).json({ success, error });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+          response.status(200).json({ success, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.get(
     "/v1/admin/workspaces/:workspaceId/users",
     [validApiKey],
-    async (request, response) => {
+    async (request: Request, response: Response) => {
       /*
       #swagger.tags = ['Admin']
       #swagger.parameters['workspaceId'] = {
@@ -483,7 +560,7 @@ function apiAdminEndpoints(app) {
         }
 
         const workspaceId = request.params.workspaceId;
-        const users = await Workspace.workspaceUsers(workspaceId);
+        const users = await Workspace.workspaceUsers(Number(workspaceId));
 
         response.status(200).json({ users });
       } catch (e) {
@@ -496,8 +573,15 @@ function apiAdminEndpoints(app) {
   app.post(
     "/v1/admin/workspaces/:workspaceId/update-users",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z.object({
+          userIds: z.array(z.coerce.number().int().positive()),
+        }),
+        params: z.object({ workspaceId: z.string().min(1) }),
+      },
+      async ({ body: parsedBody, params: routeParams }, response) => {
+        /*
     #swagger.tags = ['Admin']
     #swagger.deprecated = true
     #swagger.parameters['workspaceId'] = {
@@ -540,31 +624,40 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-      try {
-        if (!multiUserMode(response)) {
-          response.sendStatus(401).end();
-          return;
-        }
+        try {
+          if (!multiUserMode(response)) {
+            response.sendStatus(401).end();
+            return;
+          }
 
-        const { workspaceId } = request.params;
-        const { userIds } = reqBody(request);
-        const { success, error } = await Workspace.updateUsers(
-          workspaceId,
-          userIds
-        );
-        response.status(200).json({ success, error });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+          const { workspaceId } = routeParams;
+          const { userIds } = parsedBody;
+          const { success, error } = await Workspace.updateUsers(
+            Number(workspaceId),
+            userIds
+          );
+          response.status(200).json({ success, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.post(
     "/v1/admin/workspaces/:workspaceSlug/manage-users",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z.object({
+          userIds: z.array(z.coerce.number().int().positive()),
+          reset: z.boolean().optional(),
+        }),
+        params: z.object({ workspaceSlug: z.string().min(1) }),
+      },
+      async ({ body: parsedBody, params: routeParams }, response) => {
+        /*
     #swagger.tags = ['Admin']
     #swagger.parameters['workspaceSlug'] = {
       in: 'path',
@@ -611,75 +704,84 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-      try {
-        if (!multiUserMode(response)) {
-          response.sendStatus(401).end();
-          return;
-        }
+        try {
+          if (!multiUserMode(response)) {
+            response.sendStatus(401).end();
+            return;
+          }
 
-        const { workspaceSlug } = request.params;
-        const { userIds: _uids, reset = false } = reqBody(request);
-        const userIds = (
-          await User.where({ id: { in: _uids.map(Number) } })
-        ).map((user) => user.id);
-        const workspace = await Workspace.get({ slug: String(workspaceSlug) });
-        const workspaceUsers = await Workspace.workspaceUsers(workspace.id);
-
-        if (!workspace) {
-          response.status(404).json({
-            success: false,
-            error: `Workspace ${workspaceSlug} not found`,
-            users: workspaceUsers,
+          const { workspaceSlug } = routeParams;
+          const { userIds: _uids, reset = false } = parsedBody;
+          const userIds = (
+            await User.where({ id: { in: _uids.map(Number) } })
+          ).map((user) => user.id);
+          const workspace = await Workspace.get({
+            slug: String(workspaceSlug),
           });
-          return;
-        }
 
-        if (userIds.length === 0) {
-          response.status(404).json({
-            success: false,
-            error: `No valid user IDs provided.`,
-            users: workspaceUsers,
-          });
-          return;
-        }
+          if (!workspace) {
+            response.status(404).json({
+              success: false,
+              error: `Workspace ${workspaceSlug} not found`,
+              users: [],
+            });
+            return;
+          }
 
-        // Reset all users in the workspace and add the new users as the only users in the workspace
-        if (reset) {
-          const { success, error } = await Workspace.updateUsers(
-            workspace.id,
-            userIds
+          const workspaceUsers = await Workspace.workspaceUsers(workspace.id);
+          if (userIds.length === 0) {
+            response.status(404).json({
+              success: false,
+              error: `No valid user IDs provided.`,
+              users: workspaceUsers,
+            });
+            return;
+          }
+
+          // Reset all users in the workspace and add the new users as the only users in the workspace
+          if (reset) {
+            const { success, error } = await Workspace.updateUsers(
+              workspace.id,
+              userIds
+            );
+            return response.status(200).json({
+              success,
+              error,
+              users: await Workspace.workspaceUsers(workspace.id),
+            });
+          }
+
+          // Add new users to the workspace if they are not already in the workspace
+          const existingUserIds = workspaceUsers.map((user) => user.userId);
+          const usersToAdd = userIds.filter(
+            (userId) => !existingUserIds.includes(userId)
           );
-          return response.status(200).json({
-            success,
-            error,
+          if (usersToAdd.length > 0)
+            await WorkspaceUser.createManyUsers(usersToAdd, workspace.id);
+          response.status(200).json({
+            success: true,
+            error: null,
             users: await Workspace.workspaceUsers(workspace.id),
           });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
         }
-
-        // Add new users to the workspace if they are not already in the workspace
-        const existingUserIds = workspaceUsers.map((user) => user.userId);
-        const usersToAdd = userIds.filter(
-          (userId) => !existingUserIds.includes(userId)
-        );
-        if (usersToAdd.length > 0)
-          await WorkspaceUser.createManyUsers(usersToAdd, workspace.id);
-        response.status(200).json({
-          success: true,
-          error: null,
-          users: await Workspace.workspaceUsers(workspace.id),
-        });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
       }
-    }
+    )
   );
 
   app.post(
     "/v1/admin/workspace-chats",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z
+          .object({ offset: z.coerce.number().int().nonnegative().optional() })
+          .default({}),
+      },
+      async ({ body: parsedBody }, response) => {
+        /*
     #swagger.tags = ['Admin']
     #swagger.description = 'All chats in the system ordered by most recent. Methods are disabled until multi user mode is enabled via the UI.'
     #swagger.requestBody = {
@@ -712,30 +814,34 @@ function apiAdminEndpoints(app) {
       }
     }
     */
-      try {
-        const pgSize = 20;
-        const { offset = 0 } = reqBody(request);
-        const chats = await WorkspaceChats.whereWithData(
-          {},
-          pgSize,
-          offset * pgSize,
-          { id: "desc" }
-        );
+        try {
+          const pgSize = 20;
+          const { offset = 0 } = parsedBody;
+          const chats = await WorkspaceChats.whereWithData(
+            {},
+            pgSize,
+            offset * pgSize,
+            { id: "desc" }
+          );
 
-        const hasPages = (await WorkspaceChats.count()) > (offset + 1) * pgSize;
-        response.status(200).json({ chats: chats, hasPages });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+          const hasPages =
+            (await WorkspaceChats.count()) > (offset + 1) * pgSize;
+          response.status(200).json({ chats: chats, hasPages });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.post(
     "/v1/admin/preferences",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      { body: z.record(z.string(), z.unknown()) },
+      async ({ body: parsedBody }, response) => {
+        /*
     #swagger.tags = ['Admin']
     #swagger.description = 'Update multi-user preferences for instance. Methods are disabled until multi user mode is enabled via the UI.'
     #swagger.requestBody = {
@@ -771,21 +877,22 @@ function apiAdminEndpoints(app) {
       description: "Instance is not in Multi-User mode. Method denied",
     }
     */
-      try {
-        if (!multiUserMode(response)) {
-          response.sendStatus(401).end();
-          return;
-        }
+        try {
+          if (!multiUserMode(response)) {
+            response.sendStatus(401).end();
+            return;
+          }
 
-        const updates = reqBody(request);
-        await SystemSettings.updateSettings(updates);
-        response.status(200).json({ success: true, error: null });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+          const updates = parsedBody;
+          await SystemSettings.updateSettings(updates);
+          response.status(200).json({ success: true, error: null });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 }
 
-module.exports = { apiAdminEndpoints };
+export { apiAdminEndpoints };

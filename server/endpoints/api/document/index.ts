@@ -1,25 +1,30 @@
-const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
-const { handleAPIFileUpload } = require("../../../utils/files/multer.ts");
-const {
+import { z } from "zod";
+import { typedHandler } from "../../../utils/http/typedHandler.ts";
+import { errorMessage } from "../../../utils/errors/message.ts";
+import type { Router, Request, Response, NextFunction } from "express";
+import { validApiKey } from "../../../utils/middleware/validApiKey.ts";
+import { handleAPIFileUpload } from "../../../utils/files/multer.ts";
+import {
   viewLocalFiles,
   findDocumentInDocuments,
   getDocumentsByFolder,
   normalizePath,
   isWithin,
-} = require("../../../utils/files/index.ts");
-const { reqBody, safeJsonParse } = require("../../../utils/http/index.ts");
-const { EventLogs } = require("../../../models/eventLogs.ts");
-const { CollectorApi } = require("../../../utils/collectorApi/index.ts");
-const fs = require("fs");
-const path = require("path");
-const { Document } = require("../../../models/documents.ts");
-const { purgeFolder } = require("../../../utils/files/purgeDocument.ts");
-const createFilesLib =
-  require("../../../services/generatedFiles/index.ts").generatedFiles;
+} from "../../../utils/files/index.ts";
+import { parseJsonObject } from "../../../utils/http/jsonObject.ts";
+import { serverRoot, configuredStorageDir } from "../../../utils/paths.mts";
+import { reqBody } from "../../../utils/http/index.ts";
+import { EventLogs } from "../../../models/eventLogs.ts";
+import { CollectorApi } from "../../../utils/collectorApi/index.ts";
+import fs from "fs";
+import path from "path";
+import { Document } from "../../../models/documents.ts";
+import { purgeFolder } from "../../../utils/files/purgeDocument.ts";
+import { generatedFiles as createFilesLib } from "../../../services/generatedFiles/index.ts";
 const documentsPath =
   process.env.NODE_ENV === "development"
-    ? path.resolve(__dirname, "../../../storage/documents")
-    : path.resolve(process.env.STORAGE_DIR, `documents`);
+    ? path.resolve(serverRoot, "storage/documents")
+    : path.resolve(configuredStorageDir(), `documents`);
 
 /**
  * Runs a simple validation check on the addToWorkspaces query parameter to ensure it is a string of comma-separated workspace slugs.
@@ -28,7 +33,11 @@ const documentsPath =
  * @param {*} next
  * @returns
  */
-function validateWorkspaceSlugQuery(request, response, next) {
+function validateWorkspaceSlugQuery(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const { addToWorkspaces = "" } = reqBody(request);
   if (!addToWorkspaces) return next();
   if (typeof addToWorkspaces !== "string") {
@@ -43,14 +52,25 @@ function validateWorkspaceSlugQuery(request, response, next) {
   next();
 }
 
-function apiDocumentEndpoints(app) {
+function apiDocumentEndpoints(app: Router) {
   if (!app) return;
 
   app.post(
     "/v1/document/upload",
     [validApiKey, handleAPIFileUpload, validateWorkspaceSlugQuery],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z
+          .object({
+            metadata: z
+              .union([z.string(), z.record(z.string(), z.unknown())])
+              .optional(),
+            addToWorkspaces: z.string().optional(),
+          })
+          .default({}),
+      },
+      async ({ raw: request, body: parsedBody }, response) => {
+        /*
     #swagger.tags = ['Documents']
     #swagger.description = 'Upload a new file to AnythingLLM to be parsed and prepared for embedding, with optional metadata.'
     #swagger.requestBody = {
@@ -116,65 +136,90 @@ function apiDocumentEndpoints(app) {
       }
     }
     */
-      try {
-        const Collector = new CollectorApi();
-        const { originalname } = request.file;
-        const { addToWorkspaces = "", metadata: _metadata = {} } =
-          reqBody(request);
-        const metadata =
-          typeof _metadata === "string"
-            ? safeJsonParse(_metadata, {})
-            : _metadata;
-        const processingOnline = await Collector.online();
+        try {
+          const Collector = new CollectorApi();
+          if (!request.file)
+            return response
+              .status(400)
+              .json({ success: false, error: "No file provided." });
+          const { originalname } = request.file;
+          const { addToWorkspaces = "", metadata: _metadata = {} } = parsedBody;
+          const metadata =
+            typeof _metadata === "string"
+              ? parseJsonObject(_metadata)
+              : _metadata;
+          const processingOnline = await Collector.online();
 
-        if (!processingOnline) {
-          response
-            .status(500)
-            .json({
-              success: false,
-              error: `Document processing API is not online. Document ${originalname} will not be processed automatically.`,
-            })
-            .end();
-          return;
-        }
+          if (!processingOnline) {
+            response
+              .status(500)
+              .json({
+                success: false,
+                error: `Document processing API is not online. Document ${originalname} will not be processed automatically.`,
+              })
+              .end();
+            return;
+          }
 
-        const { success, reason, documents } = await Collector.processDocument(
-          originalname,
-          metadata
-        );
-
-        if (!success) {
-          return response
-            .status(500)
-            .json({ success: false, error: reason, documents })
-            .end();
-        }
-
-        Collector.log(
-          `Document ${originalname} uploaded processed and successfully. It is now available in documents.`
-        );
-        await EventLogs.logEvent("api_document_uploaded", {
-          documentName: originalname,
-        });
-
-        if (!!addToWorkspaces)
-          await Document.api.uploadToWorkspace(
-            addToWorkspaces,
-            documents?.[0].location
+          const processed = await Collector.processDocument(
+            originalname,
+            metadata
           );
-        response.status(200).json({ success: true, error: null, documents });
-      } catch (e) {
-        console.error(e.message, e);
-        response.sendStatus(500).end();
+          if (!processed)
+            return response.status(422).json({
+              success: false,
+              error: "No document returned from collector.",
+            });
+          const { success, reason, documents } = processed;
+
+          if (!success) {
+            return response
+              .status(500)
+              .json({ success: false, error: reason, documents })
+              .end();
+          }
+
+          Collector.log(
+            `Document ${originalname} uploaded processed and successfully. It is now available in documents.`
+          );
+          await EventLogs.logEvent("api_document_uploaded", {
+            documentName: originalname,
+          });
+
+          if (!!addToWorkspaces)
+            await Document.api.uploadToWorkspace(
+              addToWorkspaces,
+              documents?.[0].location
+            );
+          response.status(200).json({ success: true, error: null, documents });
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.post(
     "/v1/document/upload/:folderName",
     [validApiKey, handleAPIFileUpload, validateWorkspaceSlugQuery],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z
+          .object({
+            metadata: z
+              .union([z.string(), z.record(z.string(), z.unknown())])
+              .optional(),
+            addToWorkspaces: z.string().optional(),
+          })
+          .default({}),
+        params: z.object({ folderName: z.string().min(1) }),
+      },
+      async (
+        { raw: request, body: parsedBody, params: routeParams },
+        response
+      ) => {
+        /*
       #swagger.tags = ['Documents']
       #swagger.description = 'Upload a new file to a specific folder in AnythingLLM to be parsed and prepared for embedding. If the folder does not exist, it will be created.'
       #swagger.parameters['folderName'] = {
@@ -258,103 +303,127 @@ function apiDocumentEndpoints(app) {
         }
       }
       */
-      try {
-        const { originalname } = request.file;
-        const { addToWorkspaces = "", metadata: _metadata = {} } =
-          reqBody(request);
-        const metadata =
-          typeof _metadata === "string"
-            ? safeJsonParse(_metadata, {})
-            : _metadata;
+        try {
+          if (!request.file)
+            return response
+              .status(400)
+              .json({ success: false, error: "No file provided." });
+          const { originalname } = request.file;
+          const { addToWorkspaces = "", metadata: _metadata = {} } = parsedBody;
+          const metadata =
+            typeof _metadata === "string"
+              ? parseJsonObject(_metadata)
+              : _metadata;
 
-        let folder = request.params?.folderName || "custom-documents";
-        folder = normalizePath(folder);
-        const targetFolderPath = path.join(documentsPath, folder);
+          let folder = routeParams?.folderName || "custom-documents";
+          folder = normalizePath(folder);
+          const targetFolderPath = path.join(documentsPath, folder);
 
-        if (
-          !isWithin(path.resolve(documentsPath), path.resolve(targetFolderPath))
-        )
-          throw new Error("Invalid folder name");
-        if (!fs.existsSync(targetFolderPath))
-          fs.mkdirSync(targetFolderPath, { recursive: true });
-
-        const Collector = new CollectorApi();
-        const processingOnline = await Collector.online();
-        if (!processingOnline) {
-          return response
-            .status(500)
-            .json({
-              success: false,
-              error: `Document processing API is not online. Document ${originalname} will not be processed automatically.`,
-            })
-            .end();
-        }
-
-        // Process the uploaded document with metadata
-        const { success, reason, documents } = await Collector.processDocument(
-          originalname,
-          metadata
-        );
-        if (!success) {
-          return response
-            .status(500)
-            .json({ success: false, error: reason, documents })
-            .end();
-        }
-
-        // For each processed document, check if it is already in the desired folder.
-        // If not, move it using similar logic as in the move-files endpoint.
-        for (const doc of documents) {
-          const currentFolder = path.dirname(doc.location);
-          if (currentFolder !== folder) {
-            const sourcePath = path.join(
-              documentsPath,
-              normalizePath(doc.location)
-            );
-            const destinationPath = path.join(
-              targetFolderPath,
-              path.basename(doc.location)
-            );
-
-            if (
-              !isWithin(documentsPath, sourcePath) ||
-              !isWithin(documentsPath, destinationPath)
+          if (
+            !isWithin(
+              path.resolve(documentsPath),
+              path.resolve(targetFolderPath)
             )
-              throw new Error("Invalid file location");
+          )
+            throw new Error("Invalid folder name");
+          if (!fs.existsSync(targetFolderPath))
+            fs.mkdirSync(targetFolderPath, { recursive: true });
 
-            fs.renameSync(sourcePath, destinationPath);
-            doc.location = path.join(folder, path.basename(doc.location));
-            doc.name = path.basename(doc.location);
+          const Collector = new CollectorApi();
+          const processingOnline = await Collector.online();
+          if (!processingOnline) {
+            return response
+              .status(500)
+              .json({
+                success: false,
+                error: `Document processing API is not online. Document ${originalname} will not be processed automatically.`,
+              })
+              .end();
           }
-        }
 
-        Collector.log(
-          `Document ${originalname} uploaded, processed, and moved to folder ${folder} successfully.`
-        );
-
-        await EventLogs.logEvent("api_document_uploaded", {
-          documentName: originalname,
-          folder,
-        });
-
-        if (!!addToWorkspaces)
-          await Document.api.uploadToWorkspace(
-            addToWorkspaces,
-            documents?.[0].location
+          // Process the uploaded document with metadata
+          const processed = await Collector.processDocument(
+            originalname,
+            metadata
           );
-        response.status(200).json({ success: true, error: null, documents });
-      } catch (e) {
-        console.error(e.message, e);
-        response.sendStatus(500).end();
+          if (!processed)
+            return response.status(422).json({
+              success: false,
+              error: "No document returned from collector.",
+            });
+          const { success, reason, documents } = processed;
+          if (!success) {
+            return response
+              .status(500)
+              .json({ success: false, error: reason, documents })
+              .end();
+          }
+
+          // For each processed document, check if it is already in the desired folder.
+          // If not, move it using similar logic as in the move-files endpoint.
+          for (const doc of documents) {
+            const currentFolder = path.dirname(doc.location);
+            if (currentFolder !== folder) {
+              const sourcePath = path.join(
+                documentsPath,
+                normalizePath(doc.location)
+              );
+              const destinationPath = path.join(
+                targetFolderPath,
+                path.basename(doc.location)
+              );
+
+              if (
+                !isWithin(documentsPath, sourcePath) ||
+                !isWithin(documentsPath, destinationPath)
+              )
+                throw new Error("Invalid file location");
+
+              fs.renameSync(sourcePath, destinationPath);
+              doc.location = path.join(folder, path.basename(doc.location));
+              Object.assign(doc, { name: path.basename(doc.location) });
+            }
+          }
+
+          Collector.log(
+            `Document ${originalname} uploaded, processed, and moved to folder ${folder} successfully.`
+          );
+
+          await EventLogs.logEvent("api_document_uploaded", {
+            documentName: originalname,
+            folder,
+          });
+
+          if (!!addToWorkspaces)
+            await Document.api.uploadToWorkspace(
+              addToWorkspaces,
+              documents?.[0].location
+            );
+          response.status(200).json({ success: true, error: null, documents });
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.post(
     "/v1/document/upload-link",
     [validApiKey, validateWorkspaceSlugQuery],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z.object({
+          link: z.string(),
+          scraperHeaders: z.record(z.string(), z.string()).optional(),
+          metadata: z
+            .union([z.string(), z.record(z.string(), z.unknown())])
+            .optional(),
+          addToWorkspaces: z.string().optional(),
+        }),
+      },
+      async ({ body: parsedBody }, response) => {
+        /*
     #swagger.tags = ['Documents']
     #swagger.description = 'Upload a valid URL for AnythingLLM to scrape and prepare for embedding. Optionally, specify a comma-separated list of workspace slugs to embed the document into post-upload.'
     #swagger.requestBody = {
@@ -417,67 +486,84 @@ function apiDocumentEndpoints(app) {
       }
     }
     */
-      try {
-        const Collector = new CollectorApi();
-        const {
-          link,
-          addToWorkspaces = "",
-          scraperHeaders = {},
-          metadata: _metadata = {},
-        } = reqBody(request);
-        const metadata =
-          typeof _metadata === "string"
-            ? safeJsonParse(_metadata, {})
-            : _metadata;
-        const processingOnline = await Collector.online();
+        try {
+          const Collector = new CollectorApi();
+          const {
+            link,
+            addToWorkspaces = "",
+            scraperHeaders = {},
+            metadata: _metadata = {},
+          } = parsedBody;
+          const metadata =
+            typeof _metadata === "string"
+              ? parseJsonObject(_metadata)
+              : _metadata;
+          const processingOnline = await Collector.online();
 
-        if (!processingOnline) {
-          return response
-            .status(500)
-            .json({
-              success: false,
-              error: `Document processing API is not online. Link ${link} will not be processed automatically.`,
-            })
-            .end();
-        }
+          if (!processingOnline) {
+            return response
+              .status(500)
+              .json({
+                success: false,
+                error: `Document processing API is not online. Link ${link} will not be processed automatically.`,
+              })
+              .end();
+          }
 
-        const { success, reason, documents } = await Collector.processLink(
-          link,
-          scraperHeaders,
-          metadata
-        );
-        if (!success) {
-          return response
-            .status(500)
-            .json({ success: false, error: reason, documents })
-            .end();
-        }
-
-        Collector.log(
-          `Link ${link} uploaded processed and successfully. It is now available in documents.`
-        );
-        await EventLogs.logEvent("api_link_uploaded", {
-          link,
-        });
-
-        if (!!addToWorkspaces)
-          await Document.api.uploadToWorkspace(
-            addToWorkspaces,
-            documents?.[0].location
+          const processed = await Collector.processLink(
+            link,
+            scraperHeaders,
+            metadata
           );
-        response.status(200).json({ success: true, error: null, documents });
-      } catch (e) {
-        console.error(e.message, e);
-        response.sendStatus(500).end();
+          if (!processed)
+            return response.status(422).json({
+              success: false,
+              error: "No document returned from collector.",
+            });
+          const { success, reason, documents } = processed;
+          if (!success) {
+            return response
+              .status(500)
+              .json({ success: false, error: reason, documents })
+              .end();
+          }
+
+          Collector.log(
+            `Link ${link} uploaded processed and successfully. It is now available in documents.`
+          );
+          await EventLogs.logEvent("api_link_uploaded", {
+            link,
+          });
+
+          if (!!addToWorkspaces)
+            await Document.api.uploadToWorkspace(
+              addToWorkspaces,
+              documents?.[0].location
+            );
+          response.status(200).json({ success: true, error: null, documents });
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.post(
     "/v1/document/raw-text",
     [validApiKey, validateWorkspaceSlugQuery],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z.object({
+          textContent: z.string(),
+          metadata: z
+            .union([z.string(), z.record(z.string(), z.unknown())])
+            .optional(),
+          addToWorkspaces: z.string().optional(),
+        }),
+      },
+      async ({ body: parsedBody }, response) => {
+        /*
      #swagger.tags = ['Documents']
      #swagger.description = 'Upload a file by specifying its raw text content and metadata values without having to upload a file.'
      #swagger.requestBody = {
@@ -536,88 +622,98 @@ function apiDocumentEndpoints(app) {
        }
      }
      */
-      try {
-        const Collector = new CollectorApi();
-        const requiredMetadata = ["title"];
-        const {
-          textContent,
-          metadata: _metadata = {},
-          addToWorkspaces = "",
-        } = reqBody(request);
-        const metadata =
-          typeof _metadata === "string"
-            ? safeJsonParse(_metadata, {})
-            : _metadata;
-        const processingOnline = await Collector.online();
+        try {
+          const Collector = new CollectorApi();
+          const requiredMetadata = ["title"];
+          const {
+            textContent,
+            metadata: _metadata = {},
+            addToWorkspaces = "",
+          } = parsedBody;
+          const metadata =
+            typeof _metadata === "string"
+              ? parseJsonObject(_metadata)
+              : _metadata;
+          const processingOnline = await Collector.online();
 
-        if (!processingOnline) {
-          return response
-            .status(500)
-            .json({
-              success: false,
-              error: `Document processing API is not online. Request will not be processed.`,
-            })
-            .end();
-        }
+          if (!processingOnline) {
+            return response
+              .status(500)
+              .json({
+                success: false,
+                error: `Document processing API is not online. Request will not be processed.`,
+              })
+              .end();
+          }
 
-        if (
-          !requiredMetadata.every(
-            (reqKey) =>
-              Object.keys(metadata).includes(reqKey) && !!metadata[reqKey]
-          )
-        ) {
-          return response
-            .status(422)
-            .json({
-              success: false,
-              error: `You are missing required metadata key:value pairs in your request. Required metadata key:values are ${requiredMetadata
-                .map((v) => `'${v}'`)
-                .join(", ")}`,
-            })
-            .end();
-        }
+          if (
+            !requiredMetadata.every(
+              (reqKey) =>
+                Object.keys(metadata).includes(reqKey) && !!metadata[reqKey]
+            )
+          ) {
+            return response
+              .status(422)
+              .json({
+                success: false,
+                error: `You are missing required metadata key:value pairs in your request. Required metadata key:values are ${requiredMetadata
+                  .map((v) => `'${v}'`)
+                  .join(", ")}`,
+              })
+              .end();
+          }
 
-        if (!textContent || textContent?.length === 0) {
-          return response
-            .status(422)
-            .json({
-              success: false,
-              error: `The 'textContent' key cannot have an empty value.`,
-            })
-            .end();
-        }
+          if (!textContent || textContent?.length === 0) {
+            return response
+              .status(422)
+              .json({
+                success: false,
+                error: `The 'textContent' key cannot have an empty value.`,
+              })
+              .end();
+          }
 
-        const { success, reason, documents } = await Collector.processRawText(
-          textContent,
-          metadata
-        );
-        if (!success) {
-          return response
-            .status(500)
-            .json({ success: false, error: reason, documents })
-            .end();
-        }
-
-        Collector.log(
-          `Document created successfully. It is now available in documents.`
-        );
-        await EventLogs.logEvent("api_raw_document_uploaded");
-
-        if (!!addToWorkspaces)
-          await Document.api.uploadToWorkspace(
-            addToWorkspaces,
-            documents?.[0].location
+          const processed = await Collector.processRawText(
+            textContent,
+            metadata
           );
-        response.status(200).json({ success: true, error: null, documents });
-      } catch (e) {
-        console.error(e.message, e);
-        response.sendStatus(500).end();
+          if (!processed)
+            return response.status(422).json({
+              success: false,
+              error: "No document returned from collector.",
+            });
+          const { success, reason, documents } = processed;
+          if (!success) {
+            return response
+              .status(500)
+              .json({ success: false, error: reason, documents })
+              .end();
+          }
+
+          Collector.log(
+            `Document created successfully. It is now available in documents.`
+          );
+          await EventLogs.logEvent("api_raw_document_uploaded");
+
+          if (!!addToWorkspaces)
+            await Document.api.uploadToWorkspace(
+              addToWorkspaces,
+              documents?.[0].location
+            );
+          response.status(200).json({ success: true, error: null, documents });
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
-  app.get("/v1/documents", [validApiKey], async (_, response) => {
-    /*
+  app.get(
+    "/v1/documents",
+    [validApiKey],
+    async (_: Request, response: Response) => {
+      /*
     #swagger.tags = ['Documents']
     #swagger.description = 'List of all locally-stored documents in instance'
     #swagger.responses[200] = {
@@ -651,19 +747,20 @@ function apiDocumentEndpoints(app) {
       }
     }
     */
-    try {
-      const localFiles = await viewLocalFiles();
-      response.status(200).json({ localFiles });
-    } catch (e) {
-      console.error(e.message, e);
-      response.sendStatus(500).end();
+      try {
+        const localFiles = await viewLocalFiles();
+        response.status(200).json({ localFiles });
+      } catch (e) {
+        console.error(errorMessage(e), e);
+        response.sendStatus(500).end();
+      }
     }
-  });
+  );
 
   app.get(
     "/v1/documents/folder/:folderName",
     [validApiKey],
-    async (request, response) => {
+    async (request: Request, response: Response) => {
       /*
     #swagger.tags = ['Documents']
     #swagger.description = 'Get all documents stored in a specific folder.'
@@ -718,7 +815,7 @@ function apiDocumentEndpoints(app) {
           error: result.error,
         });
       } catch (e) {
-        console.error(e.message, e);
+        console.error(errorMessage(e), e);
         response.sendStatus(500).end();
       }
     }
@@ -727,7 +824,7 @@ function apiDocumentEndpoints(app) {
   app.get(
     "/v1/document/accepted-file-types",
     [validApiKey],
-    async (_, response) => {
+    async (_: Request, response: Response) => {
       /*
     #swagger.tags = ['Documents']
     #swagger.description = 'Check available filetypes and MIMEs that can be uploaded.'
@@ -775,7 +872,7 @@ function apiDocumentEndpoints(app) {
 
         response.status(200).json({ types });
       } catch (e) {
-        console.error(e.message, e);
+        console.error(errorMessage(e), e);
         response.sendStatus(500).end();
       }
     }
@@ -784,7 +881,7 @@ function apiDocumentEndpoints(app) {
   app.get(
     "/v1/document/metadata-schema",
     [validApiKey],
-    async (_, response) => {
+    async (_: Request, response: Response) => {
       /*
     #swagger.tags = ['Documents']
     #swagger.description = 'Get the known available metadata schema for when doing a raw-text upload and the acceptable type of value for each key.'
@@ -825,7 +922,7 @@ function apiDocumentEndpoints(app) {
           },
         });
       } catch (e) {
-        console.error(e.message, e);
+        console.error(errorMessage(e), e);
         response.sendStatus(500).end();
       }
     }
@@ -833,8 +930,11 @@ function apiDocumentEndpoints(app) {
 
   // Be careful and place as last route to prevent override of the other /document/ GET
   // endpoints!
-  app.get("/v1/document/:docName", [validApiKey], async (request, response) => {
-    /*
+  app.get(
+    "/v1/document/:docName",
+    [validApiKey],
+    async (request: Request, response: Response) => {
+      /*
     #swagger.tags = ['Documents']
     #swagger.description = 'Get a single document by its unique AnythingLLM document name'
     #swagger.parameters['docName'] = {
@@ -874,25 +974,28 @@ function apiDocumentEndpoints(app) {
       }
     }
     */
-    try {
-      const { docName } = request.params;
-      const document = await findDocumentInDocuments(docName);
-      if (!document) {
-        response.sendStatus(404).end();
-        return;
+      try {
+        const { docName } = request.params;
+        const document = await findDocumentInDocuments(docName);
+        if (!document) {
+          response.sendStatus(404).end();
+          return;
+        }
+        response.status(200).json({ document });
+      } catch (e) {
+        console.error(errorMessage(e), e);
+        response.sendStatus(500).end();
       }
-      response.status(200).json({ document });
-    } catch (e) {
-      console.error(e.message, e);
-      response.sendStatus(500).end();
     }
-  });
+  );
 
   app.post(
     "/v1/document/create-folder",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      { body: z.object({ name: z.string() }) },
+      async ({ body: parsedBody }, response) => {
+        /*
       #swagger.tags = ['Documents']
       #swagger.description = 'Create a new folder inside the documents storage directory.'
       #swagger.requestBody = {
@@ -928,37 +1031,40 @@ function apiDocumentEndpoints(app) {
         }
       }
       */
-      try {
-        const { name } = reqBody(request);
-        const storagePath = path.join(documentsPath, normalizePath(name));
-        if (!isWithin(path.resolve(documentsPath), path.resolve(storagePath)))
-          throw new Error("Invalid path name");
+        try {
+          const { name } = parsedBody;
+          const storagePath = path.join(documentsPath, normalizePath(name));
+          if (!isWithin(path.resolve(documentsPath), path.resolve(storagePath)))
+            throw new Error("Invalid path name");
 
-        if (fs.existsSync(storagePath)) {
+          if (fs.existsSync(storagePath)) {
+            response.status(500).json({
+              success: false,
+              message: "Folder by that name already exists",
+            });
+            return;
+          }
+
+          fs.mkdirSync(storagePath, { recursive: true });
+          response.status(200).json({ success: true, message: null });
+        } catch (e) {
+          console.error(e);
           response.status(500).json({
             success: false,
-            message: "Folder by that name already exists",
+            message: `Failed to create folder: ${errorMessage(e)}`,
           });
-          return;
         }
-
-        fs.mkdirSync(storagePath, { recursive: true });
-        response.status(200).json({ success: true, message: null });
-      } catch (e) {
-        console.error(e);
-        response.status(500).json({
-          success: false,
-          message: `Failed to create folder: ${e.message}`,
-        });
       }
-    }
+    )
   );
 
   app.delete(
     "/v1/document/remove-folder",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      { body: z.object({ name: z.string() }) },
+      async ({ body: parsedBody }, response) => {
+        /*
       #swagger.tags = ['Documents']
       #swagger.description = 'Remove a folder and all its contents from the documents storage directory.'
       #swagger.requestBody = {
@@ -997,27 +1103,34 @@ function apiDocumentEndpoints(app) {
         }
       }
       */
-      try {
-        const { name } = reqBody(request);
-        await purgeFolder(name);
-        response
-          .status(200)
-          .json({ success: true, message: "Folder removed successfully" });
-      } catch (e) {
-        console.error(e);
-        response.status(500).json({
-          success: false,
-          message: `Failed to remove folder: ${e.message}`,
-        });
+        try {
+          const { name } = parsedBody;
+          await purgeFolder(name);
+          response
+            .status(200)
+            .json({ success: true, message: "Folder removed successfully" });
+        } catch (e) {
+          console.error(e);
+          response.status(500).json({
+            success: false,
+            message: `Failed to remove folder: ${errorMessage(e)}`,
+          });
+        }
       }
-    }
+    )
   );
 
   app.post(
     "/v1/document/move-files",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z.object({
+          files: z.array(z.object({ from: z.string(), to: z.string() })),
+        }),
+      },
+      async ({ body: parsedBody }, response) => {
+        /*
       #swagger.tags = ['Documents']
       #swagger.description = 'Move files within the documents storage directory.'
       #swagger.requestBody = {
@@ -1058,68 +1171,70 @@ function apiDocumentEndpoints(app) {
         }
       }
       */
-      try {
-        const { files } = reqBody(request);
-        const docpaths = files.map(({ from }) => from);
-        const documents = await Document.where({ docpath: { in: docpaths } });
-        const embeddedFiles = documents.map((doc) => doc.docpath);
-        const moveableFiles = files.filter(
-          ({ from }) => !embeddedFiles.includes(from)
-        );
-        const movePromises = moveableFiles.map(({ from, to }) => {
-          const sourcePath = path.join(documentsPath, normalizePath(from));
-          const destinationPath = path.join(documentsPath, normalizePath(to));
-          return new Promise((resolve, reject) => {
-            if (
-              !isWithin(documentsPath, sourcePath) ||
-              !isWithin(documentsPath, destinationPath)
-            )
-              return reject("Invalid file location");
+        try {
+          const { files } = parsedBody;
+          const docpaths = files.map(({ from }) => from);
+          const documents = await Document.where({ docpath: { in: docpaths } });
+          const embeddedFiles = documents.map((doc) => doc.docpath);
+          const moveableFiles = files.filter(
+            ({ from }) => !embeddedFiles.includes(from)
+          );
+          const movePromises = moveableFiles.map(({ from, to }) => {
+            const sourcePath = path.join(documentsPath, normalizePath(from));
+            const destinationPath = path.join(documentsPath, normalizePath(to));
+            return new Promise<void>((resolve, reject) => {
+              if (
+                !isWithin(documentsPath, sourcePath) ||
+                !isWithin(documentsPath, destinationPath)
+              )
+                return reject("Invalid file location");
 
-            fs.rename(sourcePath, destinationPath, (err) => {
-              if (err) {
-                console.error(`Error moving file ${from} to ${to}:`, err);
-                reject(err);
-              } else {
-                resolve();
-              }
+              fs.rename(sourcePath, destinationPath, (err) => {
+                if (err) {
+                  console.error(`Error moving file ${from} to ${to}:`, err);
+                  reject(err);
+                } else {
+                  resolve();
+                }
+              });
             });
           });
-        });
-        Promise.all(movePromises)
-          .then(() => {
-            const unmovableCount = files.length - moveableFiles.length;
-            if (unmovableCount > 0) {
-              response.status(200).json({
-                success: true,
-                message: `${unmovableCount}/${files.length} files not moved. Unembed them from all workspaces.`,
+          Promise.all(movePromises)
+            .then(() => {
+              const unmovableCount = files.length - moveableFiles.length;
+              if (unmovableCount > 0) {
+                response.status(200).json({
+                  success: true,
+                  message: `${unmovableCount}/${files.length} files not moved. Unembed them from all workspaces.`,
+                });
+              } else {
+                response.status(200).json({
+                  success: true,
+                  message: null,
+                });
+              }
+            })
+            .catch((err) => {
+              console.error("Error moving files:", err);
+              response.status(500).json({
+                success: false,
+                message: "Failed to move some files.",
               });
-            } else {
-              response.status(200).json({
-                success: true,
-                message: null,
-              });
-            }
-          })
-          .catch((err) => {
-            console.error("Error moving files:", err);
-            response
-              .status(500)
-              .json({ success: false, message: "Failed to move some files." });
-          });
-      } catch (e) {
-        console.error(e);
-        response
-          .status(500)
-          .json({ success: false, message: "Failed to move files." });
+            });
+        } catch (e) {
+          console.error(e);
+          response
+            .status(500)
+            .json({ success: false, message: "Failed to move files." });
+        }
       }
-    }
+    )
   );
 
   app.get(
     "/v1/document/generated-files/:filename",
     [validApiKey],
-    async (request, response) => {
+    async (request: Request, response: Response) => {
       /*
       #swagger.tags = ['Documents']
       #swagger.description = 'Download a file generated by an agent skill (e.g., PDF, DOCX, XLSX, PPTX). The filename is returned in the `outputs` array of a chat response when an agent generates a file. Use the `storageFilename` value from that response to download the file.'
@@ -1199,7 +1314,7 @@ function apiDocumentEndpoints(app) {
       } catch (error) {
         console.error(
           "[document/generated-files] Download error:",
-          error.message
+          errorMessage(error)
         );
         return response.status(500).json({ error: "Failed to download file" });
       }
@@ -1207,4 +1322,4 @@ function apiDocumentEndpoints(app) {
   );
 }
 
-module.exports = { apiDocumentEndpoints };
+export { apiDocumentEndpoints };

@@ -1,5 +1,4 @@
 import type { Response } from "express";
-import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import {
   messageDelta,
   type AgentSubmission,
@@ -11,8 +10,8 @@ type ChatOptions = Pick<
   AgentSubmission,
   "workspace" | "attachments" | "prompt"
 > & {
-  history: ChatCompletionMessageParam[];
-  systemPrompt?: ChatCompletionMessageParam["content"];
+  history: { role: string; content?: unknown }[];
+  systemPrompt?: unknown;
   temperature?: number;
 };
 

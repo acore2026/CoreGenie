@@ -1,19 +1,22 @@
-const { EventLogs } = require("../../../models/eventLogs.ts");
-const { SystemSettings } = require("../../../models/systemSettings.ts");
-const { purgeDocument } = require("../../../utils/files/purgeDocument.ts");
-const { getVectorDbClass } = require("../../../utils/helpers/index.ts");
-const {
+import { z } from "zod";
+import { typedHandler } from "../../../utils/http/typedHandler.ts";
+import { errorMessage } from "../../../utils/errors/message.ts";
+import type { Router, Request, Response } from "express";
+import { EventLogs } from "../../../models/eventLogs.ts";
+import { SystemSettings } from "../../../models/systemSettings.ts";
+import { purgeDocument } from "../../../utils/files/purgeDocument.ts";
+import { getVectorDbClass } from "../../../utils/helpers/index.ts";
+import {
   exportChatsAsType,
   validExportTypes,
-} = require("../../../utils/helpers/chat/convertTo.ts");
-const { dumpENV, updateENV } = require("../../../utils/helpers/updateENV.ts");
-const { reqBody } = require("../../../utils/http/index.ts");
-const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
+} from "../../../utils/helpers/chat/convertTo.ts";
+import { dumpENV, updateENV } from "../../../utils/helpers/updateENV.ts";
+import { validApiKey } from "../../../utils/middleware/validApiKey.ts";
 
-function apiSystemEndpoints(app) {
+function apiSystemEndpoints(app: Router) {
   if (!app) return;
 
-  app.get("/v1/system/env-dump", async (_, response) => {
+  app.get("/v1/system/env-dump", async (_: Request, response: Response) => {
     /*
    #swagger.tags = ['System Settings']
    #swagger.description = 'Dump all settings to file storage'
@@ -29,13 +32,16 @@ function apiSystemEndpoints(app) {
       dumpENV();
       response.sendStatus(200).end();
     } catch (e) {
-      console.error(e.message, e);
+      console.error(errorMessage(e), e);
       response.sendStatus(500).end();
     }
   });
 
-  app.get("/v1/system", [validApiKey], async (_, response) => {
-    /*
+  app.get(
+    "/v1/system",
+    [validApiKey],
+    async (_: Request, response: Response) => {
+      /*
     #swagger.tags = ['System Settings']
     #swagger.description = 'Get all current system settings that are defined.'
     #swagger.responses[200] = {
@@ -62,17 +68,21 @@ function apiSystemEndpoints(app) {
       }
     }
     */
-    try {
-      const settings = await SystemSettings.currentSettings();
-      response.status(200).json({ settings });
-    } catch (e) {
-      console.error(e.message, e);
-      response.sendStatus(500).end();
+      try {
+        const settings = await SystemSettings.currentSettings();
+        response.status(200).json({ settings });
+      } catch (e) {
+        console.error(errorMessage(e), e);
+        response.sendStatus(500).end();
+      }
     }
-  });
+  );
 
-  app.get("/v1/system/vector-count", [validApiKey], async (_, response) => {
-    /*
+  app.get(
+    "/v1/system/vector-count",
+    [validApiKey],
+    async (_: Request, response: Response) => {
+      /*
     #swagger.tags = ['System Settings']
     #swagger.description = 'Number of all vectors in connected vector database'
     #swagger.responses[200] = {
@@ -93,21 +103,29 @@ function apiSystemEndpoints(app) {
       }
     }
     */
-    try {
-      const VectorDb = getVectorDbClass();
-      const vectorCount = await VectorDb.totalVectors();
-      response.status(200).json({ vectorCount });
-    } catch (e) {
-      console.error(e.message, e);
-      response.sendStatus(500).end();
+      try {
+        const VectorDb = getVectorDbClass();
+        const vectorCount = await VectorDb.totalVectors();
+        response.status(200).json({ vectorCount });
+      } catch (e) {
+        console.error(errorMessage(e), e);
+        response.sendStatus(500).end();
+      }
     }
-  });
+  );
 
   app.post(
     "/v1/system/update-env",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z.record(
+          z.string(),
+          z.union([z.string(), z.boolean(), z.number()]).transform(String)
+        ),
+      },
+      async ({ body: parsedBody }, response) => {
+        /*
       #swagger.tags = ['System Settings']
       #swagger.description = 'Update a system setting or preference.'
       #swagger.requestBody = {
@@ -141,21 +159,22 @@ function apiSystemEndpoints(app) {
         }
       }
       */
-      try {
-        const body = reqBody(request);
-        const { newValues, error } = await updateENV(body);
-        response.status(200).json({ newValues, error });
-      } catch (e) {
-        console.error(e.message, e);
-        response.sendStatus(500).end();
+        try {
+          const body = parsedBody;
+          const { newValues, error } = await updateENV(body);
+          response.status(200).json({ newValues, error });
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.get(
     "/v1/system/export-chats",
     [validApiKey],
-    async (request, response) => {
+    async (request: Request, response: Response) => {
       /*
     #swagger.tags = ['System Settings']
     #swagger.description = 'Export all of the chats from the system in a known format. Output depends on the type sent. Will be send with the correct header for the output.'
@@ -192,7 +211,7 @@ function apiSystemEndpoints(app) {
     */
       try {
         const { type = "jsonl" } = request.query;
-        if (!validExportTypes.includes(type)) {
+        if (typeof type !== "string" || !validExportTypes.includes(type)) {
           response.status(400).json({
             message: `Invalid export type: ${type}. Must be one of ${validExportTypes.join(", ")}`,
           });
@@ -209,7 +228,7 @@ function apiSystemEndpoints(app) {
         response.setHeader("Content-Type", contentType);
         response.status(200).send(data);
       } catch (e) {
-        console.error(e.message, e);
+        console.error(errorMessage(e), e);
         response.sendStatus(500).end();
       }
     }
@@ -217,8 +236,10 @@ function apiSystemEndpoints(app) {
   app.delete(
     "/v1/system/remove-documents",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      { body: z.object({ names: z.array(z.string()) }) },
+      async ({ body: parsedBody }, response) => {
+        /*
       #swagger.tags = ['System Settings']
       #swagger.description = 'Permanently remove documents from the system.'
       #swagger.requestBody = {
@@ -267,19 +288,20 @@ function apiSystemEndpoints(app) {
         description: 'Internal Server Error'
       }
       */
-      try {
-        const { names } = reqBody(request);
-        for await (const name of names) await purgeDocument(name);
-        response
-          .status(200)
-          .json({ success: true, message: "Documents removed successfully" })
-          .end();
-      } catch (e) {
-        console.error(e.message, e);
-        response.sendStatus(500).end();
+        try {
+          const { names } = parsedBody;
+          for (const name of names) await purgeDocument(name);
+          response
+            .status(200)
+            .json({ success: true, message: "Documents removed successfully" })
+            .end();
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 }
 
-module.exports = { apiSystemEndpoints };
+export { apiSystemEndpoints };

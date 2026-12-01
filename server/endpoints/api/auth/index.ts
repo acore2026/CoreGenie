@@ -1,9 +1,10 @@
-const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
+import type { Router, Request, Response } from "express";
+import { validApiKey } from "../../../utils/middleware/validApiKey.ts";
 
-function apiAuthEndpoints(app) {
+function apiAuthEndpoints(app: Router) {
   if (!app) return;
 
-  app.get("/v1/auth", [validApiKey], (_, response) => {
+  app.get("/v1/auth", [validApiKey], (_: Request, response: Response) => {
     /* 
     #swagger.tags = ['Authentication']
     #swagger.description = 'Verify the attached Authentication header contains a valid API token.'
@@ -30,4 +31,4 @@ function apiAuthEndpoints(app) {
   });
 }
 
-module.exports = { apiAuthEndpoints };
+export { apiAuthEndpoints };

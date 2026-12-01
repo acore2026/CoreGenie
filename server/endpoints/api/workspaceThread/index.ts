@@ -1,26 +1,40 @@
-const { v4: uuidv4 } = require("uuid");
-const { WorkspaceThread } = require("../../../models/workspaceThread.ts");
-const { Workspace } = require("../../../models/workspace.ts");
-const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
-const { reqBody } = require("../../../utils/http/index.ts");
-const { VALID_CHAT_MODE } = require("../../../utils/chats/stream.ts");
-const { EventLogs } = require("../../../models/eventLogs.ts");
-const {
+import { z } from "zod";
+import { typedHandler } from "../../../utils/http/typedHandler.ts";
+import { errorMessage } from "../../../utils/errors/message.ts";
+import type { Router, Request, Response } from "express";
+import { v4 as uuidv4 } from "uuid";
+import { WorkspaceThread } from "../../../models/workspaceThread.ts";
+import { Workspace } from "../../../models/workspace.ts";
+import { validApiKey } from "../../../utils/middleware/validApiKey.ts";
+import { VALID_CHAT_MODE } from "../../../utils/chats/stream.ts";
+import { EventLogs } from "../../../models/eventLogs.ts";
+import {
   writeResponseChunk,
   convertToChatHistory,
-} = require("../../../utils/helpers/chat/responses.ts");
-const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
-const { User } = require("../../../models/user.ts");
-const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler.ts");
+} from "../../../utils/helpers/chat/responses.ts";
+import { WorkspaceChats } from "../../../models/workspaceChats.ts";
+import { User } from "../../../models/user.ts";
+import { ApiChatHandler } from "../../../utils/chats/apiChatHandler.ts";
 
-function apiWorkspaceThreadEndpoints(app) {
+function apiWorkspaceThreadEndpoints(app: Router) {
   if (!app) return;
 
   app.post(
     "/v1/workspace/:slug/thread/new",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z
+          .object({
+            userId: z.coerce.number().int().positive().nullish(),
+            name: z.string().nullish(),
+            slug: z.string().nullish(),
+          })
+          .default({}),
+        params: z.object({ slug: z.string().min(1) }),
+      },
+      async ({ body: parsedBody, params: routeParams }, response) => {
+        /*
       #swagger.tags = ['Workspace Threads']
       #swagger.description = 'Create a new workspace thread'
       #swagger.parameters['slug'] = {
@@ -67,43 +81,52 @@ function apiWorkspaceThreadEndpoints(app) {
         }
       }
       */
-      try {
-        const wslug = request.params.slug;
-        let { userId = null, name = null, slug = null } = reqBody(request);
-        const workspace = await Workspace.get({ slug: String(wslug) });
+        try {
+          const wslug = routeParams.slug;
+          let { userId = null, name = null, slug = null } = parsedBody;
+          const workspace = await Workspace.get({ slug: String(wslug) });
 
-        if (!workspace) {
-          response.sendStatus(400).end();
-          return;
+          if (!workspace) {
+            response.sendStatus(400).end();
+            return;
+          }
+
+          // If the system is not multi-user and you pass in a userId
+          // it needs to be nullified as no users exist. This can still fail validation
+          // as we don't check if the userID is valid.
+          if (!response.locals.multiUserMode && !!userId) userId = null;
+
+          const { thread, message } = await WorkspaceThread.new(
+            workspace,
+            userId ? Number(userId) : null,
+            { name: name ?? undefined, slug: slug ?? undefined }
+          );
+
+          await EventLogs.logEvent("api_workspace_thread_created", {
+            workspaceName: workspace?.name || "Unknown Workspace",
+          });
+          response.status(200).json({ thread, message });
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.sendStatus(500).end();
         }
-
-        // If the system is not multi-user and you pass in a userId
-        // it needs to be nullified as no users exist. This can still fail validation
-        // as we don't check if the userID is valid.
-        if (!response.locals.multiUserMode && !!userId) userId = null;
-
-        const { thread, message } = await WorkspaceThread.new(
-          workspace,
-          userId ? Number(userId) : null,
-          { name, slug }
-        );
-
-        await EventLogs.logEvent("api_workspace_thread_created", {
-          workspaceName: workspace?.name || "Unknown Workspace",
-        });
-        response.status(200).json({ thread, message });
-      } catch (e) {
-        console.error(e.message, e);
-        response.sendStatus(500).end();
       }
-    }
+    )
   );
 
   app.post(
     "/v1/workspace/:slug/thread/:threadSlug/update",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z.object({ name: z.string() }),
+        params: z.object({
+          slug: z.string().min(1),
+          threadSlug: z.string().min(1),
+        }),
+      },
+      async ({ body: parsedBody, params: routeParams }, response) => {
+        /*
       #swagger.tags = ['Workspace Threads']
       #swagger.description = 'Update thread name by its unique slug.'
       #swagger.parameters['slug'] = {
@@ -154,41 +177,47 @@ function apiWorkspaceThreadEndpoints(app) {
         }
       }
       */
-      try {
-        const { slug, threadSlug } = request.params;
-        const { name } = reqBody(request);
-        const workspace = await Workspace.get({ slug: String(slug) });
-        if (!workspace) {
-          response.status(404).json({ message: "Workspace not found" });
-          return;
-        }
+        try {
+          const { slug, threadSlug } = routeParams;
+          const { name } = parsedBody;
+          const workspace = await Workspace.get({ slug: String(slug) });
+          if (!workspace) {
+            response.status(404).json({ message: "Workspace not found" });
+            return;
+          }
 
-        const thread = await WorkspaceThread.get({
-          slug: String(threadSlug),
-          workspace_id: workspace.id,
-        });
-        if (!thread) {
-          response.status(404).json({ message: "Thread not found" });
-          return;
-        }
+          const thread = await WorkspaceThread.get({
+            slug: String(threadSlug),
+            workspace_id: workspace.id,
+          });
+          if (!thread) {
+            response.status(404).json({ message: "Thread not found" });
+            return;
+          }
 
-        const { thread: updatedThread, message } = await WorkspaceThread.update(
-          thread,
-          { name }
-        );
-        response.status(200).json({ thread: updatedThread, message });
-      } catch (e) {
-        console.error(e.message, e);
-        response.sendStatus(500).end();
+          const { thread: updatedThread, message } =
+            await WorkspaceThread.update(thread, { name });
+          response.status(200).json({ thread: updatedThread, message });
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.delete(
     "/v1/workspace/:slug/thread/:threadSlug",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        params: z.object({
+          slug: z.string().min(1),
+          threadSlug: z.string().min(1),
+        }),
+      },
+      async ({ params: routeParams }, response) => {
+        /*
     #swagger.tags = ['Workspace Threads']
     #swagger.description = 'Delete a workspace thread'
     #swagger.parameters['slug'] = {
@@ -212,31 +241,32 @@ function apiWorkspaceThreadEndpoints(app) {
       }
     }
     */
-      try {
-        const { slug, threadSlug } = request.params;
-        const workspace = await Workspace.get({ slug: String(slug) });
+        try {
+          const { slug, threadSlug } = routeParams;
+          const workspace = await Workspace.get({ slug: String(slug) });
 
-        if (!workspace) {
-          response.sendStatus(400).end();
-          return;
+          if (!workspace) {
+            response.sendStatus(400).end();
+            return;
+          }
+
+          await WorkspaceThread.delete({
+            slug: String(threadSlug),
+            workspace_id: workspace.id,
+          });
+          response.sendStatus(200).end();
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.sendStatus(500).end();
         }
-
-        await WorkspaceThread.delete({
-          slug: String(threadSlug),
-          workspace_id: workspace.id,
-        });
-        response.sendStatus(200).end();
-      } catch (e) {
-        console.error(e.message, e);
-        response.sendStatus(500).end();
       }
-    }
+    )
   );
 
   app.get(
     "/v1/workspace/:slug/thread/:threadSlug/chats",
     [validApiKey],
-    async (request, response) => {
+    async (request: Request, response: Response) => {
       /*
       #swagger.tags = ['Workspace Threads']
       #swagger.description = 'Get chats for a workspace thread'
@@ -311,7 +341,7 @@ function apiWorkspaceThreadEndpoints(app) {
 
         response.status(200).json({ history: convertToChatHistory(history) });
       } catch (e) {
-        console.error(e.message, e);
+        console.error(errorMessage(e), e);
         response.sendStatus(500).end();
       }
     }
@@ -320,8 +350,30 @@ function apiWorkspaceThreadEndpoints(app) {
   app.post(
     "/v1/workspace/:slug/thread/:threadSlug/chat",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z.object({
+          message: z.string().default(""),
+          mode: z.string().nullish(),
+          reset: z.boolean().optional(),
+          attachments: z
+            .array(
+              z.looseObject({
+                name: z.string().optional(),
+                mime: z.string().optional(),
+                contentString: z.string().optional(),
+              })
+            )
+            .optional(),
+          userId: z.coerce.number().int().positive().nullish(),
+        }),
+        params: z.object({
+          slug: z.string().min(1),
+          threadSlug: z.string().min(1),
+        }),
+      },
+      async ({ body: parsedBody, params: routeParams }, response) => {
+        /*
       #swagger.tags = ['Workspace Threads']
       #swagger.description = 'Chat with a workspace thread'
       #swagger.parameters['slug'] = {
@@ -380,98 +432,122 @@ function apiWorkspaceThreadEndpoints(app) {
         }
       }
       */
-      try {
-        const { slug, threadSlug } = request.params;
-        const {
-          message,
-          mode = null,
-          userId,
-          attachments = [],
-          reset = false,
-        } = reqBody(request);
-        const workspace = await Workspace.get({ slug: String(slug) });
-        if (!workspace) {
-          response.status(404).json({
+        try {
+          const { slug, threadSlug } = routeParams;
+          const {
+            message,
+            mode = null,
+            userId,
+            attachments = [],
+            reset = false,
+          } = parsedBody;
+          const workspace = await Workspace.get({ slug: String(slug) });
+          if (!workspace) {
+            response.status(404).json({
+              id: uuidv4(),
+              type: "abort",
+              textResponse: null,
+              sources: [],
+              close: true,
+              error: `Workspace ${slug} not found.`,
+            });
+            return;
+          }
+
+          const thread = await WorkspaceThread.get({
+            slug: String(threadSlug),
+            workspace_id: workspace.id,
+          });
+          if (!thread) {
+            response.status(404).json({
+              id: uuidv4(),
+              type: "abort",
+              textResponse: null,
+              sources: [],
+              close: true,
+              error: `Thread ${threadSlug} not found.`,
+            });
+            return;
+          }
+
+          const resolvedMode = mode ?? workspace.chatMode;
+          if (
+            (!message?.length ||
+              !VALID_CHAT_MODE.includes(resolvedMode ?? "")) &&
+            !reset
+          ) {
+            response.status(400).json({
+              id: uuidv4(),
+              type: "abort",
+              textResponse: null,
+              sources: [],
+              close: true,
+              error: !message?.length
+                ? "Message is empty"
+                : `${resolvedMode} is not a valid mode.`,
+            });
+            return;
+          }
+
+          const user = userId ? await User.get({ id: Number(userId) }) : null;
+          const result = await ApiChatHandler.chatSync({
+            workspace,
+            message,
+            mode: resolvedMode,
+            user,
+            thread,
+            attachments,
+            reset,
+          });
+          await EventLogs.logEvent("api_sent_chat", {
+            workspaceName: workspace?.name,
+            chatModel: workspace?.chatModel || "System Default",
+            threadName: thread?.name,
+            userId: user?.id,
+          });
+          response.status(200).json({ ...result });
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          response.status(500).json({
             id: uuidv4(),
             type: "abort",
             textResponse: null,
             sources: [],
             close: true,
-            error: `Workspace ${slug} not found.`,
+            error: errorMessage(e),
           });
-          return;
         }
-
-        const thread = await WorkspaceThread.get({
-          slug: String(threadSlug),
-          workspace_id: workspace.id,
-        });
-        if (!thread) {
-          response.status(404).json({
-            id: uuidv4(),
-            type: "abort",
-            textResponse: null,
-            sources: [],
-            close: true,
-            error: `Thread ${threadSlug} not found.`,
-          });
-          return;
-        }
-
-        const resolvedMode = mode ?? workspace.chatMode;
-        if (
-          (!message?.length || !VALID_CHAT_MODE.includes(resolvedMode)) &&
-          !reset
-        ) {
-          response.status(400).json({
-            id: uuidv4(),
-            type: "abort",
-            textResponse: null,
-            sources: [],
-            close: true,
-            error: !message?.length
-              ? "Message is empty"
-              : `${resolvedMode} is not a valid mode.`,
-          });
-          return;
-        }
-
-        const user = userId ? await User.get({ id: Number(userId) }) : null;
-        const result = await ApiChatHandler.chatSync({
-          workspace,
-          message,
-          mode: resolvedMode,
-          user,
-          thread,
-          attachments,
-          reset,
-        });
-        await EventLogs.logEvent("api_sent_chat", {
-          workspaceName: workspace?.name,
-          chatModel: workspace?.chatModel || "System Default",
-          threadName: thread?.name,
-          userId: user?.id,
-        });
-        response.status(200).json({ ...result });
-      } catch (e) {
-        console.error(e.message, e);
-        response.status(500).json({
-          id: uuidv4(),
-          type: "abort",
-          textResponse: null,
-          sources: [],
-          close: true,
-          error: e.message,
-        });
       }
-    }
+    )
   );
 
   app.post(
     "/v1/workspace/:slug/thread/:threadSlug/stream-chat",
     [validApiKey],
-    async (request, response) => {
-      /*
+    typedHandler(
+      {
+        body: z.object({
+          message: z.string().default(""),
+          mode: z.string().nullish(),
+          reset: z.boolean().optional(),
+          attachments: z
+            .array(
+              z.looseObject({
+                name: z.string().optional(),
+                mime: z.string().optional(),
+                contentString: z.string().optional(),
+              })
+            )
+            .optional(),
+          userId: z.coerce.number().int().positive().nullish(),
+        }),
+        params: z.object({
+          slug: z.string().min(1),
+          threadSlug: z.string().min(1),
+        }),
+      },
+      async ({ body: parsedBody, params: routeParams }, response) => {
+        /*
       #swagger.tags = ['Workspace Threads']
       #swagger.description = 'Stream chat with a workspace thread'
       #swagger.parameters['slug'] = {
@@ -556,90 +632,94 @@ function apiWorkspaceThreadEndpoints(app) {
         }
       }
       */
-      try {
-        const { slug, threadSlug } = request.params;
-        const {
-          message,
-          mode = null,
-          userId,
-          attachments = [],
-          reset = false,
-        } = reqBody(request);
-        const workspace = await Workspace.get({ slug: String(slug) });
-        const thread = await WorkspaceThread.get({
-          slug: String(threadSlug),
-          workspace_id: workspace.id,
-        });
+        try {
+          const { slug, threadSlug } = routeParams;
+          const {
+            message,
+            mode = null,
+            userId,
+            attachments = [],
+            reset = false,
+          } = parsedBody;
+          const workspace = await Workspace.get({ slug: String(slug) });
+          const thread = workspace
+            ? await WorkspaceThread.get({
+                slug: String(threadSlug),
+                workspace_id: workspace.id,
+              })
+            : null;
 
-        if (!workspace || !thread) {
-          response.status(400).json({
+          if (!workspace || !thread) {
+            response.status(400).json({
+              id: uuidv4(),
+              type: "abort",
+              textResponse: null,
+              sources: [],
+              close: true,
+              error: `Workspace ${slug} or thread ${threadSlug} is not valid.`,
+            });
+            return;
+          }
+
+          const resolvedMode = mode ?? workspace.chatMode;
+          if (
+            (!message?.length ||
+              !VALID_CHAT_MODE.includes(resolvedMode ?? "")) &&
+            !reset
+          ) {
+            response.status(400).json({
+              id: uuidv4(),
+              type: "abort",
+              textResponse: null,
+              sources: [],
+              close: true,
+              error: !message?.length
+                ? "Message is empty"
+                : `${resolvedMode} is not a valid mode.`,
+            });
+            return;
+          }
+
+          const user = userId ? await User.get({ id: Number(userId) }) : null;
+
+          response.setHeader("Cache-Control", "no-cache");
+          response.setHeader("Content-Type", "text/event-stream");
+          response.setHeader("Access-Control-Allow-Origin", "*");
+          response.setHeader("Connection", "keep-alive");
+          response.flushHeaders();
+
+          await ApiChatHandler.streamChat({
+            response,
+            workspace,
+            message,
+            mode: resolvedMode,
+            user,
+            thread,
+            attachments,
+            reset,
+          });
+          await EventLogs.logEvent("api_sent_chat", {
+            workspaceName: workspace?.name,
+            chatModel: workspace?.chatModel || "System Default",
+            threadName: thread?.name,
+            userId: user?.id,
+          });
+          response.end();
+        } catch (e) {
+          console.error(errorMessage(e), e);
+          writeResponseChunk(response, {
             id: uuidv4(),
             type: "abort",
             textResponse: null,
             sources: [],
             close: true,
-            error: `Workspace ${slug} or thread ${threadSlug} is not valid.`,
+            error: errorMessage(e),
           });
-          return;
+          response.end();
         }
-
-        const resolvedMode = mode ?? workspace.chatMode;
-        if (
-          (!message?.length || !VALID_CHAT_MODE.includes(resolvedMode)) &&
-          !reset
-        ) {
-          response.status(400).json({
-            id: uuidv4(),
-            type: "abort",
-            textResponse: null,
-            sources: [],
-            close: true,
-            error: !message?.length
-              ? "Message is empty"
-              : `${resolvedMode} is not a valid mode.`,
-          });
-          return;
-        }
-
-        const user = userId ? await User.get({ id: Number(userId) }) : null;
-
-        response.setHeader("Cache-Control", "no-cache");
-        response.setHeader("Content-Type", "text/event-stream");
-        response.setHeader("Access-Control-Allow-Origin", "*");
-        response.setHeader("Connection", "keep-alive");
-        response.flushHeaders();
-
-        await ApiChatHandler.streamChat({
-          response,
-          workspace,
-          message,
-          mode: resolvedMode,
-          user,
-          thread,
-          attachments,
-          reset,
-        });
-        await EventLogs.logEvent("api_sent_chat", {
-          workspaceName: workspace?.name,
-          chatModel: workspace?.chatModel || "System Default",
-          threadName: thread?.name,
-          userId: user?.id,
-        });
-        response.end();
-      } catch (e) {
-        console.error(e.message, e);
-        writeResponseChunk(response, {
-          id: uuidv4(),
-          type: "abort",
-          textResponse: null,
-          sources: [],
-          close: true,
-          error: e.message,
-        });
-        response.end();
       }
-    }
+    )
   );
 }
 
-module.exports = { apiWorkspaceThreadEndpoints };
+export { apiWorkspaceThreadEndpoints };

@@ -30,14 +30,14 @@ const doc = {
 
 const outputFile = path.resolve(__dirname, "./openapi.json");
 const endpointsFiles = [
-  "../endpoints/api/auth/index.js",
-  "../endpoints/api/admin/index.js",
-  "../endpoints/api/document/index.js",
-  "../endpoints/api/workspace/index.js",
-  "../endpoints/api/system/index.js",
-  "../endpoints/api/workspaceThread/index.js",
-  "../endpoints/api/userManagement/index.js",
-  "../endpoints/api/openai/index.js",
+  "../endpoints/api/auth/index.ts",
+  "../endpoints/api/admin/index.ts",
+  "../endpoints/api/document/index.ts",
+  "../endpoints/api/workspace/index.ts",
+  "../endpoints/api/system/index.ts",
+  "../endpoints/api/workspaceThread/index.ts",
+  "../endpoints/api/userManagement/index.ts",
+  "../endpoints/api/openai/index.ts",
 ];
 
 swaggerAutogen(outputFile, endpointsFiles, doc).then(({ data }) => {

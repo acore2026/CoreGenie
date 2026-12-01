@@ -1,16 +1,19 @@
-const { User } = require("../../../models/user.ts");
-const { TemporaryAuthToken } = require("../../../models/temporaryAuthToken.ts");
-const { multiUserMode } = require("../../../utils/http/index.ts");
-const {
-  simpleSSOEnabled,
-} = require("../../../utils/middleware/simpleSSOEnabled.ts");
-const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
+import { errorMessage } from "../../../utils/errors/message.ts";
+import type { Router, Request, Response } from "express";
+import { User } from "../../../models/user.ts";
+import { TemporaryAuthToken } from "../../../models/temporaryAuthToken.ts";
+import { multiUserMode } from "../../../utils/http/index.ts";
+import { simpleSSOEnabled } from "../../../utils/middleware/simpleSSOEnabled.ts";
+import { validApiKey } from "../../../utils/middleware/validApiKey.ts";
 
-function apiUserManagementEndpoints(app) {
+function apiUserManagementEndpoints(app: Router) {
   if (!app) return;
 
-  app.get("/v1/users", [validApiKey], async (request, response) => {
-    /*
+  app.get(
+    "/v1/users",
+    [validApiKey],
+    async (_request: Request, response: Response) => {
+      /*
       #swagger.tags = ['User Management']
       #swagger.description = 'List all users'
       #swagger.responses[200] = {
@@ -45,29 +48,30 @@ function apiUserManagementEndpoints(app) {
       description: "Instance is not in Multi-User mode. Permission denied.",
     }
       */
-    try {
-      if (!multiUserMode(response))
-        return response
-          .status(401)
-          .send("Instance is not in Multi-User mode. Permission denied.");
+      try {
+        if (!multiUserMode(response))
+          return response
+            .status(401)
+            .send("Instance is not in Multi-User mode. Permission denied.");
 
-      const users = await User.where();
-      const filteredUsers = users.map((user) => ({
-        id: user.id,
-        username: user.username,
-        role: user.role,
-      }));
-      response.status(200).json({ users: filteredUsers });
-    } catch (e) {
-      console.error(e.message, e);
-      response.sendStatus(500).end();
+        const users = await User.where();
+        const filteredUsers = users.map((user) => ({
+          id: user.id,
+          username: user.username,
+          role: user.role,
+        }));
+        response.status(200).json({ users: filteredUsers });
+      } catch (e) {
+        console.error(errorMessage(e), e);
+        response.sendStatus(500).end();
+      }
     }
-  });
+  );
 
   app.get(
     "/v1/users/:id/issue-auth-token",
     [validApiKey, simpleSSOEnabled],
-    async (request, response) => {
+    async (request: Request, response: Response) => {
       /*
       #swagger.tags = ['User Management']
       #swagger.description = 'Issue a temporary auth token for a user'
@@ -106,7 +110,7 @@ function apiUserManagementEndpoints(app) {
         if (!user)
           return response.status(404).json({ error: "User not found" });
 
-        const { token, error } = await TemporaryAuthToken.issue(userId);
+        const { token, error } = await TemporaryAuthToken.issue(Number(userId));
         if (error) return response.status(500).json({ error: error });
 
         response.status(200).json({
@@ -114,11 +118,11 @@ function apiUserManagementEndpoints(app) {
           loginPath: `/sso/simple?token=${token}`,
         });
       } catch (e) {
-        console.error(e.message, e);
+        console.error(errorMessage(e), e);
         response.sendStatus(500).end();
       }
     }
   );
 }
 
-module.exports = { apiUserManagementEndpoints };
+export { apiUserManagementEndpoints };
