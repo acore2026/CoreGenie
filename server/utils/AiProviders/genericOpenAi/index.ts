@@ -1,19 +1,38 @@
-const { NativeEmbedder } = require("../../EmbeddingEngines/native/index.ts");
-const {
-  LLMPerformanceMonitor,
-} = require("../../helpers/chat/LLMPerformanceMonitor.ts");
-const {
+import OpenAI from "openai";
+import type { Response } from "express";
+import {
+  contextSection,
+  messageArrayCompressor,
+  type PromptOptions,
+  type Embedder,
+  type ChatRecord,
+} from "../../helpers/chat/index.ts";
+import type { Attachment } from "../../helpers/chat/responses.ts";
+import { errorMessage } from "../../errors/message.ts";
+import { NativeEmbedder } from "../../EmbeddingEngines/native/index.ts";
+import { LLMPerformanceMonitor } from "../../helpers/chat/LLMPerformanceMonitor.ts";
+import {
   formatChatHistory,
   writeResponseChunk,
   clientAbortedHandler,
-} = require("../../helpers/chat/responses.ts");
-const { v4: uuidv4 } = require("uuid");
-const { toValidNumber } = require("../../http/index.ts");
-const { getAnythingLLMUserAgent } = require("../../../endpoints/utils");
+} from "../../helpers/chat/responses.ts";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { toValidNumber } from "../../http/index.ts";
+import { getAnythingLLMUserAgent } from "../../../endpoints/utils.js";
 
 class GenericOpenAiLLM {
-  constructor(embedder = null, modelPreference = null) {
-    const { OpenAI: OpenAIApi } = require("openai");
+  readonly embedder: Embedder;
+  readonly openai: OpenAI;
+  readonly className: string;
+  readonly model: string;
+  readonly limits: { system: number; history: number; user: number };
+  readonly defaultTemp: number;
+  readonly basePath: string;
+  readonly maxTokens: number;
+  constructor(
+    embedder: Embedder | null = null,
+    modelPreference: string | null = null
+  ) {
     if (!process.env.GENERIC_OPEN_AI_BASE_PATH)
       throw new Error(
         "GenericOpenAI must have a valid base path to use for the api."
@@ -21,21 +40,22 @@ class GenericOpenAiLLM {
 
     this.className = "GenericOpenAiLLM";
     this.basePath = process.env.GENERIC_OPEN_AI_BASE_PATH;
-    this.openai = new OpenAIApi({
+    this.openai = new OpenAI({
       baseURL: this.basePath,
-      apiKey: process.env.GENERIC_OPEN_AI_API_KEY ?? null,
+      apiKey: process.env.GENERIC_OPEN_AI_API_KEY ?? "",
       defaultHeaders: {
+        ...(process.env.GENERIC_OPEN_AI_API_KEY ? {} : { Authorization: null }),
         "User-Agent": getAnythingLLMUserAgent(),
         ...GenericOpenAiLLM.parseCustomHeaders(),
       },
     });
-    this.model =
-      modelPreference ?? process.env.GENERIC_OPEN_AI_MODEL_PREF ?? null;
+    const model = modelPreference ?? process.env.GENERIC_OPEN_AI_MODEL_PREF;
+    if (!model) throw new Error("GenericOpenAI must have a valid model set.");
+    this.model = model;
     this.maxTokens = process.env.GENERIC_OPEN_AI_MAX_TOKENS
-      ? toValidNumber(process.env.GENERIC_OPEN_AI_MAX_TOKENS, 1024)
+      ? (toValidNumber(process.env.GENERIC_OPEN_AI_MAX_TOKENS, 1024) ?? 1024)
       : 1024;
-    if (!this.model)
-      throw new Error("GenericOpenAI must have a valid model set.");
+
     this.limits = {
       history: this.promptWindowLimit() * 0.15,
       system: this.promptWindowLimit() * 0.15,
@@ -47,7 +67,7 @@ class GenericOpenAiLLM {
     this.log(`Inference API: ${this.basePath} Model: ${this.model}`);
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[${this.className}]\x1b[0m ${text}`, ...args);
   }
 
@@ -60,7 +80,7 @@ class GenericOpenAiLLM {
     const customHeadersEnv = process.env.GENERIC_OPEN_AI_CUSTOM_HEADERS;
     if (!customHeadersEnv) return {};
 
-    const headers = {};
+    const headers: Record<string, string> = {};
     const pairs = customHeadersEnv.split(",");
 
     for (const pair of pairs) {
@@ -76,24 +96,12 @@ class GenericOpenAiLLM {
     return headers;
   }
 
-  #appendContext(contextTexts = []) {
-    if (!contextTexts || !contextTexts.length) return "";
-    return (
-      "\nContext:\n" +
-      contextTexts
-        .map((text, i) => {
-          return `[CONTEXT ${i}]:\n${text}\n[END CONTEXT ${i}]\n\n`;
-        })
-        .join("")
-    );
-  }
-
   streamingEnabled() {
     if (process.env.GENERIC_OPENAI_STREAMING_DISABLED === "true") return false;
     return "streamGetChatCompletion" in this;
   }
 
-  static promptWindowLimit(_modelName) {
+  static promptWindowLimit(_modelName?: string) {
     const limit = process.env.GENERIC_OPEN_AI_MODEL_TOKEN_LIMIT || 4096;
     if (!limit || isNaN(Number(limit)))
       throw new Error("No token context limit was set.");
@@ -132,13 +140,22 @@ class GenericOpenAiLLM {
    * @param {import("../../helpers").Attachment[]} props.attachments - the array of attachments to be sent to the model
    * @returns {string|object[]}
    */
-  #generateContent({ userPrompt, attachments = [] }) {
+  #generateContent({
+    userPrompt,
+    attachments = [],
+  }: {
+    userPrompt: string;
+    attachments?: Attachment[];
+  }) {
     if (!attachments.length) {
       return userPrompt;
     }
 
-    const content = [{ type: "text", text: userPrompt }];
-    for (let attachment of attachments) {
+    const content: OpenAI.Chat.ChatCompletionContentPart[] = [
+      { type: "text", text: userPrompt },
+    ];
+    for (const attachment of attachments) {
+      if (!attachment.contentString) continue;
       content.push({
         type: "image_url",
         image_url: {
@@ -161,16 +178,16 @@ class GenericOpenAiLLM {
     chatHistory = [],
     userPrompt = "",
     attachments = [],
-  }) {
+  }: PromptOptions = {}) {
     const prompt = {
-      role: "system",
-      content: `${systemPrompt}${this.#appendContext(contextTexts)}`,
+      role: "system" as const,
+      content: `${systemPrompt}${contextSection(contextTexts)}`,
     };
     return [
       prompt,
       ...formatChatHistory(chatHistory, this.#generateContent),
       {
-        role: "user",
+        role: "user" as const,
         content: this.#generateContent({ userPrompt, attachments }),
       },
     ];
@@ -183,13 +200,21 @@ class GenericOpenAiLLM {
    * @param {Object} response - the API response or final streaming chunk
    * @param {Object} usage - the usage object to mutate
    */
-  #extractLlamaCppTimings(response, usage) {
-    if (!response || !response.timings) return;
+  #extractLlamaCppTimings(
+    response: object,
+    usage: { completion_tokens: number; duration?: number }
+  ) {
+    if (
+      !("timings" in response) ||
+      !response.timings ||
+      typeof response.timings !== "object"
+    )
+      return;
 
-    if (response.timings.hasOwnProperty("predicted_n"))
+    if ("predicted_n" in response.timings)
       usage.completion_tokens = Number(response.timings.predicted_n);
 
-    if (response.timings.hasOwnProperty("predicted_ms"))
+    if ("predicted_ms" in response.timings)
       usage.duration = Number(response.timings.predicted_ms) / 1000;
   }
 
@@ -198,7 +223,11 @@ class GenericOpenAiLLM {
    * @param {Object} response
    * @returns {string}
    */
-  #parseReasoningFromResponse({ message }) {
+  #parseReasoningFromResponse({
+    message,
+  }: {
+    message: OpenAI.Chat.ChatCompletionMessage & { reasoning_content?: string };
+  }) {
     let textResponse = message?.content;
     if (
       !!message?.reasoning_content &&
@@ -225,8 +254,16 @@ class GenericOpenAiLLM {
   }
 
   async getChatCompletion(
-    messages = null,
-    { temperature = 0.7, thinking = true, maxTokens = null }
+    messages: OpenAI.Chat.ChatCompletionMessageParam[] = [],
+    {
+      temperature = 0.7,
+      thinking = true,
+      maxTokens = null,
+    }: {
+      temperature?: number;
+      thinking?: boolean;
+      maxTokens?: number | null;
+    } = {}
   ) {
     const result = await LLMPerformanceMonitor.measureAsyncFunction(
       this.openai.chat.completions
@@ -268,7 +305,10 @@ class GenericOpenAiLLM {
     };
   }
 
-  async streamGetChatCompletion(messages = null, { temperature = 0.7 }) {
+  async streamGetChatCompletion(
+    messages: OpenAI.Chat.ChatCompletionMessageParam[] = [],
+    { temperature = 0.7 } = {}
+  ) {
     const measuredStreamRequest = await LLMPerformanceMonitor.measureStream({
       func: this.openai.chat.completions.create({
         model: this.model,
@@ -289,14 +329,23 @@ class GenericOpenAiLLM {
   // TODO: This is a copy of the generic handleStream function in responses.js
   // to specifically handle the DeepSeek reasoning model `reasoning_content` field.
   // When or if ever possible, we should refactor this to be in the generic function.
-  handleStream(response, stream, responseProps) {
+  handleStream(
+    response: Response,
+    stream: Awaited<ReturnType<GenericOpenAiLLM["streamGetChatCompletion"]>>,
+    responseProps: { uuid?: string; sources?: unknown[] }
+  ) {
     const { uuid = uuidv4(), sources = [] } = responseProps;
     let hasUsageMetrics = false;
-    let usage = {
+    let usage: {
+      completion_tokens: number;
+      prompt_tokens?: number;
+      total_tokens?: number;
+      duration?: number;
+    } = {
       completion_tokens: 0,
     };
 
-    return new Promise(async (resolve) => {
+    return new Promise<string>(async (resolve) => {
       let fullText = "";
       let reasoningText = "";
 
@@ -314,7 +363,13 @@ class GenericOpenAiLLM {
         for await (const chunk of stream) {
           const message = chunk?.choices?.[0];
           const token = message?.delta?.content;
-          const reasoningToken = message?.delta?.reasoning_content;
+          const delta = message?.delta;
+          const reasoningToken =
+            delta &&
+            "reasoning_content" in delta &&
+            typeof delta.reasoning_content === "string"
+              ? delta.reasoning_content
+              : "";
 
           if (
             chunk.hasOwnProperty("usage") && // exists
@@ -390,8 +445,7 @@ class GenericOpenAiLLM {
 
           if (
             message?.hasOwnProperty("finish_reason") && // Got valid message and it is an object with finish_reason
-            message.finish_reason !== "" &&
-            message.finish_reason !== null
+            !!message.finish_reason
           ) {
             writeResponseChunk(response, {
               uuid,
@@ -410,14 +464,16 @@ class GenericOpenAiLLM {
           }
         }
       } catch (e) {
-        console.log(`\x1b[43m\x1b[34m[STREAMING ERROR]\x1b[0m ${e.message}`);
+        console.log(
+          `\x1b[43m\x1b[34m[STREAMING ERROR]\x1b[0m ${errorMessage(e)}`
+        );
         writeResponseChunk(response, {
           uuid,
           type: "abort",
           textResponse: null,
           sources: [],
           close: true,
-          error: e.message,
+          error: errorMessage(e),
         });
         stream?.endMeasurement(usage);
         resolve(fullText);
@@ -478,20 +534,20 @@ class GenericOpenAiLLM {
   }
 
   // Simple wrapper for dynamic embedder & normalize interface for all LLM implementations
-  async embedTextInput(textInput) {
+  async embedTextInput(textInput: string | string[]) {
     return await this.embedder.embedTextInput(textInput);
   }
-  async embedChunks(textChunks = []) {
+  async embedChunks(textChunks: string[] = []) {
     return await this.embedder.embedChunks(textChunks);
   }
 
-  async compressMessages(promptArgs = {}, rawHistory = []) {
-    const { messageArrayCompressor } = require("../../helpers/chat");
+  async compressMessages(
+    promptArgs: PromptOptions = {},
+    rawHistory: ChatRecord[] = []
+  ) {
     const messageArray = this.constructPrompt(promptArgs);
     return await messageArrayCompressor(this, messageArray, rawHistory);
   }
 }
 
-module.exports = {
-  GenericOpenAiLLM,
-};
+export { GenericOpenAiLLM };

@@ -56,7 +56,7 @@ class TokenManager {
    * @param {string} input
    * @returns {number[]}
    */
-  tokensFromString(input = "") {
+  tokensFromString(input: unknown = "") {
     try {
       const tokens = this.encoder.encode(String(input), undefined, []);
       return tokens;
@@ -81,7 +81,7 @@ class TokenManager {
    * @param {string} input
    * @returns {number}
    */
-  countFromString(input = "") {
+  countFromString(input: unknown = "") {
     const tokens = this.tokensFromString(input);
     return tokens.length;
   }
@@ -91,7 +91,7 @@ class TokenManager {
    * @param {string | string[]} input
    * @returns {number}
    */
-  statsFrom(input: string | { content: string }[]) {
+  statsFrom(input: string | { content: unknown }[]) {
     if (typeof input === "string") return this.countFromString(input);
 
     // What is going on here?

@@ -1,22 +1,40 @@
-const { v4: uuidv4 } = require("uuid");
-const { NativeEmbedder } = require("../../EmbeddingEngines/native/index.ts");
-const {
+import OpenAI from "openai";
+import type { Response } from "express";
+import {
+  contextSection,
+  messageArrayCompressor,
+  type PromptOptions,
+  type Embedder,
+  type ChatRecord,
+} from "../../helpers/chat/index.ts";
+import type { Attachment } from "../../helpers/chat/responses.ts";
+import { errorMessage } from "../../errors/message.ts";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { NativeEmbedder } from "../../EmbeddingEngines/native/index.ts";
+import {
   formatChatHistory,
   writeResponseChunk,
   clientAbortedHandler,
-} = require("../../helpers/chat/responses.ts");
-const { MODEL_MAP } = require("../modelMap/index.ts");
-const {
-  LLMPerformanceMonitor,
-} = require("../../helpers/chat/LLMPerformanceMonitor.ts");
+} from "../../helpers/chat/responses.ts";
+import { MODEL_MAP } from "../modelMap/index.ts";
+import { LLMPerformanceMonitor } from "../../helpers/chat/LLMPerformanceMonitor.ts";
 
 class OpenAiLLM {
-  constructor(embedder = null, modelPreference = null) {
+  readonly embedder: Embedder;
+  readonly openai: OpenAI;
+  readonly className: string;
+  readonly model: string;
+  readonly limits: { system: number; history: number; user: number };
+  readonly defaultTemp: number;
+
+  constructor(
+    embedder: Embedder | null = null,
+    modelPreference: string | null = null
+  ) {
     if (!process.env.OPEN_AI_KEY) throw new Error("No OpenAI API key was set.");
     this.className = "OpenAiLLM";
-    const { OpenAI: OpenAIApi } = require("openai");
 
-    this.openai = new OpenAIApi({
+    this.openai = new OpenAI({
       apiKey: process.env.OPEN_AI_KEY,
     });
     this.model =
@@ -34,27 +52,15 @@ class OpenAiLLM {
     );
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[${this.className}]\x1b[0m ${text}`, ...args);
-  }
-
-  #appendContext(contextTexts = []) {
-    if (!contextTexts || !contextTexts.length) return "";
-    return (
-      "\nContext:\n" +
-      contextTexts
-        .map((text, i) => {
-          return `[CONTEXT ${i}]:\n${text}\n[END CONTEXT ${i}]\n\n`;
-        })
-        .join("")
-    );
   }
 
   streamingEnabled() {
     return "streamGetChatCompletion" in this;
   }
 
-  static promptWindowLimit(modelName) {
+  static promptWindowLimit(modelName: string) {
     return MODEL_MAP.get("openai", modelName) ?? 4_096;
   }
 
@@ -85,16 +91,26 @@ class OpenAiLLM {
    * @param {{userPrompt:string, attachments: import("../../helpers").Attachment[]}}
    * @returns {string|object[]}
    */
-  #generateContent({ userPrompt, attachments = [] }) {
+  #generateContent({
+    userPrompt,
+    attachments = [],
+  }: {
+    userPrompt: string;
+    attachments?: Attachment[];
+  }) {
     if (!attachments.length) {
       return userPrompt;
     }
 
-    const content = [{ type: "input_text", text: userPrompt }];
-    for (let attachment of attachments) {
+    const content: OpenAI.Responses.ResponseInputMessageContentList = [
+      { type: "input_text", text: userPrompt },
+    ];
+    for (const attachment of attachments) {
+      if (!attachment.contentString) continue;
       content.push({
         type: "input_image",
         image_url: attachment.contentString,
+        detail: "auto",
       });
     }
     return content.flat();
@@ -111,16 +127,16 @@ class OpenAiLLM {
     chatHistory = [],
     userPrompt = "",
     attachments = [], // This is the specific attachment for only this prompt
-  }) {
+  }: PromptOptions = {}) {
     const prompt = {
-      role: "system",
-      content: `${systemPrompt}${this.#appendContext(contextTexts)}`,
+      role: "system" as const,
+      content: `${systemPrompt}${contextSection(contextTexts)}`,
     };
     return [
       prompt,
       ...formatChatHistory(chatHistory, this.#generateContent),
       {
-        role: "user",
+        role: "user" as const,
         content: this.#generateContent({ userPrompt, attachments }),
       },
     ];
@@ -132,7 +148,7 @@ class OpenAiLLM {
    * @param {number} temperature
    * @returns {number}
    */
-  #temperature(modelName, temperature) {
+  #temperature(modelName: string, temperature: number) {
     // For models that don't support temperature
     // OpenAI accepts temperature 1
     const NO_TEMP_MODELS = ["o", "gpt-5"];
@@ -144,7 +160,10 @@ class OpenAiLLM {
     return temperature;
   }
 
-  async getChatCompletion(messages = null, { temperature = 0.7 }) {
+  async getChatCompletion(
+    messages: OpenAI.Responses.EasyInputMessage[] = [],
+    { temperature = 0.7 } = {}
+  ) {
     if (!(await this.isValidChatCompletionModel(this.model)))
       throw new Error(
         `OpenAI chat: ${this.model} is not valid for chat completion!`
@@ -165,15 +184,15 @@ class OpenAiLLM {
 
     if (!result.output.hasOwnProperty("output_text")) return null;
 
-    const usage = result.output.usage || {};
+    const usage = result.output.usage;
     return {
       textResponse: result.output.output_text,
       metrics: {
-        prompt_tokens: usage.input_tokens || 0,
-        completion_tokens: usage.output_tokens || 0,
-        total_tokens: usage.total_tokens || 0,
-        outputTps: usage.output_tokens
-          ? usage.output_tokens / result.duration
+        prompt_tokens: usage?.input_tokens || 0,
+        completion_tokens: usage?.output_tokens || 0,
+        total_tokens: usage?.total_tokens || 0,
+        outputTps: usage?.output_tokens
+          ? usage?.output_tokens / result.duration
           : 0,
         duration: result.duration,
         model: this.model,
@@ -183,7 +202,10 @@ class OpenAiLLM {
     };
   }
 
-  async streamGetChatCompletion(messages = null, { temperature = 0.7 }) {
+  async streamGetChatCompletion(
+    messages: OpenAI.Responses.EasyInputMessage[] = [],
+    { temperature = 0.7 } = {}
+  ) {
     if (!(await this.isValidChatCompletionModel(this.model)))
       throw new Error(
         `OpenAI chat: ${this.model} is not valid for chat completion!`
@@ -206,15 +228,24 @@ class OpenAiLLM {
     return measuredStreamRequest;
   }
 
-  handleStream(response, stream, responseProps) {
+  handleStream(
+    response: Response,
+    stream: Awaited<ReturnType<OpenAiLLM["streamGetChatCompletion"]>>,
+    responseProps: { uuid?: string; sources?: unknown[] }
+  ) {
     const { uuid = uuidv4(), sources = [] } = responseProps;
 
     let hasUsageMetrics = false;
-    let usage = {
+    let usage: {
+      completion_tokens: number;
+      prompt_tokens?: number;
+      total_tokens?: number;
+      duration?: number;
+    } = {
       completion_tokens: 0,
     };
 
-    return new Promise(async (resolve) => {
+    return new Promise<string>(async (resolve) => {
       let fullText = "";
 
       const handleAbort = () => {
@@ -267,14 +298,16 @@ class OpenAiLLM {
           }
         }
       } catch (e) {
-        console.log(`\x1b[43m\x1b[34m[STREAMING ERROR]\x1b[0m ${e.message}`);
+        console.log(
+          `\x1b[43m\x1b[34m[STREAMING ERROR]\x1b[0m ${errorMessage(e)}`
+        );
         writeResponseChunk(response, {
           uuid,
           type: "abort",
           textResponse: null,
           sources: [],
           close: true,
-          error: e.message,
+          error: errorMessage(e),
         });
         stream?.endMeasurement(usage);
         resolve(fullText);
@@ -283,20 +316,20 @@ class OpenAiLLM {
   }
 
   // Simple wrapper for dynamic embedder & normalize interface for all LLM implementations
-  async embedTextInput(textInput) {
+  async embedTextInput(textInput: string | string[]) {
     return await this.embedder.embedTextInput(textInput);
   }
-  async embedChunks(textChunks = []) {
+  async embedChunks(textChunks: string[] = []) {
     return await this.embedder.embedChunks(textChunks);
   }
 
-  async compressMessages(promptArgs = {}, rawHistory = []) {
-    const { messageArrayCompressor } = require("../../helpers/chat");
+  async compressMessages(
+    promptArgs: PromptOptions = {},
+    rawHistory: ChatRecord[] = []
+  ) {
     const messageArray = this.constructPrompt(promptArgs);
     return await messageArrayCompressor(this, messageArray, rawHistory);
   }
 }
 
-module.exports = {
-  OpenAiLLM,
-};
+export { OpenAiLLM };

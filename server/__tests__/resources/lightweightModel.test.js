@@ -5,7 +5,7 @@ jest.mock("@langchain/openai", () => ({
 jest.mock("../../models/systemSettings.ts", () => ({
   SystemSettings: { getValueOrFallback: jest.fn() },
 }));
-jest.mock("../../utils/AiProviders/genericOpenAi", () => ({
+jest.mock("../../utils/AiProviders/genericOpenAi/index.ts", () => ({
   GenericOpenAiLLM: { parseCustomHeaders: () => ({}) },
 }));
 const { ChatOpenAI } = require("@langchain/openai");

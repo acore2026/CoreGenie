@@ -118,11 +118,13 @@ function getLLMProvider({ provider = null, model = null } = {}) {
 
   switch (LLMSelection) {
     case "openai": {
-      const { OpenAiLLM } = require("../AiProviders/openAi");
+      const { OpenAiLLM } = require("../AiProviders/openAi/index.ts");
       return new OpenAiLLM(embedder, model);
     }
     case "generic-openai": {
-      const { GenericOpenAiLLM } = require("../AiProviders/genericOpenAi");
+      const {
+        GenericOpenAiLLM,
+      } = require("../AiProviders/genericOpenAi/index.ts");
       return new GenericOpenAiLLM(embedder, model);
     }
     default:
@@ -164,11 +166,13 @@ function getEmbeddingEngineSelection() {
 function getLLMProviderClass({ provider = null } = {}) {
   switch (provider) {
     case "openai": {
-      const { OpenAiLLM } = require("../AiProviders/openAi");
+      const { OpenAiLLM } = require("../AiProviders/openAi/index.ts");
       return OpenAiLLM;
     }
     case "generic-openai": {
-      const { GenericOpenAiLLM } = require("../AiProviders/genericOpenAi");
+      const {
+        GenericOpenAiLLM,
+      } = require("../AiProviders/genericOpenAi/index.ts");
       return GenericOpenAiLLM;
     }
     default:

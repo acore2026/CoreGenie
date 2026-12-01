@@ -268,7 +268,7 @@ function convertToChatHistory(history: SavedChat[] = []) {
     );
     formattedHistory.push([
       {
-        role: "user",
+        role: "user" as const,
         content: prompt,
         sentAt: sentAt,
         attachments: data?.attachments ?? [],
@@ -391,7 +391,7 @@ function convertToPromptHistory(
 
     formattedHistory.push([
       {
-        role: "user",
+        role: "user" as const,
         content: prompt,
         // if there are attachments, add them as a property to the user message so we can reuse them in chat history later if supported by the llm.
         ...((data?.attachments?.length ?? 0) > 0
@@ -399,7 +399,7 @@ function convertToPromptHistory(
           : {}),
       },
       {
-        role: "assistant",
+        role: "assistant" as const,
         content: assistantContent,
       },
     ]);
@@ -432,6 +432,25 @@ function writeResponseChunk(response: Pick<Response, "write">, data: unknown) {
  * @param {('asProperty'|'spread')} mode - "asProperty" or "spread". Determines how the content is formatted in the message object.
  * @returns {object[]}
  */
+interface HistoryMessage {
+  role: string;
+  content: string;
+  attachments?: Attachment[];
+}
+type ContentBuilder<T> = (input: {
+  userPrompt: string;
+  attachments: Attachment[];
+}) => T;
+function formatChatHistory<T extends HistoryMessage, R>(
+  history: T[],
+  formatter: ContentBuilder<R>,
+  mode?: "asProperty"
+): (T | { role: "user"; content: R })[];
+function formatChatHistory<T extends HistoryMessage, R extends object>(
+  history: T[],
+  formatter: ContentBuilder<R>,
+  mode: "spread"
+): (T | ({ role: "user" } & R))[];
 function formatChatHistory<
   T extends { role: string; content: string; attachments?: Attachment[] },
   R,

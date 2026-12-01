@@ -28,9 +28,11 @@ class LLMPerformanceMonitor {
    * @param {Array<{content: string}>} messages - the messages sent to the LLM so we can calculate the prompt tokens since most providers do not return this on stream
    * @returns {number}
    */
-  static countTokens(messages: { content: string }[] = []) {
+  static countTokens(messages: { content?: unknown }[] = []) {
     try {
-      return this.tokenManager.statsFrom(messages);
+      return this.tokenManager.statsFrom(
+        messages.map(({ content }) => ({ content }))
+      );
     } catch {
       return 0;
     }
@@ -42,14 +44,22 @@ class LLMPerformanceMonitor {
    * @param {Function} func
    * @returns {Promise<{output: any, duration: number}>}
    */
-  static measureAsyncFunction<T extends { usage?: Usage }>(
-    func: PromiseLike<T>
-  ) {
+  static measureAsyncFunction<T>(func: PromiseLike<T>) {
     return (async () => {
       const start = Date.now();
       const output = await func; // is a promise
       const end = Date.now();
-      const duration = output?.usage?.duration ?? (end - start) / 1000;
+      const usage =
+        output && typeof output === "object" && "usage" in output
+          ? output.usage
+          : null;
+      const duration =
+        usage &&
+        typeof usage === "object" &&
+        "duration" in usage &&
+        typeof usage.duration === "number"
+          ? usage.duration
+          : (end - start) / 1000;
       return { output, duration };
     })();
   }
@@ -73,7 +83,7 @@ class LLMPerformanceMonitor {
     provider = "",
   }: {
     func: T | PromiseLike<T>;
-    messages?: { content: string }[];
+    messages?: { content?: unknown }[];
     runPromptTokenCalculation?: boolean;
     modelTag?: string;
     provider?: string;
