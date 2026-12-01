@@ -167,7 +167,7 @@ describe("global knowledge Agent tools", () => {
   it("embeds a replacement before deleting the previous document", async () => {
     const previous = record(2, "old.json");
     const replacement = record(8);
-    const order = [];
+    const order: string[] = [];
     GlobalDocument.get
       .mockResolvedValueOnce(previous)
       .mockResolvedValueOnce(null)

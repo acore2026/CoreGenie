@@ -16,7 +16,7 @@ const catalog = await import("../../utils/threeGppCatalog.ts");
 const documentCatalog = await import("../../utils/threeGppDocuments.ts");
 const { downloadProposals, downloadOfficialTdoc, parseTdoc } =
   await import("../../tools/threeGpp/index.ts");
-let root, manager, context;
+let root: string, manager, context;
 const meeting = {
   id: "TSGS2_175_Dalian_2026-05",
   number: 175,

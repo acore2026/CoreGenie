@@ -6,7 +6,7 @@ import path from "path";
 import { modelFilesPresent } from "../../../../utils/EmbeddingEngines/native/index.ts";
 
 describe("native embedding model cache", () => {
-  let root;
+  let root: string;
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "native-embedder-test-"));

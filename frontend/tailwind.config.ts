@@ -1,4 +1,4 @@
-/** @type {import('tailwindcss').Config} */
+import type { Config } from "tailwindcss";
 export default {
   darkMode: "class",
   content: {
@@ -199,28 +199,28 @@ export default {
           "100%": { transform: "scaleX(1)", transformOrigin: "bottom left" }
         },
         fadeIn: {
-          "0%": { opacity: 0 },
-          "100%": { opacity: 1 }
+          "0%": { opacity: "0" },
+          "100%": { opacity: "1" }
         },
         fadeOut: {
-          "0%": { opacity: 1 },
-          "100%": { opacity: 0 }
+          "0%": { opacity: "1" },
+          "100%": { opacity: "0" }
         },
         "pulse-glow": {
           "0%": {
-            opacity: 1,
+            opacity: "1",
             transform: "scale(1)",
             boxShadow: "0 0 0 rgba(255, 255, 255, 0.0)",
             backgroundColor: "rgba(255, 255, 255, 0.0)"
           },
           "50%": {
-            opacity: 1,
+            opacity: "1",
             transform: "scale(1.1)",
             boxShadow: "0 0 15px rgba(255, 255, 255, 0.2)",
             backgroundColor: "rgba(255, 255, 255, 0.1)"
           },
           "100%": {
-            opacity: 1,
+            opacity: "1",
             transform: "scale(1)",
             boxShadow: "0 0 0 rgba(255, 255, 255, 0.0)",
             backgroundColor: "rgba(255, 255, 255, 0.0)"
@@ -278,9 +278,9 @@ export default {
     }
   ],
   plugins: [
-    function ({ addVariant }) {
+    function ({ addVariant }: import("tailwindcss/types/config").PluginAPI) {
       addVariant('light', '.light &') // Add the `light:` variant
       addVariant('pwa', '.pwa &') // Add the `pwa:` variant
     },
   ]
-}
+} satisfies Config;

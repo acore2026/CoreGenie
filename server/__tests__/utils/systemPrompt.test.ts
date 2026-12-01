@@ -26,8 +26,8 @@ const {
 } = await import("../../utils/workspaceAgentInstructions.ts");
 
 describe("composeSystemPrompt", () => {
-  let storageRoot;
-  let previousStorageDir;
+  let storageRoot: string;
+  let previousStorageDir: string | undefined;
 
   beforeEach(() => {
     vi.clearAllMocks();

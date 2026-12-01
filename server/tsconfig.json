@@ -54,7 +54,9 @@
     "utils/**/*.ts",
     "utils/**/*.mts",
     "../collector/types/**/*.d.ts",
-    "../packages/contracts/src/**/*.mts"
+    "../packages/contracts/src/**/*.mts",
+    "eslint.config.ts",
+    "../scripts/types/eslint-config-prettier.d.ts"
   ],
   "exclude": [
     "node_modules",

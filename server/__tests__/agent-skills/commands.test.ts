@@ -14,8 +14,8 @@ import {
 } from "../../agent-skills/commands.ts";
 
 describe("bundled command initialization", () => {
-  let testDb;
-  let prisma;
+  let testDb: Awaited<ReturnType<typeof import("../helpers/pgliteTestDb.ts").createPgliteTestDb>>;
+  let prisma: typeof testDb.prisma;
 
   beforeAll(async () => {
     testDb = await createPgliteTestDb();

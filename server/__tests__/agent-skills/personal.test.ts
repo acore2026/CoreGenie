@@ -10,8 +10,8 @@ const temporary = fs.mkdtempSync(
 );
 const oldStorage = process.env.STORAGE_DIR;
 process.env.STORAGE_DIR = path.join(temporary, "storage");
-let testDb;
-let mockPrisma;
+let testDb: Awaited<ReturnType<typeof import("../helpers/pgliteTestDb.ts").createPgliteTestDb>>;
+let mockPrisma: typeof testDb.prisma;
 vi.mock("../../utils/prisma/index.ts", () => ({
   __esModule: true,
   default: new Proxy(

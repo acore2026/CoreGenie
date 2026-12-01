@@ -67,7 +67,7 @@ function startSSETestServer() {
 }
 
 describe("MCPHypervisor server definition parsing & validation", () => {
-  let storageDir;
+  let storageDir: string;
   let hypervisor;
 
   beforeEach(() => {

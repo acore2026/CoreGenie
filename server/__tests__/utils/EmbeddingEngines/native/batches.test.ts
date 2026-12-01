@@ -7,7 +7,7 @@ const { NativeEmbedder } =
   await import("../../../../utils/EmbeddingEngines/native/index.ts");
 
 describe("native embedding batches", () => {
-  let root, previousStorage, embedder;
+  let root: string, previousStorage: string | undefined, embedder;
   beforeEach(async () => {
     previousStorage = process.env.STORAGE_DIR;
     process.env.STORAGE_DIR = root = await fs.mkdtemp(

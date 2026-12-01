@@ -13,7 +13,7 @@ const {
 } = await import("../../agent-skills/package.ts");
 
 describe("Agent Skills packages", () => {
-  let storageRoot;
+  let storageRoot: string;
   const previousStorage = process.env.STORAGE_DIR;
 
   beforeEach(async () => {

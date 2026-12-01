@@ -8,8 +8,8 @@ const filesystem = (await import("../../services/workspaceFiles/manager.ts"))
   .filesystem;
 
 describe("filesystem workspace scoping", () => {
-  let storageRoot;
-  let previousStorageDir;
+  let storageRoot: string;
+  let previousStorageDir: string | undefined;
 
   beforeEach(async () => {
     previousStorageDir = process.env.STORAGE_DIR;

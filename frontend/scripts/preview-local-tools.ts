@@ -9,7 +9,7 @@ const html =
   '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CoreGenie</title></head><body><div id="root"></div><script type="module" src="/@id/__x00__coregenie-local-tools-preview.js"></script></body></html>';
 const server = await createServer({
   root,
-  configFile: path.join(root, "vite.config.js"),
+  configFile: path.join(root, "vite.config.ts"),
   server: { host: "127.0.0.1", port: 3000, strictPort: true },
   plugins: [
     {

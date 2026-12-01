@@ -39,7 +39,7 @@ describe("withPrismaRetry", () => {
   });
 
   it("serializes retried Agent persistence operations", async () => {
-    const order = [];
+    const order: string[] = [];
     let releaseFirst;
     const firstGate = new Promise((resolve) => {
       releaseFirst = resolve;

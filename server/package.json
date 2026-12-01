@@ -12,8 +12,8 @@
   "scripts": {
     "dev": "cross-env NODE_ENV=development tsx watch --conditions=development index.ts",
     "start": "cross-env NODE_ENV=production node dist/index.js",
-    "lint": "eslint --fix .",
-    "lint:check": "eslint .",
+    "lint": "eslint --flag unstable_native_nodejs_ts_config --fix .",
+    "lint:check": "eslint --flag unstable_native_nodejs_ts_config .",
     "typecheck": "node ../scripts/typecheck.ts server/tsconfig.json",
     "swagger": "tsx swagger/init.ts",
     "build": "tsc --project tsconfig.build.json",

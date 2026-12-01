@@ -27,6 +27,7 @@
     "__tests__",
     "vitest.config.ts",
     "../packages/contracts/src",
-    "../collector/types"
+    "../collector/types",
+    "eslint.config.ts"
   ]
 }

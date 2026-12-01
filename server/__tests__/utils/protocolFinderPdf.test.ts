@@ -12,7 +12,7 @@ import path from "node:path";
 const AdmZip = (await import("adm-zip")).default;
 const pdfTools = await import("../../utils/protocolFinderPdf/index.ts");
 
-let storage;
+let storage: string;
 let prevEnv;
 
 beforeEach(async () => {
@@ -167,7 +167,7 @@ test("extracts a single docx via HTTP Range, converts via soffice, deduplicates 
   zip.addFile("23801-01-0a0_s06_02.docx", docxBytes);
   const zipBuf = zip.toBuffer();
 
-  const seenTempDirs = [];
+  const seenTempDirs: string[] = [];
   execFile.mockImplementation((command, args, options, callback) => {
     if (command === "curl") {
       if (args.includes("-fsSIL")) {

@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {},
+  "include": [
+    "scripts/**/*.ts",
+    "*.config.ts",
+    "src/types/**/*.d.ts",
+    "tooling/**/*.d.ts",
+    "../scripts/types/eslint-config-prettier.d.ts"
+  ]
+}

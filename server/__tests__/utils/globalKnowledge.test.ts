@@ -12,7 +12,7 @@ import {
 } from "../../utils/globalKnowledge.ts";
 
 describe("global knowledge downloads", () => {
-  let root;
+  let root: string;
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "global-knowledge-test-"));

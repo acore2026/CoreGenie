@@ -16,7 +16,7 @@ before(async () => {
   server = await createServer({
     root,
     envFile: false,
-    configFile: path.join(root, "vite.config.js"),
+    configFile: path.join(root, "vite.config.ts"),
     cacheDir: path.join(tmpdir(), "coregenie-api-workflow-vite-cache"),
     logLevel: "error",
     server: { host: "127.0.0.1", port: 0 },

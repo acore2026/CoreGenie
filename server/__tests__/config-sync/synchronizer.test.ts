@@ -7,7 +7,7 @@ import { Synchronizer, hash } from "../../config-sync/engine.ts";
 import { ConfigFiles, skillSource } from "../../config-sync/files.ts";
 
 describe("repository configuration synchronization", () => {
-  let root, files, database, records, persisted, sync;
+  let root: string, files, database, records, persisted, sync;
   const makeSync = () =>
     new Synchronizer({
       files,

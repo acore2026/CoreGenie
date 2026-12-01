@@ -14,7 +14,7 @@ vi.mock("../../utils/prisma/index.ts", () => ({
 const { synchronizeWrites } = await import("../../config-sync/index.ts");
 
 describe("web configuration saves", () => {
-  let previousEnabled, previousDirectory;
+  let previousEnabled: string | undefined, previousDirectory: string | undefined;
   beforeEach(() => {
     previousEnabled = process.env.AGENT_CONFIG_SYNC_ENABLED;
     previousDirectory = process.env.AGENT_CONFIG_SYNC_DIR;

@@ -16,8 +16,8 @@ import fs from "fs/promises";
 import path from "path";
 import os from "os";
 const { createPgliteTestDb } = await import("../helpers/pgliteTestDb.ts");
-let testDb;
-let mockPrisma;
+let testDb: Awaited<ReturnType<typeof import("../helpers/pgliteTestDb.ts").createPgliteTestDb>>;
+let mockPrisma: typeof testDb.prisma;
 vi.mock("../../utils/prisma/index.ts", () => ({
   __esModule: true,
   default: new Proxy(
@@ -30,7 +30,7 @@ const { ConfigFiles } = await import("../../config-sync/files.ts");
 const { Synchronizer } = await import("../../config-sync/engine.ts");
 
 describe("configuration sync with an isolated database", () => {
-  let root, previousStorage, database, sync, files;
+  let root: string, previousStorage: string | undefined, database, sync, files;
   const saveState = async (state, client = mockPrisma) => {
     await client.system_settings.upsert({
       where: { label: "test_sync_state" },

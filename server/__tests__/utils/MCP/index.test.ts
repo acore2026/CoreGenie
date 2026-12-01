@@ -93,7 +93,7 @@ function stopSSETestServer(httpServer) {
 }
 
 describe("MCPCompatibilityLayer.servers", () => {
-  let storageDir;
+  let storageDir: string;
   let mcpLayer;
 
   beforeEach(() => {

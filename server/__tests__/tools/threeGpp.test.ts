@@ -112,7 +112,7 @@ describe("3GPP Markdown conversion Skill", () => {
 });
 
 describe("3GPP meeting resolver", () => {
-  const temporaryRoots = [];
+  const temporaryRoots: string[] = [];
 
   afterEach(async () => {
     vi.restoreAllMocks();

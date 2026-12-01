@@ -14,7 +14,7 @@ const { resolveProtocol } = await import("../../utils/protocolFinder.ts");
 const { resetJobsForTest } =
   await import("../../utils/protocolFinderPdf/index.ts");
 
-let storage, previousStorage;
+let storage: string, previousStorage: string | undefined;
 
 const ETSI_HTML =
   '<a href="/18.06.00_60/">18.06.00_60</a><br><a href="/17.01.00_60/">17.01.00_60</a>';

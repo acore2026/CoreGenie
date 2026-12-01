@@ -8,10 +8,13 @@
     "types": [
       "node"
     ],
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true
   },
   "include": [
     "*.ts",
-    "../extras/scripts/*.ts"
+    "../extras/scripts/*.ts",
+    "../eslint.config.ts",
+    "tests/**/*.ts"
   ]
 }

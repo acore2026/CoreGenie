@@ -13,8 +13,8 @@ import path from "path";
 const { createPgliteTestDb, loadPgliteModules } =
   await import("../helpers/pgliteTestDb.ts");
 
-let testDb;
-let mockPrisma;
+let testDb: Awaited<ReturnType<typeof import("../helpers/pgliteTestDb.ts").createPgliteTestDb>>;
+let mockPrisma: typeof testDb.prisma;
 vi.mock("../../utils/prisma/index.ts", () => ({
   __esModule: true,
   default: new Proxy(

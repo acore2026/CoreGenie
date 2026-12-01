@@ -28,6 +28,9 @@ const targets = projects.length
       "collector/tsconfig.json",
       "server/tsconfig.json",
       "frontend/tsconfig.json",
+      "server/tsconfig.tests.json",
+      "frontend/tsconfig.tools.json",
+      "frontend/tsconfig.worker.json",
     ];
 
 for (const project of targets) {

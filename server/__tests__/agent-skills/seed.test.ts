@@ -15,8 +15,8 @@ import path from "path";
 import os from "os";
 import crypto from "crypto";
 const { createPgliteTestDb } = await import("../helpers/pgliteTestDb.ts");
-let testDb;
-let mockPrisma;
+let testDb: Awaited<ReturnType<typeof import("../helpers/pgliteTestDb.ts").createPgliteTestDb>>;
+let mockPrisma: typeof testDb.prisma;
 vi.mock("../../utils/prisma/index.ts", () => ({
   __esModule: true,
   default: new Proxy(
@@ -31,7 +31,7 @@ const { ConfigDatabase } = await import("../../config-sync/database.ts");
 const { hash } = await import("../../config-sync/engine.ts");
 
 describe("single-source repository seeds", () => {
-  let root, previousStorage, previousSync;
+  let root: string, previousStorage: string | undefined, previousSync: string | undefined;
   beforeAll(async () => {
     testDb = await createPgliteTestDb();
     mockPrisma = testDb.prisma;

@@ -86,7 +86,7 @@ test("CR status and title come from the WG row, even in a nested table", () => {
 });
 
 describe("mounted mirror", () => {
-  let root, previous;
+  let root: string, previous: string | undefined;
   const rel = "tsg_sa/WG2_Arch/TSGS2_164_Maastricht";
   const document = "S2-2407853";
   beforeEach(async () => {
