@@ -8,7 +8,7 @@ jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: {},
 }));
 
-jest.mock("fs/promises", () => ({
+jest.mock("node:fs/promises", () => ({
   stat: jest.fn(),
   lstat: jest.fn(),
   readFile: jest.fn(),
@@ -49,12 +49,12 @@ jest.mock("../../utils/helpers/chat/LLMPerformanceMonitor.ts", () => ({
   LLMPerformanceMonitor: { countTokens: jest.fn(() => 100) },
 }));
 
-const fs = require("fs/promises");
+const fs = require("node:fs/promises");
 const { Document } = require("../../models/documents.ts");
 const {
   AgentReportPublication,
 } = require("../../models/agentReportPublication.ts");
-const { ingestDocuments, publishReport } = require("../../tools/knowledge");
+const { ingestDocuments, publishReport } = require("../../tools/knowledge.ts");
 
 function context() {
   return {

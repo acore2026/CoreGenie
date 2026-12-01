@@ -1,19 +1,21 @@
-const crypto = require("crypto");
-const fs = require("fs/promises");
-const path = require("path");
-const { v4: uuidv4 } = require("uuid");
-const { z } = require("zod");
-const { defineTool } = require("./descriptor.ts");
-const { Document } = require("../models/documents.ts");
-const {
-  AgentReportPublication,
-} = require("../models/agentReportPublication.ts");
-const { CollectorApi } = require("../utils/collectorApi/index.ts");
-const { directUploadsPath, documentsPath } = require("../utils/files/index.ts");
-const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
-const {
-  LLMPerformanceMonitor,
-} = require("../utils/helpers/chat/LLMPerformanceMonitor.ts");
+import { record } from "../agent-system/message.ts";
+import type { AgentToolContext } from "./context.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import { Document } from "../models/documents.ts";
+import { AgentReportPublication } from "../models/agentReportPublication.ts";
+import { CollectorApi } from "../utils/collectorApi/index.ts";
+import { directUploadsPath, documentsPath } from "../utils/files/index.ts";
+import {
+  filesystem,
+  type FilesystemManager,
+} from "../services/workspaceFiles/manager.ts";
+import { LLMPerformanceMonitor } from "../utils/helpers/chat/LLMPerformanceMonitor.ts";
 
 const MAX_REPORT_BYTES = 5 * 1024 * 1024;
 const MAX_INGEST_FILES = 50;
@@ -21,13 +23,17 @@ const MAX_INGEST_SOURCE_BYTES = 100 * 1024 * 1024;
 const MANIFEST_SCHEMA = "3gpp-review-manifest/v1";
 const COVERAGE_SCHEMA = "3gpp-review-coverage/v1";
 
-function documentIds(items) {
+function documentIds(items: unknown[]) {
   return [...new Set(items.map((item) => String(item).toUpperCase()))].sort();
 }
 
-function coverageFailure(code, summary, data = {}) {
+function coverageFailure(
+  code: string,
+  summary: string,
+  data: Record<string, unknown> = {}
+) {
   return {
-    ok: false,
+    ok: false as const,
     code,
     summary,
     data,
@@ -37,12 +43,22 @@ function coverageFailure(code, summary, data = {}) {
   };
 }
 
-async function validateCoverageBinding(args, context, manager) {
-  const required = Boolean(
-    context.run?.runtimeSnapshot?.runtimeConfig?.publicationRequiresCoverage
-  );
+async function validateCoverageBinding(
+  args: {
+    tdocIds?: string[];
+    manifestPath?: string;
+    coverageReceiptPath?: string;
+  },
+  context: AgentToolContext,
+  manager: FilesystemManager
+) {
+  const snapshot = context.run?.runtimeSnapshot;
+  const required =
+    record(snapshot) &&
+    record(snapshot.runtimeConfig) &&
+    snapshot.runtimeConfig.publicationRequiresCoverage === true;
   if (!required && !args.manifestPath && !args.coverageReceiptPath)
-    return { ok: true, metadata: null };
+    return { ok: true as const, metadata: null };
   if (!args.manifestPath || !args.coverageReceiptPath)
     return coverageFailure(
       "COVERAGE_BINDING_REQUIRED",
@@ -72,7 +88,9 @@ async function validateCoverageBinding(args, context, manager) {
         "The proposal manifest is not a valid filter-index manifest. Regenerate it with the Skill helper."
       );
     const manifestIds = documentIds(
-      manifest.proposals.map((item) => item?.document || "")
+      manifest.proposals.map(
+        (item: { document?: string }) => item?.document || ""
+      )
     );
     if (
       manifestIds.length !== manifest.proposals.length ||
@@ -145,7 +163,7 @@ async function validateCoverageBinding(args, context, manager) {
       }
     }
     return {
-      ok: true,
+      ok: true as const,
       metadata: {
         manifestPath: args.manifestPath,
         coverageReceiptPath: args.coverageReceiptPath,
@@ -157,13 +175,13 @@ async function validateCoverageBinding(args, context, manager) {
     return coverageFailure(
       "COVERAGE_BINDING_UNREADABLE",
       "The manifest or coverage receipt could not be read and validated.",
-      { cause: String(error?.message || error) }
+      { cause: errorMessage(error) }
     );
   }
 }
 
-function embeddingUnavailableResult(error) {
-  const message = String(error?.message || error || "");
+function embeddingUnavailableResult(error: unknown) {
+  const message = errorMessage(error);
   if (
     message !== "fetch failed" &&
     !message.includes("local_files_only=true") &&
@@ -183,7 +201,7 @@ function embeddingUnavailableResult(error) {
   };
 }
 
-function safeSegment(value, fallback = "report") {
+function safeSegment(value: unknown, fallback = "report") {
   const clean = String(value || "")
     .normalize("NFKC")
     .replace(/[^A-Za-z0-9._-]+/g, "-")
@@ -192,7 +210,11 @@ function safeSegment(value, fallback = "report") {
   return clean || fallback;
 }
 
-function publicationOutput(publication, workspace, sourceStats) {
+function publicationOutput(
+  publication: { id: string; sourcePath: string },
+  workspace: { slug: string },
+  sourceStats: { size: number }
+) {
   return {
     type: "workspaceFile",
     payload: {
@@ -205,14 +227,19 @@ function publicationOutput(publication, workspace, sourceStats) {
   };
 }
 
-async function removeParsedUpload(document) {
+async function removeParsedUpload(document: { location?: string }) {
   const location = String(document?.location || "");
   if (!location) return;
   const target = path.join(directUploadsPath, path.basename(location));
   await fs.rm(target, { force: true }).catch(() => null);
 }
 
-async function ingestSource(sourcePath, context, manager, collector) {
+async function ingestSource(
+  sourcePath: string,
+  context: AgentToolContext,
+  manager: FilesystemManager,
+  collector: CollectorApi
+) {
   const target = await manager.validatePath(sourcePath);
   const stats = await fs.lstat(target);
   if (!stats.isFile() || stats.isSymbolicLink())
@@ -230,8 +257,10 @@ async function ingestSource(sourcePath, context, manager, collector) {
   const parsed = await collector.parseDocument(path.basename(target), {
     absolutePath: target,
   });
-  if (!parsed?.success || !parsed.documents?.length)
-    throw new Error(parsed?.reason || "The document could not be parsed.");
+  if (!parsed || !parsed.success || !parsed.documents?.length)
+    throw new Error(
+      (parsed && parsed.reason) || "The document could not be parsed."
+    );
 
   const folder = path.join(
     "rag-ingest",
@@ -256,8 +285,13 @@ async function ingestSource(sourcePath, context, manager, collector) {
       if (existing) continue;
 
       const absoluteDocPath = path.join(documentsPath, docPath);
+      const {
+        location: _location,
+        isDirectUpload: _upload,
+        ...parsedData
+      } = parsedDocument;
       const documentData = {
-        ...parsedDocument,
+        ...parsedData,
         id: parsedDocument.id || uuidv4(),
         name: path.basename(target),
         title: parsedDocument.title || path.basename(target),
@@ -268,8 +302,6 @@ async function ingestSource(sourcePath, context, manager, collector) {
         docSource: "workspace-rag-ingest",
         ragSourceSha256: contentHash,
       };
-      delete documentData.location;
-      delete documentData.isDirectUpload;
       await fs.mkdir(path.dirname(absoluteDocPath), { recursive: true });
       const temporary = `${absoluteDocPath}.${uuidv4()}.tmp`;
       await fs.writeFile(temporary, JSON.stringify(documentData), "utf8");
@@ -355,7 +387,7 @@ const ingestDocuments = defineTool({
         if (unavailable) return unavailable;
         failed.push({
           sourcePath,
-          error: String(error?.message || error),
+          error: errorMessage(error),
         });
       }
     }
@@ -585,6 +617,8 @@ const publishReport = defineTool({
         documentId: document.id,
         documentPath: docPath,
       });
+      if (!publication)
+        throw new Error("Published report could not be loaded.");
       await context.emit("knowledge.published", {
         publicationId,
         workspaceId: context.workspace.id,
@@ -607,9 +641,10 @@ const publishReport = defineTool({
         retryable: false,
       };
     } catch (error) {
-      await AgentReportPublication.fail(publicationId, error.message).catch(
-        () => null
-      );
+      await AgentReportPublication.fail(
+        publicationId,
+        errorMessage(error)
+      ).catch(() => null);
       const unavailable = embeddingUnavailableResult(error);
       if (unavailable) return unavailable;
       throw error;
@@ -617,7 +652,7 @@ const publishReport = defineTool({
   },
 });
 
-module.exports = {
+export {
   ingestDocuments,
   publishReport,
   publicationOutput,

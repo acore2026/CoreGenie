@@ -96,12 +96,12 @@ const Document = {
     userId: number | null = null
   ) {
     const VectorDb = getVectorDbClass();
-    if (additions.length === 0) return { failed: [], embedded: [] };
+    const embedded: string[] = [];
+    if (additions.length === 0) return { failed: [], embedded };
     const { fileData } = await import("../utils/files/index.ts");
     const { emitProgress } = await import("../utils/EmbeddingWorkerManager.ts");
-    const embedded = [];
     const failedToEmbed = [];
-    const errors = new Set();
+    const errors = new Set<string>();
 
     emitProgress(workspace.slug, {
       type: "batch_starting",
@@ -160,7 +160,7 @@ const Document = {
           metadata?.title || newDoc.filename
         );
         failedToEmbed.push(metadata?.title || newDoc.filename);
-        errors.add(error);
+        errors.add(error || "Failed to embed the document.");
         emitProgress(workspace.slug, {
           type: "doc_failed",
           ...docProgress,

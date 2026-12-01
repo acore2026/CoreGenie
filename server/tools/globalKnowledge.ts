@@ -1,23 +1,31 @@
-const crypto = require("crypto");
-const fs = require("fs/promises");
-const path = require("path");
-const { v4: uuidv4 } = require("uuid");
-const { z } = require("zod");
-const { defineTool } = require("./descriptor.ts");
-const { GlobalDocument } = require("../models/globalDocuments.ts");
-const {
-  canDeleteGlobalDocument,
-} = require("../utils/globalKnowledgeAccess.ts");
-const { SystemSettings } = require("../models/systemSettings.ts");
-const { CollectorApi } = require("../utils/collectorApi/index.ts");
-const { directUploadsPath, documentsPath } = require("../utils/files/index.ts");
-const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
+import type { global_documents } from "@prisma/client";
+import { parseJsonObject } from "../utils/http/jsonObject.ts";
+import type { AgentToolContext } from "./context.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import { GlobalDocument } from "../models/globalDocuments.ts";
+import { canDeleteGlobalDocument } from "../utils/globalKnowledgeAccess.ts";
+import { SystemSettings } from "../models/systemSettings.ts";
+import { CollectorApi } from "../utils/collectorApi/index.ts";
+import { directUploadsPath, documentsPath } from "../utils/files/index.ts";
+import {
+  filesystem,
+  type FilesystemManager,
+} from "../services/workspaceFiles/manager.ts";
 
 const MAX_GLOBAL_INGEST_FILES = 20;
 const MAX_GLOBAL_SOURCE_BYTES = 100 * 1024 * 1024;
 
-async function ownershipDenial(document, context) {
-  const userId = context.user?.id;
+async function ownershipDenial(
+  document: global_documents,
+  context: AgentToolContext
+) {
+  const userId = context.user?.id ?? null;
   if (
     canDeleteGlobalDocument(
       document,
@@ -37,7 +45,7 @@ async function ownershipDenial(document, context) {
   };
 }
 
-function safeSegment(value, fallback = "document") {
+function safeSegment(value: unknown, fallback = "document") {
   const clean = String(value || "")
     .normalize("NFKC")
     .replace(/[^A-Za-z0-9._-]+/g, "-")
@@ -46,18 +54,15 @@ function safeSegment(value, fallback = "document") {
   return clean || fallback;
 }
 
-async function removeParsedUpload(document) {
+async function removeParsedUpload(document: { location?: string }) {
   const location = String(document?.location || "");
   if (!location) return;
   const target = path.join(directUploadsPath, path.basename(location));
   await fs.rm(target, { force: true }).catch(() => null);
 }
 
-function publicDocument(document) {
-  let metadata = {};
-  try {
-    metadata = JSON.parse(document.metadata || "{}");
-  } catch {}
+function publicDocument(document: global_documents) {
+  const metadata = parseJsonObject(document.metadata);
   return {
     id: document.id,
     title: metadata.title || document.filename,
@@ -66,7 +71,12 @@ function publicDocument(document) {
   };
 }
 
-async function prepareGlobalSource(sourcePath, context, manager, collector) {
+async function prepareGlobalSource(
+  sourcePath: string,
+  context: AgentToolContext,
+  manager: FilesystemManager,
+  collector: CollectorApi
+) {
   const target = await manager.validatePath(sourcePath);
   const stats = await fs.lstat(target);
   if (!stats.isFile() || stats.isSymbolicLink())
@@ -84,8 +94,10 @@ async function prepareGlobalSource(sourcePath, context, manager, collector) {
   const parsed = await collector.parseDocument(path.basename(target), {
     absolutePath: target,
   });
-  if (!parsed?.success || !parsed.documents?.length)
-    throw new Error(parsed?.reason || "The document could not be parsed.");
+  if (!parsed || !parsed.success || !parsed.documents?.length)
+    throw new Error(
+      (parsed && parsed.reason) || "The document could not be parsed."
+    );
 
   const documentPaths = [];
   try {
@@ -102,8 +114,13 @@ async function prepareGlobalSource(sourcePath, context, manager, collector) {
       if (await GlobalDocument.get({ docpath: docPath })) continue;
 
       const absoluteDocPath = path.join(documentsPath, docPath);
+      const {
+        location: _location,
+        isDirectUpload: _upload,
+        ...parsedData
+      } = parsedDocument;
       const documentData = {
-        ...parsedDocument,
+        ...parsedData,
         id: parsedDocument.id || uuidv4(),
         name: path.basename(target),
         title: parsedDocument.title || path.basename(target),
@@ -116,8 +133,6 @@ async function prepareGlobalSource(sourcePath, context, manager, collector) {
         ragScope: "global",
         ragSourceSha256: contentHash,
       };
-      delete documentData.location;
-      delete documentData.isDirectUpload;
       await fs.mkdir(path.dirname(absoluteDocPath), { recursive: true });
       const temporary = `${absoluteDocPath}.${uuidv4()}.tmp`;
       await fs.writeFile(temporary, JSON.stringify(documentData), "utf8");
@@ -130,7 +145,7 @@ async function prepareGlobalSource(sourcePath, context, manager, collector) {
   return { sourcePath: relativeSource, contentHash, documentPaths };
 }
 
-async function ingestPaths(paths, context) {
+async function ingestPaths(paths: string[], context: AgentToolContext) {
   const manager = filesystem.forWorkspace(context.workspace.id);
   const collector = new CollectorApi();
   if (!(await collector.online()))
@@ -153,7 +168,7 @@ async function ingestPaths(paths, context) {
         await prepareGlobalSource(sourcePath, context, manager, collector)
       );
     } catch (error) {
-      failed.push({ sourcePath, error: String(error?.message || error) });
+      failed.push({ sourcePath, error: errorMessage(error) });
     }
   }
 
@@ -171,7 +186,7 @@ async function ingestPaths(paths, context) {
     });
   }
 
-  const added = records.filter(Boolean).map(publicDocument);
+  const added = records.filter((item) => item !== null).map(publicDocument);
   const ok = added.length > 0;
   await context.emit("global_knowledge.ingested", {
     workspaceId: context.workspace.id,
@@ -314,7 +329,7 @@ const replaceGlobalKnowledge = defineTool({
     const denied = await ownershipDenial(previous, context);
     if (denied) return denied;
     const ingested = await ingestPaths([sourcePath], context);
-    if (!ingested.ok) return ingested;
+    if (!ingested.ok || !ingested.data.documents?.length) return ingested;
     const replacements = ingested.data.documents;
     if (replacements.some((document) => document.id === previous.id)) {
       return {
@@ -345,7 +360,7 @@ const replaceGlobalKnowledge = defineTool({
   },
 });
 
-module.exports = {
+export {
   listGlobalKnowledge,
   ingestGlobalKnowledge,
   removeGlobalKnowledge,

@@ -101,7 +101,7 @@ const AgentReportPublication = {
       },
       orderBy: { createdAt: "asc" },
     });
-    return rows.map(normalize);
+    return rows.map(normalize).filter((row) => row !== null);
   },
 };
 

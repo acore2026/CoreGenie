@@ -11,7 +11,7 @@ const {
 } = require("../models/agentReportPublication.ts");
 const { AgentRunArtifact } = require("../models/agentRunArtifact.ts");
 const { v4: uuidv4 } = require("uuid");
-const { publicationOutput } = require("../tools/knowledge");
+const { publicationOutput } = require("../tools/knowledge.ts");
 const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
 const { resolveAgent } = require("../resources/agents.ts");
 const { normalizedHistory } = require("./message.ts");

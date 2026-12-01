@@ -9,7 +9,7 @@ const mockCollector = {
 };
 jest.mock("../../models/agentToolExecution.ts", () => ({ AgentToolExecution: {} }));
 
-jest.mock("fs/promises", () => ({
+jest.mock("node:fs/promises", () => ({
   lstat: jest.fn(),
   readFile: jest.fn(),
   mkdir: jest.fn(),
@@ -39,14 +39,14 @@ jest.mock("../../utils/files/index.ts", () => ({
 }));
 jest.mock("../../models/systemSettings.ts", () => ({ SystemSettings: { isMultiUserMode: jest.fn(async () => true) } }));
 
-const fs = require("fs/promises");
+const fs = require("node:fs/promises");
 const { GlobalDocument } = require("../../models/globalDocuments.ts");
 const {
   listGlobalKnowledge,
   ingestGlobalKnowledge,
   replaceGlobalKnowledge,
   removeGlobalKnowledge,
-} = require("../../tools/globalKnowledge");
+} = require("../../tools/globalKnowledge.ts");
 
 function context() {
   return {
