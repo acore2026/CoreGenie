@@ -28,7 +28,7 @@ jest.mock("../../models/announcement.ts", () => {
   };
 });
 const { Announcement } = require("../../models/announcement.ts");
-const { announcementEndpoints } = require("../../endpoints/announcements");
+const { announcementEndpoints } = require("../../endpoints/announcements.ts");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest.ts");
 const routes = {};
 announcementEndpoints(

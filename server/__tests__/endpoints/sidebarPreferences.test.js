@@ -22,11 +22,15 @@ jest.mock("../../models/globalWorkspaceGroups.ts", () => ({
     change: jest.fn(),
   },
 }));
-const { GlobalWorkspaceGroups } = require("../../models/globalWorkspaceGroups.ts");
+const {
+  GlobalWorkspaceGroups,
+} = require("../../models/globalWorkspaceGroups.ts");
 const {
   sidebarPreferenceEndpoints,
-} = require("../../endpoints/sidebarPreferences");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest.ts");
+} = require("../../endpoints/sidebarPreferences.ts");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const routes = {};
 sidebarPreferenceEndpoints(
   Object.fromEntries(
@@ -53,20 +57,31 @@ const response = (user) => ({
 });
 beforeEach(() => jest.clearAllMocks());
 it("requires authentication on every method and does not accept a supplied user ID", async () => {
+  const initial = {
+    groups: { groups: [], assignments: {}, collapsed: {} },
+    favorites: { workspaces: [], threads: [] },
+  };
+  const favorite = {
+    type: "favorite",
+    kind: "workspaces",
+    id: 12,
+    selected: true,
+  };
   for (const method of ["get", "post", "put"]) {
     expect(routes[method].middleware).toContain(validatedRequest);
     const res = response({ id: 7 });
     await routes[method].handler(
-      { body: { userId: 999 }, query: { userId: 999 } },
+      {
+        body: { ...(method === "post" ? initial : favorite), userId: 999 },
+        query: { userId: 999 },
+      },
       res
     );
     expect(res.set).toHaveBeenCalledWith("Cache-Control", "no-store");
   }
   expect(SidebarPreferences.get).toHaveBeenCalledWith(7);
-  expect(SidebarPreferences.initialize).toHaveBeenCalledWith(7, {
-    userId: 999,
-  });
-  expect(SidebarPreferences.change).toHaveBeenCalledWith(7, { userId: 999 });
+  expect(SidebarPreferences.initialize).toHaveBeenCalledWith(7, initial);
+  expect(SidebarPreferences.change).toHaveBeenCalledWith(7, favorite);
 });
 it("never falls back to shared settings for missing multi-user sessions", async () => {
   const res = response(null);
@@ -79,7 +94,10 @@ it("returns a clear error without exposing database internals", async () => {
     new Error("private database detail")
   );
   const res = response({ id: 7 });
-  await routes.put.handler({ body: {} }, res);
+  await routes.put.handler(
+    { body: { type: "favorite", kind: "workspaces", id: 12, selected: true } },
+    res
+  );
   expect(res.statusCode).toBe(400);
   expect(res.json).toHaveBeenCalledWith({
     error: "分组和收藏未能同步，请稍后重试。",
@@ -99,5 +117,10 @@ it("only lets administrators modify global groups, ignoring a role supplied in t
   expect(GlobalWorkspaceGroups.change).not.toHaveBeenCalled();
   const admin = response({ id: 1, role: "admin" });
   await routes.put.handler({ body }, admin);
-  expect(GlobalWorkspaceGroups.change).toHaveBeenCalledWith(1, body);
+  expect(GlobalWorkspaceGroups.change).toHaveBeenCalledWith(1, {
+    type: "global-group",
+    action: "create",
+    name: "标准",
+    scope: "public",
+  });
 });

@@ -1,6 +1,6 @@
 import { randomUUID as uuidv4 } from "node:crypto";
 import type { Response } from "express";
-import type { users, workspaces, workspace_threads } from "@prisma/client";
+import type { workspaces, workspace_threads } from "@prisma/client";
 import type { Attachment } from "../helpers/chat/responses.ts";
 import { fillSourceWindow } from "../helpers/chat/index.ts";
 import { errorMessage } from "../errors/message.ts";
@@ -30,7 +30,9 @@ export async function streamChatWithWorkspace(
   workspace: workspaces,
   message: string,
   chatMode = "automatic",
-  user: users | null = null,
+  user: Awaited<
+    ReturnType<typeof import("../http/index.ts").userFromSession>
+  > = null,
   thread: workspace_threads | null = null,
   attachments: Attachment[] = [],
   predefinedAgentId: string | number | null = null

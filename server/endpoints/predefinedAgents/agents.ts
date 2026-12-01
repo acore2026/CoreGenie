@@ -19,7 +19,7 @@ import {
 import { handleAgentIconUpload } from "../../utils/files/multer.ts";
 import { ModelCapability } from "../../models/modelCapability.ts";
 import { runtimeOptions } from "../../agent-system/runtimes/registry.ts";
-import { publicSkill } from "../agentSkills.js";
+import { publicSkill } from "../agentSkills.ts";
 import {
   EDIT_ROLES,
   activeToolOptions,

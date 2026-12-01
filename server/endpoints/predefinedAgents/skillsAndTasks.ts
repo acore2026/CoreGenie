@@ -6,7 +6,7 @@ import { PredefinedAgentSkill } from "../../models/predefinedAgentSkill.ts";
 import { PredefinedQuickTask } from "../../models/predefinedQuickTask.ts";
 import { validatedRequest } from "../../utils/middleware/validatedRequest.ts";
 import { flexUserRoleValid } from "../../utils/middleware/multiUserProtected.ts";
-import { publicSkill } from "../agentSkills.js";
+import { publicSkill } from "../agentSkills.ts";
 import {
   EDIT_ROLES,
   validateQuickTaskPayload,

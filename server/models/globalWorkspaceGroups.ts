@@ -8,15 +8,16 @@ import {
   type GroupSettings,
 } from "./sidebarPreferences.ts";
 
-interface Operation {
-  action: string;
-  name: string;
-  scope: string;
-  id: string;
-  workspaceId?: number;
-  workspaceIds?: number[];
-  targetGroupId: string;
-}
+type Operation =
+  | { action: "create"; scope: string; name: string; workspaceId?: number }
+  | { action: "rename"; id: string; name: string }
+  | {
+      action: "move";
+      id: string;
+      targetGroupId: string;
+      workspaceIds: number[];
+    }
+  | { action: "delete"; id: string };
 import { randomUUID } from "node:crypto";
 
 const LABEL = "global_workspace_groups_v1";
