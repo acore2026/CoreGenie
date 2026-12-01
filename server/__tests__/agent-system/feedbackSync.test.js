@@ -20,7 +20,7 @@ const {
   scoreId,
   scoreNameForReason,
   syncFeedbackRecord,
-} = require("../../agent-system/feedbackSync");
+} = require("../../agent-system/feedbackSync.ts");
 
 function mockLangfuse(reasons) {
   const configs = [

@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../agent-system/feedbackSync", () => ({
+jest.mock("../../agent-system/feedbackSync.ts", () => ({
   queueAgentFeedbackSync: jest.fn(),
 }));
 

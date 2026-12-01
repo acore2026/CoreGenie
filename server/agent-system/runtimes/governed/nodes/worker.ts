@@ -17,7 +17,7 @@ import {
 import { getCheckpointer } from "../../../checkpointer.ts";
 import { finalText } from "../../../message.ts";
 import { childRunnableConfig } from "../../../observability.js";
-import { normalizeEvidence, parseJsonObject } from "../../evidenceResearch.js";
+import { normalizeEvidence, parseJsonObject } from "../../evidenceResearch.ts";
 import { DEFAULTS, workerResultSchema } from "../types.ts";
 import {
   blockedTaskResults,

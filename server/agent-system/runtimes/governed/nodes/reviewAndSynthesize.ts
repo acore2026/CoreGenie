@@ -8,7 +8,7 @@ import {
   childRunnableConfig,
   withAgentStepTrace,
 } from "../../../observability.js";
-import { sourceFromEvidence } from "../../evidenceResearch.js";
+import { sourceFromEvidence } from "../../evidenceResearch.ts";
 import { DEFAULTS, reviewSchema } from "../types.ts";
 import { normalizeReviewDecision } from "../grounding.ts";
 import { invokeStructured, roleModel, validatePlan } from "../planning.ts";

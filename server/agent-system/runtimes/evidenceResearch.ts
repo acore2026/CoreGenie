@@ -1,7 +1,16 @@
-const crypto = require("crypto");
-const { jsonrepair } = require("jsonrepair");
-const { z } = require("zod");
-const {
+import {
+  runAttachments,
+  type RuntimeContext,
+  type RuntimeResult,
+} from "./types.ts";
+import { record } from "../message.ts";
+import { errorMessage } from "../../utils/errors/message.ts";
+import type { RunnableConfig } from "@langchain/core/runnables";
+import type { EvidenceRecord } from "./governed/types.ts";
+import crypto from "node:crypto";
+import { jsonrepair } from "jsonrepair";
+import { z } from "zod";
+import {
   Annotation,
   Command,
   END,
@@ -9,14 +18,14 @@ const {
   START,
   StateGraph,
   interrupt,
-} = require("@langchain/langgraph");
-const { createChatModel } = require("../../resources/models.ts");
-const { buildAgentGraph } = require("../graph.ts");
-const { contentText, finalText, userContent } = require("../message.ts");
-const { getCustomCheckpointer } = require("../checkpointer.ts");
-const { childRunnableConfig, withAgentStepTrace } = require("../observability");
-const { consumeGraphStream } = require("./stream.ts");
-const { recursionLimitFor } = require("../executionLimits.ts");
+} from "@langchain/langgraph";
+import { createChatModel } from "../../resources/models.ts";
+import { buildAgentGraph } from "../graph.ts";
+import { contentText, finalText, userContent } from "../message.ts";
+import { getCustomCheckpointer } from "../checkpointer.ts";
+import { childRunnableConfig, withAgentStepTrace } from "../observability.js";
+import { consumeGraphStream } from "./stream.ts";
+import { recursionLimitFor } from "../executionLimits.ts";
 
 const MAX_WORKERS_PER_ROUND = 8;
 const MAX_CONCURRENT_WORKERS = 8;
@@ -65,38 +74,49 @@ const reviewSchema = z.object({
     .default([]),
 });
 
-function mergeEvidence(current = [], update = []) {
+type WorkItem = z.output<typeof workstreamSchema>;
+type Evidence = EvidenceRecord & {
+  id: string;
+  workstreamId: string | null;
+  retrievedAt: string;
+};
+type WorkerResult = z.output<typeof workerResultSchema> & {
+  workstreamId: string;
+  objective: string;
+};
+function mergeEvidence(current: Evidence[] = [], update: Evidence[] = []) {
   const merged = new Map(current.map((item) => [item.id, item]));
   for (const item of update || []) merged.set(item.id, item);
   return [...merged.values()];
 }
 
 const ResearchState = Annotation.Root({
-  request: Annotation({ default: () => "" }),
-  history: Annotation({ default: () => [] }),
-  attachments: Annotation({ default: () => [] }),
-  clarification: Annotation({ default: () => "" }),
-  plan: Annotation({ default: () => null }),
-  workItem: Annotation({ default: () => null }),
-  workerResults: Annotation({
+  request: Annotation<string>(),
+  history: Annotation<RuntimeContext["history"]>(),
+  attachments: Annotation<ReturnType<typeof runAttachments>>(),
+  clarification: Annotation<string>(),
+  plan: Annotation<z.output<typeof planSchema>>(),
+  workItem: Annotation<WorkItem>(),
+  workerResults: Annotation<WorkerResult[]>({
     reducer: (current, update) => [...current, ...(update || [])],
     default: () => [],
   }),
-  evidence: Annotation({
+  evidence: Annotation<Evidence[]>({
     reducer: mergeEvidence,
     default: () => [],
   }),
-  review: Annotation({ default: () => null }),
-  round: Annotation({ default: () => 0 }),
-  workersUsed: Annotation({
+  review: Annotation<z.output<typeof reviewSchema>>(),
+  round: Annotation<number>(),
+  workersUsed: Annotation<number>({
     reducer: (current, update) => current + Number(update || 0),
     default: () => 0,
   }),
-  finalResponse: Annotation({ default: () => "" }),
-  sources: Annotation({ default: () => [] }),
+  finalResponse: Annotation<string>(),
+  sources: Annotation<ReturnType<typeof sourceFromEvidence>[]>(),
 });
 
-function parseJsonObject(value) {
+type State = typeof ResearchState.State;
+function parseJsonObject(value: unknown): unknown {
   if (value && typeof value === "object") return value;
   const raw = String(value || "")
     .replace(/^```(?:json)?\s*/i, "")
@@ -123,7 +143,7 @@ function requestDisablesTools(request = "") {
   );
 }
 
-function evidenceId(item) {
+function evidenceId(item: EvidenceRecord) {
   return `evidence:${crypto
     .createHash("sha256")
     .update(
@@ -133,8 +153,10 @@ function evidenceId(item) {
     .slice(0, 20)}`;
 }
 
-/** @param {object[]} items @param {{id:string}|null} workItem */
-function normalizeEvidence(items = [], workItem = null) {
+function normalizeEvidence(
+  items: EvidenceRecord[] = [],
+  workItem: Pick<WorkItem, "id"> | null = null
+): Evidence[] {
   return items.map((item) => ({
     ...item,
     id: evidenceId(item),
@@ -143,10 +165,10 @@ function normalizeEvidence(items = [], workItem = null) {
   }));
 }
 
-function sourceFromEvidence(item, index) {
+function sourceFromEvidence(item: EvidenceRecord, index: number) {
   return {
-    id: item.id,
-    url: item.uri || `evidence://${item.id}`,
+    id: item.id ?? evidenceId(item),
+    url: item.uri || `evidence://${item.id ?? evidenceId(item)}`,
     title: item.title || `Evidence ${index + 1}`,
     text: item.excerpt,
     description: item.excerpt.slice(0, 500),
@@ -155,22 +177,28 @@ function sourceFromEvidence(item, index) {
   };
 }
 
-function modelForRole(run, role) {
+function modelForRole(run: RuntimeContext["run"], role: string) {
   const snapshot = run.runtimeSnapshot || {};
+  const configured = record(snapshot.roleModels)
+    ? snapshot.roleModels[role]
+    : null;
+  const fallback =
+    typeof snapshot.selectedModel === "string" ? snapshot.selectedModel : null;
   return {
-    configured: snapshot.roleModels?.[role] || snapshot.selectedModel || null,
-    fallback: snapshot.selectedModel || null,
+    configured:
+      typeof configured === "string" && configured ? configured : fallback,
+    fallback,
   };
 }
 
-function modelMessages(system, user) {
+function modelMessages(system: string, user: string) {
   return [
     { role: "system", content: system },
     { role: "user", content: user },
   ];
 }
 
-async function invokeStructuredModel({
+async function invokeStructuredModel<S extends z.ZodObject>({
   run,
   workspace,
   role,
@@ -180,9 +208,17 @@ async function invokeStructuredModel({
   user,
   emit,
   runnableConfig,
-}) {
+}: Pick<RuntimeContext, "run" | "workspace" | "emit" | "runnableConfig"> & {
+  role: string;
+  schema: S;
+  name: string;
+  system: string;
+  user: string;
+}): Promise<z.output<S>> {
   const { configured, fallback } = modelForRole(run, role);
-  const candidates = [...new Set([configured, fallback].filter(Boolean))];
+  const candidates: (string | null)[] = [
+    ...new Set([configured, fallback].filter(Boolean)),
+  ];
   if (!candidates.length) candidates.push(null);
   let lastError;
   for (let index = 0; index < candidates.length; index += 1) {
@@ -203,9 +239,11 @@ async function invokeStructuredModel({
     };
     try {
       try {
-        return await model
-          .withStructuredOutput(schema, { name })
-          .invoke(modelMessages(system, user), config);
+        return schema.parse(
+          await model
+            .withStructuredOutput(schema, { name })
+            .invoke(modelMessages(system, user), config)
+        );
       } catch {
         const jsonSchema = z.toJSONSchema(schema);
         const response = await model.invoke(
@@ -224,7 +262,7 @@ async function invokeStructuredModel({
           role,
           configuredModel: modelName,
           fallbackModel: candidates[index + 1],
-          error: error.message,
+          error: errorMessage(error),
         });
       }
     }
@@ -232,25 +270,33 @@ async function invokeStructuredModel({
   throw lastError || new Error(`Unable to run the ${role} model.`);
 }
 
-function workerPrompt(basePrompt, state, toolsDisabled) {
+function workerPrompt(
+  basePrompt: string,
+  state: State,
+  toolsDisabled: boolean
+) {
   const sourcePolicy = toolsDisabled
     ? "Tools are disabled for this workstream. Use only evidence supplied directly in the research request. Record supplied text with kind `user` and uri null."
     : "Use the available tools to inspect primary sources, workspace knowledge, memories, or files as needed.";
   return `${basePrompt}\n\nYou are one evidence worker in a larger research graph. Work only on the assigned objective. ${sourcePolicy} Do not write the final user answer. Return one JSON object with keys summary, evidence, and unresolved. Every evidence item must contain kind, title, uri, excerpt, and metadata. Allowed evidence kinds are user, rag, memory, web, file, tool, and agent. Never invent a URI or claim that was not present in a tool result or in user-supplied evidence.\n\n<research_request>\n${state.request}\n</research_request>\n\n<assigned_workstream id="${state.workItem.id}">\n${state.workItem.objective}\nPreferred sources: ${(state.workItem.preferredSources || []).join(", ") || "best available evidence"}\n</assigned_workstream>`;
 }
 
-async function createResearchGraph(context) {
+async function createResearchGraph(context: RuntimeContext) {
   const { run, workspace, user, agent, emit, signal, runnableConfig, onToken } =
     context;
   const basePrompt =
-    run.runtimeSnapshot?.systemPrompt || agent.systemPrompt || "";
+    (typeof run.runtimeSnapshot?.systemPrompt === "string"
+      ? run.runtimeSnapshot.systemPrompt
+      : "") ||
+    agent.systemPrompt ||
+    "";
   const sharedBudget = context.budget || {
     calls: 0,
     subagentCalls: 0,
     actionTail: Promise.resolve(),
   };
 
-  const plan = async (state) =>
+  const plan = async (state: State) =>
     withAgentStepTrace(
       "plan-research",
       {
@@ -281,7 +327,7 @@ async function createResearchGraph(context) {
       }
     );
 
-  const researchWorker = async (state, config) =>
+  const researchWorker = async (state: State, config: RunnableConfig) =>
     withAgentStepTrace(
       "gather-evidence",
       {
@@ -350,7 +396,7 @@ async function createResearchGraph(context) {
             summary: finalText(workerState) || "Worker returned no summary.",
             evidence: [],
             unresolved: [
-              `Could not parse structured evidence: ${error.message}`,
+              `Could not parse structured evidence: ${errorMessage(error)}`,
             ],
           };
         }
@@ -368,7 +414,7 @@ async function createResearchGraph(context) {
       }
     );
 
-  const aggregate = async (state) => {
+  const aggregate = async (state: State) => {
     await emit("activity.updated", {
       phase: "reasoning",
       summary: `Comparing ${state.evidence.length} evidence items across ${state.workerResults.length} workstreams`,
@@ -376,7 +422,7 @@ async function createResearchGraph(context) {
     return {};
   };
 
-  const review = async (state) =>
+  const review = async (state: State) =>
     withAgentStepTrace(
       "review-evidence",
       {
@@ -407,7 +453,7 @@ async function createResearchGraph(context) {
       }
     );
 
-  const requestInput = async (state) => {
+  const requestInput = async (state: State) => {
     const question =
       state.plan?.question ||
       state.review?.question ||
@@ -419,7 +465,9 @@ async function createResearchGraph(context) {
     });
     const answers = Array.isArray(response?.answers)
       ? response.answers
-          .map((answer) => answer?.answer ?? answer?.value ?? answer)
+          .map((answer: unknown) =>
+            record(answer) ? (answer.answer ?? answer.value ?? answer) : answer
+          )
           .filter(Boolean)
           .join("\n")
       : "";
@@ -431,8 +479,9 @@ async function createResearchGraph(context) {
     };
   };
 
-  const revisePlan = async (state) => ({
+  const revisePlan = async (state: State) => ({
     plan: {
+      useTools: state.plan?.useTools ?? true,
       summary: `Follow-up research for round ${state.round + 1}`,
       needsInput: false,
       question: null,
@@ -449,7 +498,7 @@ async function createResearchGraph(context) {
     round: state.round + 1,
   });
 
-  const synthesize = async (state) =>
+  const synthesize = async (state: State) =>
     withAgentStepTrace(
       "generate-cited-answer",
       {
@@ -470,7 +519,9 @@ async function createResearchGraph(context) {
           ...item,
         }));
         const { configured, fallback } = modelForRole(run, "synthesizer");
-        const candidates = [...new Set([configured, fallback].filter(Boolean))];
+        const candidates: (string | null)[] = [
+          ...new Set([configured, fallback].filter(Boolean)),
+        ];
         if (!candidates.length) candidates.push(null);
         let text = "";
         let lastError;
@@ -512,7 +563,7 @@ async function createResearchGraph(context) {
                 role: "synthesizer",
                 configuredModel: modelName,
                 fallbackModel: candidates[index + 1],
-                error: error.message,
+                error: errorMessage(error),
               });
           }
         }
@@ -528,7 +579,7 @@ async function createResearchGraph(context) {
       }
     );
 
-  const dispatchWorkers = (state) => {
+  const dispatchWorkers = (state: State) => {
     if (state.plan?.needsInput) return "request_input";
     const remaining = Math.max(MAX_WORKER_BRANCHES - state.workersUsed, 0);
     const parallelLimit =
@@ -547,7 +598,7 @@ async function createResearchGraph(context) {
     );
   };
 
-  const afterReview = (state) => {
+  const afterReview = (state: State) => {
     if (state.review?.sufficient) return "synthesize";
     if (
       state.round >= MAX_RESEARCH_ROUNDS - 1 ||
@@ -577,18 +628,18 @@ async function createResearchGraph(context) {
     .compile({ checkpointer: await getCustomCheckpointer() });
 }
 
-async function executeSegment(context) {
+async function executeSegment(context: RuntimeContext): Promise<RuntimeResult> {
   const { run, history, signal, runnableConfig } = context;
   const graph = await createResearchGraph(context);
   const resume = run.configuration?.resume || null;
   const graphInput = run.configuration?.recover
     ? null
     : resume
-      ? new Command({ resume })
+      ? new Command<unknown, Record<string, unknown>, never>({ resume })
       : {
           request: run.prompt,
           history,
-          attachments: run.attachments || [],
+          attachments: runAttachments(run.attachments),
           round: 0,
           workersUsed: 0,
           evidence: [],
@@ -600,22 +651,30 @@ async function executeSegment(context) {
     configurable: { thread_id: run.checkpointThreadId },
     recursionLimit: recursionLimitFor(
       run,
-      Math.min((run.configuration?.maxToolCalls || 10_000) * 2 + 100, 22_000)
+      Math.min(
+        (Number(run.configuration?.maxToolCalls) || 10_000) * 2 + 100,
+        22_000
+      )
     ),
     signal,
   });
-  const finalState = await consumeGraphStream(graphRun, async () => null);
-  const pendingInterrupt = finalState?.__interrupt__?.[0]?.value;
-  if (pendingInterrupt)
+  const finalState = await consumeGraphStream(graphRun, async () => {});
+  const pendingInterrupt = Array.isArray(finalState?.__interrupt__)
+    ? finalState.__interrupt__[0]?.value
+    : null;
+  if (record(pendingInterrupt))
     return { kind: "interrupt", interrupt: pendingInterrupt, sources: [] };
   return {
     kind: "completed",
-    text: finalState?.finalResponse || "",
-    sources: finalState?.sources || [],
+    text:
+      typeof finalState?.finalResponse === "string"
+        ? finalState.finalResponse
+        : "",
+    sources: Array.isArray(finalState?.sources) ? finalState.sources : [],
   };
 }
 
-module.exports = {
+export {
   MAX_CONCURRENT_WORKERS,
   MAX_RESEARCH_ROUNDS,
   MAX_WORKER_BRANCHES,

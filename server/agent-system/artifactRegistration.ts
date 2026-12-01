@@ -1,14 +1,33 @@
-const fs = require("fs/promises");
-const path = require("path");
-const { getType } = require("mime");
-const { AgentRunArtifact } = require("../models/agentRunArtifact.ts");
-const { workspaceFileRelativePath } = require("./attachments.ts");
+import fs from "fs/promises";
+import type { Stats } from "node:fs";
+import path from "node:path";
+import { getType } from "mime";
+import { AgentRunArtifact } from "../models/agentRunArtifact.ts";
+import { workspaceFileRelativePath } from "./attachments.ts";
 
+import { record } from "./message.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+import type { filesystem } from "../services/workspaceFiles/manager.ts";
+import type { AgentToolContext, ToolResult } from "../tools/context.ts";
+type Artifact = NonNullable<
+  Awaited<ReturnType<typeof AgentRunArtifact.forRun>>[number]
+>;
+type Manager = Pick<ReturnType<typeof filesystem.forWorkspace>, "validatePath">;
+type Reference = { storagePath: string; taskId?: string | null };
+type RunOutputs = { runId: string; workspaceManager: Manager };
+type TaskOutputs = RunOutputs & {
+  tasks?: {
+    id: string;
+    writeIntent?: boolean;
+    resultSummary?: string | null;
+  }[];
+  finalResponse?: string;
+};
 const MAX_REFERENCED_ARTIFACTS = 500;
 const MAX_INLINE_REPORT_BYTES = 64 * 1024;
 const INLINE_REPORT_EXTENSIONS = new Set([".md", ".txt", ".csv"]);
 
-function outputRelativePath(value) {
+function outputRelativePath(value: unknown) {
   const relative = workspaceFileRelativePath(value)?.replace(/\/+$/, "");
   // Internal runtime files are not deliverables. Never offer the workspace root.
   if (
@@ -30,13 +49,15 @@ async function registerWorkspaceOutputs({
   runId,
   references,
   workspaceManager,
-}) {
+}: RunOutputs & { references: Reference[] }) {
   if (!references.length) return [];
   const existing = await AgentRunArtifact.forRun(runId);
   const byPath = new Map(
-    existing.map((item) => [outputRelativePath(item.storagePath), item])
+    existing
+      .filter((item) => item !== null)
+      .map((item) => [outputRelativePath(item.storagePath), item])
   );
-  const registered = new Map();
+  const registered = new Map<string, Artifact>();
   for (const reference of references) {
     const relative = outputRelativePath(reference.storagePath);
     if (!relative || registered.has(relative)) continue;
@@ -61,23 +82,33 @@ async function registerWorkspaceOutputs({
           byteSize: directory ? 0 : stats.size,
           metadata: { filename, role: "agent-reported-output" },
         }));
-      registered.set(relative, artifact);
+      if (artifact) registered.set(relative, artifact);
     } catch (error) {
-      if (!["ENOENT", "ENOTDIR"].includes(error.code))
+      if (!record(error) || !["ENOENT", "ENOTDIR"].includes(String(error.code)))
         console.warn(
           "[Agent artifacts] Unable to register output:",
-          error.message
+          errorMessage(error)
         );
     }
   }
   return [...registered.values()];
 }
 
-function toolOutputReferences(toolId, args, result) {
-  if (toolId === "filesystem.write" && result.ok) return [args.path];
+function toolOutputReferences(
+  toolId: string,
+  args: unknown,
+  result: unknown
+): string[] {
+  if (!record(result)) return [];
+  if (toolId === "filesystem.write" && result.ok)
+    return record(args) && typeof args.path === "string" ? [args.path] : [];
   if (toolId === "3gpp.download")
-    return Array.isArray(result.data?.outputs)
-      ? result.data.outputs.map((output) => output.directory)
+    return record(result.data) && Array.isArray(result.data.outputs)
+      ? result.data.outputs.flatMap((output: unknown) =>
+          record(output) && typeof output.directory === "string"
+            ? [output.directory]
+            : []
+        )
       : referencedWorkspacePaths(result.data);
   if (["bash", "python", "3gpp.convert-markdown"].includes(toolId))
     return referencedWorkspacePaths(result.data);
@@ -89,10 +120,10 @@ async function registerRunArtifacts({
   tasks = [],
   finalResponse = "",
   workspaceManager,
-}) {
+}: TaskOutputs) {
   // Final reply links lead the list. Tool records also cover files omitted from
   // prose, default runtimes without write tasks, and runs resumed after upgrades.
-  const references = referencedWorkspacePaths(finalResponse).map(
+  const references: Reference[] = referencedWorkspacePaths(finalResponse).map(
     (storagePath) => ({ storagePath })
   );
   for (const task of tasks.filter((task) => task.writeIntent))
@@ -102,26 +133,7 @@ async function registerRunArtifacts({
         taskId: task.id,
       }))
     );
-  const executions =
-    await require("../utils/prisma/index.ts").default.agent_tool_executions.findMany(
-      {
-        where: {
-          run_id: String(runId),
-          tool_id: {
-            in: [
-              "filesystem.write",
-              "bash",
-              "python",
-              "3gpp.download",
-              "3gpp.convert-markdown",
-            ],
-          },
-          status: { in: ["completed", "failed"] },
-        },
-        select: { tool_id: true, task_id: true, arguments: true, result: true },
-        orderBy: { createdAt: "asc" },
-      }
-    );
+  const executions = await AgentRunArtifact.outputExecutionsForRun(runId);
   for (const execution of executions) {
     try {
       const args =
@@ -143,14 +155,23 @@ async function registerRunArtifacts({
   return registerWorkspaceOutputs({ runId, references, workspaceManager });
 }
 
-async function registerToolArtifacts({ descriptor, args, result, context }) {
+async function registerToolArtifacts({
+  descriptor,
+  args,
+  result,
+  context,
+}: {
+  descriptor: { id: string };
+  args: unknown;
+  result: ToolResult;
+  context: AgentToolContext;
+}) {
   const paths = toolOutputReferences(descriptor.id, args, result);
   if (!context.workspace?.id || (!paths.length && !result.artifactIds?.length))
     return [];
-  const workspaceManager =
-    require("../services/workspaceFiles/manager.ts").filesystem.forWorkspace(
-      context.workspace.id
-    );
+  const workspaceManager = (
+    await import("../services/workspaceFiles/manager.ts")
+  ).filesystem.forWorkspace(context.workspace.id);
   await workspaceManager.ensureInitialized();
   const registered = await registerWorkspaceOutputs({
     runId: context.run.id,
@@ -174,7 +195,11 @@ async function registerToolArtifacts({ descriptor, args, result, context }) {
   return registered;
 }
 
-function artifactOutput(artifact, workspace, stats) {
+function artifactOutput(
+  artifact: Artifact & { storagePath: string },
+  workspace: { slug: string },
+  stats: Pick<Stats, "size">
+) {
   const archive = artifact.kind === "workspaceDirectory";
   return {
     type: "workspaceFile",
@@ -182,7 +207,9 @@ function artifactOutput(artifact, workspace, stats) {
       workspaceSlug: workspace.slug,
       path: artifact.storagePath,
       filename:
-        artifact.metadata?.filename ||
+        (record(artifact.metadata) &&
+          typeof artifact.metadata.filename === "string" &&
+          artifact.metadata.filename) ||
         `${path.posix.basename(artifact.storagePath || artifact.title)}${archive ? ".zip" : ""}`,
       ...(archive ? { archive: true } : { fileSize: stats.size }),
       artifactId: artifact.id,
@@ -195,11 +222,17 @@ async function collectRunOutputs({
   workspace,
   workspaceManager,
   artifacts,
+}: RunOutputs & {
+  workspace: { slug: string };
+  artifacts?: (Artifact | null)[];
 }) {
   const outputs = [];
-  const paths = new Set();
+  const paths = new Set<string>();
   for (const artifact of artifacts || (await AgentRunArtifact.forRun(runId))) {
-    if (!["workspaceFile", "workspaceDirectory"].includes(artifact.kind))
+    if (
+      !artifact ||
+      !["workspaceFile", "workspaceDirectory"].includes(artifact.kind)
+    )
       continue;
     const relative = outputRelativePath(artifact.storagePath);
     if (!relative || paths.has(relative)) continue;
@@ -226,30 +259,28 @@ async function collectRunOutputs({
   );
 }
 
-function outputPriority(output) {
+function outputPriority(output: ReturnType<typeof artifactOutput>) {
   const value = output.payload.path;
-  if (
-    !output.payload.archive &&
-    /(?:^|\/)(?:deliverables|reports|analysis)\//i.test(value)
-  )
+  const archive = "archive" in output.payload && output.payload.archive;
+  if (!archive && /(?:^|\/)(?:deliverables|reports|analysis)\//i.test(value))
     return 0;
   if (
-    !output.payload.archive &&
+    !archive &&
     /(?:report|报告|summary|总结|comparison|inventory|per-doc|对比|清单)/i.test(
       path.posix.basename(value)
     )
   )
     return 1;
-  return output.payload.archive ? 2 : 3;
+  return archive ? 2 : 3;
 }
 
-function requestNeedsInlineDataset(value) {
+function requestNeedsInlineDataset(value: unknown) {
   return /(?:列出|列明|逐项|每(?:个|篇|条)|完整清单|list(?:\s+all)?|each|every|rows?|fields?)/i.test(
     String(value || "")
   );
 }
 
-function tabularRowCount(value) {
+function tabularRowCount(value: unknown) {
   const lines = String(value || "").split(/\r?\n/);
   const markdownRows = lines.filter(
     (line) =>
@@ -260,9 +291,9 @@ function tabularRowCount(value) {
   return Math.max(markdownRows, csvRows);
 }
 
-function referencedWorkspacePaths(value) {
-  const paths = new Set();
-  const collect = (input) => {
+function referencedWorkspacePaths(value: unknown) {
+  const paths = new Set<string>();
+  const collect = (input: unknown): void => {
     if (typeof input === "string") {
       const remaining = input.replace(
         /[`"'](\/workspace\/[^`"'\r\n]+)[`"']/g,
@@ -294,7 +325,7 @@ async function registerReferencedArtifacts({
   tasks = [],
   finalResponse = "",
   workspaceManager,
-}) {
+}: TaskOutputs) {
   const writeTasks = tasks.filter((task) => task.writeIntent === true);
 
   const references = [];
@@ -313,6 +344,11 @@ async function completeInlineDatasetResponse({
   responseText,
   artifacts = [],
   workspaceManager,
+}: {
+  request: unknown;
+  responseText: string;
+  artifacts?: Pick<Artifact, "storagePath">[];
+  workspaceManager: Manager;
 }) {
   if (!requestNeedsInlineDataset(request))
     return { text: responseText, addition: "" };
@@ -339,7 +375,7 @@ async function completeInlineDatasetResponse({
   return { text: `${responseText.trimEnd()}${addition}`, addition };
 }
 
-module.exports = {
+export {
   artifactOutput,
   collectRunOutputs,
   outputRelativePath,

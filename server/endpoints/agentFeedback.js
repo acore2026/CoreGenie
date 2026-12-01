@@ -19,7 +19,7 @@ const {
 } = require("../utils/middleware/multiUserProtected.ts");
 const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
-const { queueAgentFeedbackSync } = require("../agent-system/feedbackSync");
+const { queueAgentFeedbackSync } = require("../agent-system/feedbackSync.ts");
 
 async function canManageChat({ chat, user, response }) {
   if (!multiUserMode(response)) return true;

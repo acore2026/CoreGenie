@@ -76,6 +76,26 @@ const AgentRunArtifact = {
     );
   },
 
+  outputExecutionsForRun(runId: string) {
+    return prisma.agent_tool_executions.findMany({
+      where: {
+        run_id: String(runId),
+        tool_id: {
+          in: [
+            "filesystem.write",
+            "bash",
+            "python",
+            "3gpp.download",
+            "3gpp.convert-markdown",
+          ],
+        },
+        status: { in: ["completed", "failed"] },
+      },
+      select: { tool_id: true, task_id: true, arguments: true, result: true },
+      orderBy: { createdAt: "asc" },
+    });
+  },
+
   forRun: async function (runId: string) {
     const rows = await prisma.agent_run_artifacts.findMany({
       where: { run_id: String(runId) },

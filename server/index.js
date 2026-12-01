@@ -113,7 +113,7 @@ require("./endpoints/personalSkills").personalSkillEndpoints(apiRouter);
 agentFeedbackEndpoints(apiRouter);
 require("./endpoints/configSync").configSyncEndpoints(apiRouter);
 require("./config-sync/index.ts").start();
-require("./agent-system/feedbackSync").startAgentFeedbackSync();
+require("./agent-system/feedbackSync.ts").startAgentFeedbackSync();
 require("./agent-system/supervisor.ts")
   .agentRunSupervisor.start()
   .catch((error) =>

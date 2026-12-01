@@ -20,7 +20,7 @@ const {
   parseJsonObject,
   requestDisablesTools,
   sourceFromEvidence,
-} = require("../../agent-system/runtimes/evidenceResearch");
+} = require("../../agent-system/runtimes/evidenceResearch.ts");
 
 describe("Evidence Research runtime", () => {
   it("repairs fenced structured output and normalizes stable evidence", () => {

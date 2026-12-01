@@ -2,8 +2,7 @@ import "../boot/environment.ts";
 import type { Request, Response } from "express";
 import type { SignOptions } from "jsonwebtoken";
 import JWT from "jsonwebtoken";
-import { jsonrepair } from "jsonrepair";
-import extract from "extract-json-from-string";
+import { safeJsonParse } from "./jsonObject.ts";
 import { oauthOnly } from "../idaas/config.ts";
 import { User } from "../../models/user.ts";
 import { validOAuthSession } from "../idaas/sessions.ts";
@@ -98,31 +97,6 @@ function parseAuthHeader(
   if (headerValue === "Authorization")
     return { Authorization: `Bearer ${apiKey}` };
   return { [headerValue]: apiKey };
-}
-
-/** @param {string|null} jsonString @param {unknown} fallback @returns {unknown} */
-function safeJsonParse(
-  jsonString: string | null | undefined,
-  fallback: unknown = null
-): unknown {
-  if (jsonString == null) return fallback;
-
-  try {
-    return JSON.parse(jsonString);
-  } catch {}
-
-  if (jsonString?.startsWith("[") || jsonString?.startsWith("{")) {
-    try {
-      const repairedJson = jsonrepair(jsonString);
-      return JSON.parse(repairedJson);
-    } catch {}
-  }
-
-  try {
-    return extract(jsonString)?.[0] || fallback;
-  } catch {}
-
-  return fallback;
 }
 
 function isValidUrl(urlString = "") {

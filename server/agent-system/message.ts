@@ -1,4 +1,4 @@
-import { safeJsonParse } from "../utils/http/index.ts";
+import { safeJsonParse } from "../utils/http/jsonObject.ts";
 import type { Attachment } from "../utils/helpers/chat/responses.ts";
 import type { workspace_chats } from "@prisma/client";
 import { WORKSPACE_FILE_MIME } from "./attachments.ts";

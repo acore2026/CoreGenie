@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Annotation } from "@langchain/langgraph";
 import { agentMaxConcurrency } from "../../concurrency.ts";
 import { mergeActivatedSkills } from "../../activatedSkills.ts";
-import { evidenceSchema } from "../evidenceResearch.js";
+import { evidenceSchema } from "../evidenceResearch.ts";
 
 export interface GovernedDefaults {
   readonly maxTasks: number;

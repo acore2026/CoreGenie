@@ -18,7 +18,7 @@ const {
   toolOutputReferences,
   collectRunOutputs,
   outputRelativePath,
-} = require("../../agent-system/artifactRegistration");
+} = require("../../agent-system/artifactRegistration.ts");
 
 describe("Agent artifact registration", () => {
   beforeEach(() => {

@@ -9,7 +9,7 @@ const filesystem =
 const {
   registerRunArtifacts,
   collectRunOutputs,
-} = require("../../agent-system/artifactRegistration");
+} = require("../../agent-system/artifactRegistration.ts");
 
 async function attachResultFiles(runId, { backupPath } = {}) {
   if (!backupPath) throw new Error("A response backup path is required.");

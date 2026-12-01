@@ -32,7 +32,7 @@ const {
   collectRunOutputs,
   completeInlineDatasetResponse,
   registerRunArtifacts,
-} = require("./artifactRegistration");
+} = require("./artifactRegistration.ts");
 
 function historicalTrace(events = []) {
   const agentTrace = events

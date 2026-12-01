@@ -389,7 +389,7 @@ export async function executeRegisteredTool(
       // Capture actual outputs before large tool responses are shortened.
       // Attaching a file must never turn a successful tool into a failed action.
       await (
-        await import("../agent-system/artifactRegistration.js")
+        await import("../agent-system/artifactRegistration.ts")
       )
         .registerToolArtifacts({ descriptor, args, result, context })
         .catch((error) =>
