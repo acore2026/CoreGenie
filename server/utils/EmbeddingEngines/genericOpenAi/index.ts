@@ -1,3 +1,4 @@
+import { sdkRequestOptions } from "../../boot/sdkTimeouts.ts";
 import {
   toChunks,
   maximumChunkLength,
@@ -20,6 +21,7 @@ export class GenericOpenAiEmbedder {
 
     this.basePath = process.env.EMBEDDING_BASE_PATH;
     this.openai = new OpenAI({
+      ...sdkRequestOptions(),
       baseURL: this.basePath,
       apiKey: process.env.GENERIC_OPEN_AI_EMBEDDING_API_KEY ?? "",
       defaultHeaders: process.env.GENERIC_OPEN_AI_EMBEDDING_API_KEY

@@ -1,3 +1,4 @@
+import { sdkRequestOptions } from "../../boot/sdkTimeouts.ts";
 import OpenAI from "openai";
 import { toChunks, reportEmbeddingProgress } from "../../helpers/index.js";
 import { embeddingError } from "../response.ts";
@@ -11,7 +12,10 @@ export class OpenAiEmbedder {
 
   constructor() {
     if (!process.env.OPEN_AI_KEY) throw new Error("No OpenAI API key was set.");
-    this.openai = new OpenAI({ apiKey: process.env.OPEN_AI_KEY });
+    this.openai = new OpenAI({
+      ...sdkRequestOptions(),
+      apiKey: process.env.OPEN_AI_KEY,
+    });
   }
 
   log(text: string, ...args: unknown[]) {

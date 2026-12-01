@@ -1,3 +1,4 @@
+import { sdkRequestOptions } from "../boot/sdkTimeouts.ts";
 import { OpenAI as OpenAIApi } from "openai";
 import { NativeEmbedder } from "../EmbeddingEngines/native/index.ts";
 import { errorMessage } from "../errors/message.ts";
@@ -25,6 +26,7 @@ async function getCustomModels(
 
 async function openAiModels(apiKey: string | null = null) {
   const openai = new OpenAIApi({
+    ...sdkRequestOptions(),
     apiKey: apiKey || process.env.OPEN_AI_KEY,
   });
   const allModels = await openai.models
@@ -128,6 +130,7 @@ async function getGenericOpenAiModels(
 ) {
   try {
     const openai = new OpenAIApi({
+      ...sdkRequestOptions(),
       baseURL: basePath || process.env.GENERIC_OPEN_AI_BASE_PATH,
       // An unauthenticated compatible server must not inherit the OpenAI account key.
       apiKey: String(apiKey || process.env.GENERIC_OPEN_AI_API_KEY || null),

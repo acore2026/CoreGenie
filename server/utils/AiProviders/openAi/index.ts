@@ -1,3 +1,4 @@
+import { sdkRequestOptions } from "../../boot/sdkTimeouts.ts";
 import OpenAI from "openai";
 import type { Response } from "express";
 import {
@@ -35,6 +36,7 @@ class OpenAiLLM {
     this.className = "OpenAiLLM";
 
     this.openai = new OpenAI({
+      ...sdkRequestOptions(),
       apiKey: process.env.OPEN_AI_KEY,
     });
     this.model =

@@ -1,3 +1,4 @@
+import { sdkRequestOptions } from "../../boot/sdkTimeouts.ts";
 import OpenAI from "openai";
 import type { Response } from "express";
 import {
@@ -41,6 +42,7 @@ class GenericOpenAiLLM {
     this.className = "GenericOpenAiLLM";
     this.basePath = process.env.GENERIC_OPEN_AI_BASE_PATH;
     this.openai = new OpenAI({
+      ...sdkRequestOptions(),
       baseURL: this.basePath,
       apiKey: process.env.GENERIC_OPEN_AI_API_KEY ?? "",
       defaultHeaders: {

@@ -3,7 +3,7 @@ process.env.NODE_ENV === "development"
   : require("dotenv").config();
 
 require("./utils/logger/index.ts").setLogger();
-require("./utils/boot/patchSdkTimeouts")();
+require("./utils/boot/sdkTimeouts.ts").configureFetchTimeout();
 require("./agent-system/observability").initializeLangfuse();
 require("./utils/boot/quarantineCommunitySkills.ts").quarantineCommunitySkills();
 const express = require("express");
