@@ -5,7 +5,7 @@ import AdmZip from "adm-zip";
 import {
   parseThreeGppArchiveHtml,
   compareVersionsDesc,
-} from "./protocolFinder.js";
+} from "./protocolFinder.ts";
 
 const execFileAsync = promisify(execFile);
 const USER_AGENT = "Mozilla/5.0 AnythingLLM-Agent/1.0";

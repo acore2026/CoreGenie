@@ -41,13 +41,17 @@ interface ConversionJob {
   progress: JobProgress;
 }
 
+type ConversionEntry =
+  | ZipEntryInfo
+  | Pick<ZipEntryInfo, "name" | "compressedSize" | "uncompressedSize">;
+
 interface QueueTask {
   hash: string;
   filename: string;
   zipUrl: string | null;
   directUrl?: string | null;
   allowAnyFtp?: boolean;
-  entry: ZipEntryInfo;
+  entry: ConversionEntry;
 }
 
 const jobs = new Map<string, ConversionJob>();
@@ -223,7 +227,7 @@ async function runJob({
       job.progress.downloadedBytes = size;
       job.progress.downloadTotalBytes = size;
       job.updatedAt = Date.now();
-    } else if (zipUrl) {
+    } else if (zipUrl && "method" in entry) {
       await extractRemoteZipEntry(
         zipUrl,
         entry,
@@ -350,7 +354,7 @@ async function startConversion({
   archiveId: string;
   zipName: string;
   zipUrl?: string;
-  entry: ZipEntryInfo;
+  entry: ConversionEntry;
   allowAnyFtp?: boolean;
   directUrl?: string | null;
 }) {
@@ -359,6 +363,8 @@ async function startConversion({
     directUrl || allowAnyFtp
       ? assertAllowedThreeGppUrl(directUrl || zipUrl || "").url
       : assertOfficialZipUrl(zipUrl || "");
+  if (!directUrl && !("method" in entry))
+    throw invalid("压缩包中缺少该文档的信息。", 422);
   const { wordMaxBytes, convertTimeoutMs } = getConfig();
   if (!/\.(docx?|rtf)$/i.test(entry.name))
     throw invalid("该文件不是 Word 文档，请直接下载 3GPP 原包。", 422);

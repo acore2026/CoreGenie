@@ -9,7 +9,7 @@ const {
   extractConferenceNumber,
   extractTdocIdsFromText,
 } = require("../../utils/threeGppClassifier.ts");
-const assistant = require("../../utils/threeGppDocAssistant");
+const assistant = require("../../utils/threeGppDocAssistant.ts");
 const sources = require("../../utils/threeGppSources.ts");
 
 test.each([

@@ -25,6 +25,7 @@ export interface DirectoryEntry {
   localPath?: string;
   relPath?: string;
 }
+export type ListedEntry = DirectoryEntry & { relPath: string };
 interface CurlOptions {
   timeoutSec?: number;
   isMirror?: boolean;
@@ -354,7 +355,7 @@ function parseDirectoryHtml(html: string, baseUrl: string) {
 
 const dirListCache = new Map<
   string,
-  { expires: number; entries: DirectoryEntry[] }
+  { expires: number; entries: ListedEntry[] }
 >();
 const DIR_CACHE_TTL_MS = 10 * 60 * 1000;
 
@@ -449,7 +450,7 @@ async function listFromSource(
     }
   }
 
-  let entries: DirectoryEntry[];
+  let entries: ListedEntry[];
   if (source.id === "local-mirror") {
     const fullDir = await localMirrorPath(source, cleanRel);
     const dirents = await fs.readdir(fullDir, { withFileTypes: true });

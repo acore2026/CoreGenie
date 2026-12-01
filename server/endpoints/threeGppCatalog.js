@@ -17,7 +17,7 @@ const {
 const { createCatalog } = require("../utils/globalReferenceCatalog.ts");
 const multer = require("multer");
 const { reqBody } = require("../utils/http/index.ts");
-const docAssistant = require("../utils/threeGppDocAssistant");
+const docAssistant = require("../utils/threeGppDocAssistant.ts");
 
 const batchExcelUpload = multer({
   storage: multer.memoryStorage(),
@@ -51,7 +51,7 @@ function threeGppCatalogEndpoints(app) {
     resolveProtocol,
     convertProtocolMember,
     getProtocolMemberStatus,
-  } = require("../utils/protocolFinder");
+  } = require("../utils/protocolFinder.ts");
   const {
     verifySignedPdf,
     startCacheMaintenance,

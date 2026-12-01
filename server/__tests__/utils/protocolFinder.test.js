@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const AdmZip = require("adm-zip");
-const { resolveProtocol } = require("../../utils/protocolFinder");
+const { resolveProtocol } = require("../../utils/protocolFinder.ts");
 const { resetJobsForTest } = require("../../utils/protocolFinderPdf/index.ts");
 
 let storage, previousStorage;

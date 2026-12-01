@@ -2,7 +2,7 @@ const { EventEmitter } = require("events");
 const {
   requestDiagnostics,
   resolveRequestId,
-} = require("../../middleware/requestDiagnostics");
+} = require("../../middleware/requestDiagnostics.ts");
 
 function mockResponse() {
   const response = new EventEmitter();

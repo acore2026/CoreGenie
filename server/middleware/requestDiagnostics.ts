@@ -1,9 +1,10 @@
-const { randomUUID } = require("crypto");
+import { randomUUID } from "node:crypto";
+import type { Request, RequestHandler, Response } from "express";
 
 const DEFAULT_SLOW_REQUEST_THRESHOLD_MS = 1_000;
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
-function resolveRequestId(request) {
+function resolveRequestId(request: Pick<Request, "headers">) {
   const provided = request.headers?.["x-request-id"];
   return typeof provided === "string" && REQUEST_ID_PATTERN.test(provided)
     ? provided
@@ -14,13 +15,17 @@ function requestDiagnostics({
   slowRequestThresholdMs = DEFAULT_SLOW_REQUEST_THRESHOLD_MS,
   now = () => Number(process.hrtime.bigint()) / 1_000_000,
   logger = console,
-} = {}) {
+}: {
+  slowRequestThresholdMs?: number;
+  now?: () => number;
+  logger?: Pick<Console, "warn">;
+} = {}): RequestHandler {
   return function requestDiagnosticsMiddleware(request, response, next) {
     const startedAt = now();
     const requestId = resolveRequestId(request);
     let logged = false;
 
-    request.id = requestId;
+    Object.assign(request, { id: requestId });
     response.locals = response.locals || {};
     response.locals.requestId = requestId;
     response.setHeader("X-Request-ID", requestId);
@@ -34,7 +39,10 @@ function requestDiagnostics({
       );
     }
 
-    function logSlowRequest(state, measuredDurationMs = null) {
+    function logSlowRequest(
+      state: "headers" | "finished" | "aborted",
+      measuredDurationMs: number | null = null
+    ) {
       if (logged) return;
       const durationMs = measuredDurationMs ?? Math.max(0, now() - startedAt);
       if (durationMs < slowRequestThresholdMs) return;
@@ -47,13 +55,16 @@ function requestDiagnostics({
     }
 
     const originalWriteHead = response.writeHead;
-    response.writeHead = function writeHeadWithServerTiming(...args) {
+    response.writeHead = function writeHeadWithServerTiming(
+      this: Response,
+      ...args: [number, ...unknown[]]
+    ) {
       const durationMs = Math.max(0, now() - startedAt);
       if (!response.hasHeader("Server-Timing")) {
         response.setHeader("Server-Timing", `app;dur=${durationMs.toFixed(1)}`);
       }
       if (isEventStream()) logSlowRequest("headers", durationMs);
-      return originalWriteHead.apply(this, args);
+      return Reflect.apply(originalWriteHead, this, args);
     };
 
     response.once("finish", () => {
@@ -68,7 +79,7 @@ function requestDiagnostics({
   };
 }
 
-module.exports = {
+export {
   DEFAULT_SLOW_REQUEST_THRESHOLD_MS,
   REQUEST_ID_PATTERN,
   requestDiagnostics,
