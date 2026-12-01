@@ -1,4 +1,5 @@
-const { EventEmitter } = require("events");
+import { EventEmitter } from "node:events";
+import type { RunEvent } from "./submission.ts";
 
 class AgentRunEventBus extends EventEmitter {
   constructor() {
@@ -6,15 +7,15 @@ class AgentRunEventBus extends EventEmitter {
     this.setMaxListeners(1_000);
   }
 
-  channel(runId) {
+  channel(runId: string) {
     return `agent-run:${runId}`;
   }
 
-  publish(event) {
+  publish(event: RunEvent) {
     this.emit(this.channel(event.runId), event);
   }
 
-  subscribe(runId, listener) {
+  subscribe(runId: string, listener: (event: RunEvent) => void) {
     const channel = this.channel(runId);
     this.on(channel, listener);
     return () => this.off(channel, listener);
@@ -23,4 +24,4 @@ class AgentRunEventBus extends EventEmitter {
 
 const agentRunEventBus = new AgentRunEventBus();
 
-module.exports = { AgentRunEventBus, agentRunEventBus };
+export { AgentRunEventBus, agentRunEventBus };

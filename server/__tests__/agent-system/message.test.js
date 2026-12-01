@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-const { contentText, userContent } = require("../../agent-system/message");
+const { contentText, userContent } = require("../../agent-system/message.ts");
 
 describe("Agent message text extraction", () => {
   it("extracts visible text from provider content shapes", () => {

@@ -1,6 +1,6 @@
 const { Command, END, START, StateGraph } = require("@langchain/langgraph");
-const { recursionLimitFor } = require("../../executionLimits");
-const { getCheckpointer } = require("../../checkpointer");
+const { recursionLimitFor } = require("../../executionLimits.ts");
+const { getCheckpointer } = require("../../checkpointer.ts");
 const { consumeGraphStream } = require("../stream");
 const types = require("./types.ts");
 const grounding = require("./grounding.ts");

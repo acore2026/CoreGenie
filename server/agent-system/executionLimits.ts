@@ -1,16 +1,17 @@
+type LimitRun = { configuration?: { disableExecutionLimits?: boolean } | null };
 const UNBOUNDED_RECURSION_LIMIT = 1_000_000;
 
-function executionLimitsDisabled(run = {}) {
+function executionLimitsDisabled(run: LimitRun = {}) {
   return run.configuration?.disableExecutionLimits === true;
 }
 
-function recursionLimitFor(run, boundedLimit) {
+function recursionLimitFor(run: LimitRun, boundedLimit: number) {
   return executionLimitsDisabled(run)
     ? UNBOUNDED_RECURSION_LIMIT
     : boundedLimit;
 }
 
-module.exports = {
+export {
   UNBOUNDED_RECURSION_LIMIT,
   executionLimitsDisabled,
   recursionLimitFor,

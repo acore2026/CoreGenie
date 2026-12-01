@@ -1,7 +1,14 @@
-const { createMiddleware } = require("langchain");
-const { contentText } = require("./message");
+type ModelMessage = {
+  additional_kwargs?: Record<string, unknown>;
+  response_metadata?: Record<string, unknown>;
+  tool_calls?: unknown[];
+  content?: unknown;
+};
+import { createMiddleware } from "langchain";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { contentText } from "./message.ts";
 
-function reasoningText(message) {
+function reasoningText(message: ModelMessage) {
   return String(
     message?.additional_kwargs?.reasoning_content ||
       message?.response_metadata?.reasoning_content ||
@@ -9,7 +16,7 @@ function reasoningText(message) {
   );
 }
 
-function isReasoningOnly(message) {
+function isReasoningOnly(message: ModelMessage) {
   if (!message || message.tool_calls?.length) return false;
   return !contentText(message.content).trim() && reasoningText(message).trim();
 }
@@ -20,7 +27,9 @@ function isReasoningOnly(message) {
  * that model call with thinking disabled, before LangGraph commits the empty
  * message or executes any tools.
  */
-function reasoningOnlyFallbackMiddleware(createFallbackModel) {
+function reasoningOnlyFallbackMiddleware(
+  createFallbackModel: () => BaseChatModel
+) {
   return createMiddleware({
     name: "ReasoningOnlyFallback",
     wrapModelCall: async (request, handler) => {
@@ -31,8 +40,4 @@ function reasoningOnlyFallbackMiddleware(createFallbackModel) {
   });
 }
 
-module.exports = {
-  isReasoningOnly,
-  reasoningOnlyFallbackMiddleware,
-  reasoningText,
-};
+export { isReasoningOnly, reasoningOnlyFallbackMiddleware, reasoningText };

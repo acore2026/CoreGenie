@@ -12,7 +12,7 @@ const { getEncoding } = require("js-tiktoken");
 const {
   convertToOpenAITool,
 } = require("@langchain/core/utils/function_calling");
-const { contentText, messageRole } = require("./message");
+const { contentText, messageRole } = require("./message.ts");
 
 // This configurable first version uses the gateway input budget agreed for ReAct.
 const INPUT_LIMIT = 169984;

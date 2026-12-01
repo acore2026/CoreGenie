@@ -1,4 +1,4 @@
-const { contentText, isAssistantMessage } = require("../message");
+const { contentText, isAssistantMessage } = require("../message.ts");
 
 async function consumeGraphStream(
   graphRun,

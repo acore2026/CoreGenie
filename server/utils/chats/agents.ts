@@ -6,7 +6,7 @@ import { PredefinedAgent } from "../../models/predefinedAgent.ts";
 
 import { submitAgentRun } from "../../agent-system/service.js";
 import { AgentSkillWhitelist } from "../../models/agentSkillWhitelist.ts";
-import { normalizeAgentAttachments } from "../../agent-system/attachments.js";
+import { normalizeAgentAttachments } from "../../agent-system/attachments.ts";
 
 export async function grepAgents({
   uuid,

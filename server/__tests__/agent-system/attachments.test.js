@@ -7,7 +7,7 @@ const mockManager = {
     .mockResolvedValue("/tmp/workspace/3gpp-markdown/inbox/123/proposal.docx"),
 };
 
-jest.mock("fs/promises", () => ({ stat: jest.fn(() => mockFileStats) }));
+jest.mock("node:fs/promises", () => ({ stat: jest.fn(() => mockFileStats) }));
 jest.mock("../../services/workspaceFiles/manager.ts", () => ({
   filesystem: {
     forWorkspace: jest.fn(() => mockManager),
@@ -18,7 +18,7 @@ const {
   WORKSPACE_FILE_MIME,
   normalizeAgentAttachments,
   workspaceFileRelativePath,
-} = require("../../agent-system/attachments");
+} = require("../../agent-system/attachments.ts");
 
 describe("Agent workspace file attachments", () => {
   const attachment = {

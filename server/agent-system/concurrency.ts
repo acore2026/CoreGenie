@@ -2,7 +2,10 @@ const MIN_CONCURRENCY = 1;
 const MAX_CONCURRENCY = 64;
 const DEFAULT_AGENT_CONCURRENCY = 12;
 
-function boundedConcurrency(value, fallback = DEFAULT_AGENT_CONCURRENCY) {
+function boundedConcurrency(
+  value: unknown,
+  fallback = DEFAULT_AGENT_CONCURRENCY
+) {
   if (value === undefined || value === null || String(value).trim() === "")
     return fallback;
   const parsed = Number(value);
@@ -14,7 +17,7 @@ function agentMaxConcurrency() {
   return boundedConcurrency(process.env.AGENT_MAX_CONCURRENCY);
 }
 
-module.exports = {
+export {
   DEFAULT_AGENT_CONCURRENCY,
   MAX_CONCURRENCY,
   MIN_CONCURRENCY,

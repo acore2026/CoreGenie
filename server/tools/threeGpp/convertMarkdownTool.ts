@@ -4,7 +4,9 @@ const path = require("path");
 const { defineTool } = require("../descriptor");
 const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
 const { resolveAvailableSkill } = require("../../agent-skills/registry.ts");
-const { workspaceFileRelativePath } = require("../../agent-system/attachments");
+const {
+  workspaceFileRelativePath,
+} = require("../../agent-system/attachments.ts");
 const filesystem =
   require("../../services/workspaceFiles/manager.ts").filesystem;
 const sandbox = require("../../services/sandbox/index.ts").sandbox;

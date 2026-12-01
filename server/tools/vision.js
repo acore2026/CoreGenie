@@ -6,7 +6,7 @@ const { defineTool } = require("./descriptor");
 const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
 const { ModelCapability } = require("../models/modelCapability.ts");
 const { createChatModel, selectedProvider } = require("../resources/models.ts");
-const { contentText, userContent } = require("../agent-system/message");
+const { contentText, userContent } = require("../agent-system/message.ts");
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MIN_IMAGE_DIMENSION = 11;

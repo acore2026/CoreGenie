@@ -19,7 +19,7 @@ describe("agent checkpointer backend (PostgreSQL)", () => {
   });
 
   test("always reports postgresql as the checkpoint backend", () => {
-    const { checkpointBackend } = require("../../agent-system/checkpointer");
+    const { checkpointBackend } = require("../../agent-system/checkpointer.ts");
     expect(checkpointBackend()).toBe("postgresql");
   });
 
@@ -34,7 +34,7 @@ describe("agent checkpointer backend (PostgreSQL)", () => {
     const {
       getCheckpointer,
       getCustomCheckpointer,
-    } = require("../../agent-system/checkpointer");
+    } = require("../../agent-system/checkpointer.ts");
 
     await expect(getCheckpointer()).resolves.toBe(primary);
     await expect(getCheckpointer()).resolves.toBe(primary);
@@ -55,7 +55,7 @@ describe("agent checkpointer backend (PostgreSQL)", () => {
   });
 
   test("rejects when no PostgreSQL connection string is set", async () => {
-    const { getCheckpointer } = require("../../agent-system/checkpointer");
+    const { getCheckpointer } = require("../../agent-system/checkpointer.ts");
 
     await expect(getCheckpointer()).rejects.toThrow(
       "必须设置 DATABASE_URL 或 LANGGRAPH_CHECKPOINT_DATABASE_URL"

@@ -1,11 +1,13 @@
-const fs = require("fs/promises");
-const path = require("path");
-const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
+import fs from "node:fs/promises";
+import path from "node:path";
+import { filesystem } from "../services/workspaceFiles/manager.ts";
+import type { AgentSubmission } from "./submission.ts";
+import type { Attachment } from "../utils/helpers/chat/responses.ts";
 
 const WORKSPACE_FILE_MIME = "application/anythingllm-workspace-file";
 const MAX_WORKSPACE_FILE_BYTES = 50 * 1024 * 1024;
 
-function workspaceFileRelativePath(value) {
+function workspaceFileRelativePath(value: unknown) {
   const requested = String(value || "")
     .replace(/^\/workspace\/?/, "")
     .replaceAll("\\", "/")
@@ -29,7 +31,10 @@ function workspaceFileRelativePath(value) {
 }
 
 /** @param {Pick<import("./submission.ts").AgentSubmission, "attachments" | "workspace">} options */
-async function normalizeAgentAttachments({ attachments = [], workspace }) {
+async function normalizeAgentAttachments({
+  attachments = [],
+  workspace,
+}: Pick<AgentSubmission, "attachments" | "workspace">) {
   if (!Array.isArray(attachments)) return [];
   const workspaceFiles = attachments.filter(
     (attachment) => attachment?.mime === WORKSPACE_FILE_MIME
@@ -37,7 +42,7 @@ async function normalizeAgentAttachments({ attachments = [], workspace }) {
   if (!workspaceFiles.length) return attachments;
   const manager = filesystem.forWorkspace(workspace?.id);
   await manager.ensureInitialized();
-  const validated = new Map();
+  const validated = new Map<Attachment, Attachment>();
   for (const attachment of workspaceFiles) {
     const relative = workspaceFileRelativePath(attachment.contentString);
     if (!relative) throw new Error("工作区文件路径无效，请重新选择文件。");
@@ -56,7 +61,7 @@ async function normalizeAgentAttachments({ attachments = [], workspace }) {
   );
 }
 
-module.exports = {
+export {
   WORKSPACE_FILE_MIME,
   workspaceFileRelativePath,
   normalizeAgentAttachments,

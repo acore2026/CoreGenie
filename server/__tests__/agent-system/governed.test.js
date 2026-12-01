@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../agent-system/checkpointer", () => ({
+jest.mock("../../agent-system/checkpointer.ts", () => ({
   getCheckpointer: jest.fn(async () => {
     const { MemorySaver } = require("@langchain/langgraph");
     return new MemorySaver();

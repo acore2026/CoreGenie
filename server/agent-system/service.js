@@ -3,7 +3,7 @@ const { AgentRunEvent } = require("../models/agentRunEvent.ts");
 const { agentRunSupervisor } = require("./supervisor");
 const { resolveAgent } = require("../resources/agents.ts");
 const { createRuntimeSnapshot } = require("./runtimeSnapshot");
-const { agentMaxConcurrency } = require("./concurrency");
+const { agentMaxConcurrency } = require("./concurrency.ts");
 const { SystemSettings } = require("../models/systemSettings.ts");
 const { acceptThreadSubmission } = require("../models/threadLifecycle.ts");
 

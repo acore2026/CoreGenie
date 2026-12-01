@@ -1,8 +1,8 @@
 module.exports = {
-  ...require("./checkpointer"),
+  ...require("./checkpointer.ts"),
   ...require("./executor"),
   ...require("./supervisor"),
-  ...require("./eventBus"),
+  ...require("./eventBus.ts"),
   ...require("./service"),
   ...require("./runtimes/registry"),
 };

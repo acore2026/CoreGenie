@@ -1,5 +1,6 @@
-let checkpointerPromise = null;
-let customCheckpointerPromise = null;
+let checkpointerPromise: ReturnType<typeof createCheckpointer> | null = null;
+let customCheckpointerPromise: ReturnType<typeof createCheckpointer> | null =
+  null;
 
 function checkpointBackend() {
   return "postgresql";
@@ -27,7 +28,8 @@ function postgresSchema(custom = false) {
 }
 
 async function createCheckpointer(custom = false) {
-  const { PostgresSaver } = require("@langchain/langgraph-checkpoint-postgres");
+  const { PostgresSaver } =
+    await import("@langchain/langgraph-checkpoint-postgres");
   const saver = PostgresSaver.fromConnString(postgresConnectionString(), {
     schema: postgresSchema(custom),
   });
@@ -55,7 +57,7 @@ async function getCustomCheckpointer() {
   return customCheckpointerPromise;
 }
 
-async function deleteCheckpointThread(threadId) {
+async function deleteCheckpointThread(threadId: string) {
   if (!threadId) return;
   const savers = [await getCheckpointer()];
   if (customCheckpointerPromise) {
@@ -66,7 +68,7 @@ async function deleteCheckpointThread(threadId) {
   );
 }
 
-module.exports = {
+export {
   checkpointBackend,
   getCheckpointer,
   getCustomCheckpointer,

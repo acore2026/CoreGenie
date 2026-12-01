@@ -8,11 +8,11 @@ const { composeAgentPrompt } = require("../resources/prompts.ts");
 const { agentListForPrompt } = require("../resources/agents.ts");
 const { toolsForAgent, visibleToolDescriptorsForAgent } = require("../tools");
 const { AgentToolContext } = require("../tools/context");
-const { getCheckpointer } = require("./checkpointer");
+const { getCheckpointer } = require("./checkpointer.ts");
 const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
-const { reasoningOnlyFallbackMiddleware } = require("./modelMiddleware");
+const { reasoningOnlyFallbackMiddleware } = require("./modelMiddleware.ts");
 const { skillCatalogPrompt } = require("../agent-skills/registry.ts");
-const { executionLimitsDisabled } = require("./executionLimits");
+const { executionLimitsDisabled } = require("./executionLimits.ts");
 
 async function buildAgentGraph({
   run,

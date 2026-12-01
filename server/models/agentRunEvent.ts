@@ -1,10 +1,20 @@
 import type { agent_run_events } from "@prisma/client";
 import prisma from "../utils/prisma/index.ts";
 import { safeJsonParse } from "../utils/http/index.ts";
-import { agentRunEventBus } from "../agent-system/eventBus.js";
+import { agentRunEventBus } from "../agent-system/eventBus.ts";
 import { withPrismaRetry } from "../utils/prismaRetry.ts";
 const appendQueues = new Map<string, Promise<unknown>>();
 
+interface RunEvent {
+  id: number;
+  runId: string;
+  version: number;
+  type: string;
+  payload: unknown;
+  createdAt: Date;
+}
+function normalizeEvent(event: agent_run_events): RunEvent;
+function normalizeEvent(event: agent_run_events | null): RunEvent | null;
 function normalizeEvent(event: agent_run_events | null) {
   if (!event) return null;
   return {
@@ -70,7 +80,7 @@ const AgentRunEvent = {
       orderBy: { sequence: "asc" },
       take,
     });
-    return rows.map(normalizeEvent);
+    return rows.map((row) => normalizeEvent(row));
   },
 
   traceSnapshot: async function (runId: string) {
@@ -103,7 +113,7 @@ const AgentRunEvent = {
     ]);
     return [...activities, ...resources]
       .sort((left, right) => left.sequence - right.sequence)
-      .map(normalizeEvent);
+      .map((row) => normalizeEvent(row));
   },
 
   latestSequence: async function (runId: string) {

@@ -3,7 +3,7 @@ const {
   DEFAULT_AGENT_CONCURRENCY,
   agentMaxConcurrency,
   boundedConcurrency,
-} = require("../../agent-system/concurrency");
+} = require("../../agent-system/concurrency.ts");
 
 describe("Agent task concurrency", () => {
   const original = process.env.AGENT_MAX_CONCURRENCY;

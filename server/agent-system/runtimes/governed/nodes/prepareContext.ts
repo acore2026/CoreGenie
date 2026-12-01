@@ -10,7 +10,7 @@ const {
   contentText,
   isImageAttachment,
   userContent,
-} = require("../../../message");
+} = require("../../../message.ts");
 const {
   childRunnableConfig,
   withRetrieverTrace,

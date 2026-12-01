@@ -7,7 +7,7 @@ const {
 } = require("../../resources/compatibleChatCompletions.ts");
 const {
   reasoningOnlyFallbackMiddleware,
-} = require("../../agent-system/modelMiddleware");
+} = require("../../agent-system/modelMiddleware.ts");
 
 function streamedModel(turns, Completion = CompatibleChatCompletions) {
   const completions = new Completion({ model: "mock", apiKey: "mock" });

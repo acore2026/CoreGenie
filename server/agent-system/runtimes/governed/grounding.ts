@@ -1,6 +1,6 @@
 const { isGraphInterrupt } = require("@langchain/langgraph");
 const { normalizeToolId, toolRegistry } = require("../../../tools");
-const { finalText } = require("../../message");
+const { finalText } = require("../../message.ts");
 
 type EvidenceRecord = import("./types.ts").EvidenceRecord;
 type GovernedTask = import("./types.ts").GovernedTask;

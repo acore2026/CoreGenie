@@ -7,7 +7,7 @@ jest.mock("../../utils/prisma/index.ts", () => ({
     agent_run_events: { findMany: mockFindMany },
   },
 }));
-jest.mock("../../agent-system/eventBus", () => ({
+jest.mock("../../agent-system/eventBus.ts", () => ({
   agentRunEventBus: { publish: jest.fn() },
 }));
 jest.mock("../../utils/prismaRetry.ts", () => ({

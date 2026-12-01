@@ -3,7 +3,7 @@ const { AgentToolContext } = require("../../../tools/context");
 const { toLangChainTool } = require("../../../tools/descriptor");
 const { resolveAvailableSkill } = require("../../../agent-skills/registry.ts");
 const { withAgentToolTrace } = require("../../observability");
-const { workspaceFileRelativePath } = require("../../attachments");
+const { workspaceFileRelativePath } = require("../../attachments.ts");
 
 type GovernedPlan = import("./types.ts").GovernedPlan;
 type GovernedTask = import("./types.ts").GovernedTask;

@@ -29,7 +29,7 @@ jest.mock("../../agent-system/runtimeSnapshot", () => ({
     runtimeSnapshot: {},
   }),
 }));
-jest.mock("../../agent-system/concurrency", () => ({
+jest.mock("../../agent-system/concurrency.ts", () => ({
   agentMaxConcurrency: jest.fn().mockReturnValue(6),
 }));
 jest.mock("../../models/systemSettings.ts", () => ({

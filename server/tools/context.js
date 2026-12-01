@@ -1,4 +1,6 @@
-const { executionLimitsDisabled } = require("../agent-system/executionLimits");
+const {
+  executionLimitsDisabled,
+} = require("../agent-system/executionLimits.ts");
 
 class AgentToolContext {
   constructor({

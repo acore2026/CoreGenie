@@ -12,11 +12,11 @@ const {
 } = require("@langchain/langgraph");
 const { createChatModel } = require("../../resources/models.ts");
 const { buildAgentGraph } = require("../graph");
-const { contentText, finalText, userContent } = require("../message");
-const { getCustomCheckpointer } = require("../checkpointer");
+const { contentText, finalText, userContent } = require("../message.ts");
+const { getCustomCheckpointer } = require("../checkpointer.ts");
 const { childRunnableConfig, withAgentStepTrace } = require("../observability");
 const { consumeGraphStream } = require("./stream");
-const { recursionLimitFor } = require("../executionLimits");
+const { recursionLimitFor } = require("../executionLimits.ts");
 
 const MAX_WORKERS_PER_ROUND = 8;
 const MAX_CONCURRENT_WORKERS = 8;

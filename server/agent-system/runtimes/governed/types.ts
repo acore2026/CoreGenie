@@ -1,6 +1,6 @@
 const { z } = require("zod");
 const { Annotation } = require("@langchain/langgraph");
-const { agentMaxConcurrency } = require("../../concurrency");
+const { agentMaxConcurrency } = require("../../concurrency.ts");
 const { mergeActivatedSkills } = require("../../activatedSkills");
 const { evidenceSchema } = require("../evidenceResearch");
 

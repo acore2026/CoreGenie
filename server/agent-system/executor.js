@@ -14,11 +14,11 @@ const { v4: uuidv4 } = require("uuid");
 const { publicationOutput } = require("../tools/knowledge");
 const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
 const { resolveAgent } = require("../resources/agents.ts");
-const { normalizedHistory } = require("./message");
+const { normalizedHistory } = require("./message.ts");
 const { withAgentTrace } = require("./observability");
 const { requireRuntime } = require("./runtimes/registry");
 const { consumeGraphStream } = require("./runtimes/stream");
-const { deleteCheckpointThread } = require("./checkpointer");
+const { deleteCheckpointThread } = require("./checkpointer.ts");
 const {
   appendText,
   appendToolCall,
@@ -26,7 +26,7 @@ const {
   paragraphSeparator,
   partsFromEvents,
   plainTextFromParts,
-} = require("./messageTimeline");
+} = require("./messageTimeline.ts");
 const {
   artifactOutput,
   collectRunOutputs,

@@ -3,7 +3,7 @@ const { AIMessage } = require("@langchain/core/messages");
 const {
   isReasoningOnly,
   reasoningOnlyFallbackMiddleware,
-} = require("../../agent-system/modelMiddleware");
+} = require("../../agent-system/modelMiddleware.ts");
 
 describe("reasoning-only model fallback", () => {
   it("recognizes a hidden-reasoning response with no visible answer", () => {

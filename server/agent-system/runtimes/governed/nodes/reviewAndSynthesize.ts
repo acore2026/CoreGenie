@@ -3,7 +3,7 @@ const { AgentRunEvidence } = require("../../../../models/agentRunEvidence.ts");
 const { agentListForPrompt } = require("../../../../resources/agents.ts");
 const { createChatModel } = require("../../../../resources/models.ts");
 const { activatedSkillsPrompt } = require("../../../activatedSkills");
-const { contentText } = require("../../../message");
+const { contentText } = require("../../../message.ts");
 const {
   childRunnableConfig,
   withAgentStepTrace,

@@ -1,9 +1,14 @@
+import { record } from "./message.ts";
+type TextPart = { id: string; type: "text"; text: string };
+type ToolGroup = { id: string; type: "toolGroup"; callIds: string[] };
+export type MessagePart = TextPart | ToolGroup;
 const TEXT_PART = "text";
 const TOOL_GROUP_PART = "toolGroup";
 
-function cloneParts(parts = []) {
+function cloneParts(parts: unknown[] = []): MessagePart[] {
   return parts
-    .filter((part) => part && [TEXT_PART, TOOL_GROUP_PART].includes(part.type))
+    .filter(record)
+    .filter((part) => part.type === TEXT_PART || part.type === TOOL_GROUP_PART)
     .map((part) =>
       part.type === TEXT_PART
         ? {
@@ -14,14 +19,20 @@ function cloneParts(parts = []) {
         : {
             id: String(part.id),
             type: TOOL_GROUP_PART,
-            callIds: [...new Set((part.callIds || []).map(String))],
+            callIds: [
+              ...new Set(
+                (Array.isArray(part.callIds) ? part.callIds : []).map(String)
+              ),
+            ],
           }
     );
 }
 
-function ensureTextPart(parts, partId) {
+function ensureTextPart(parts: MessagePart[], partId: unknown) {
   const id = String(partId);
-  let part = parts.find((item) => item.id === id && item.type === TEXT_PART);
+  let part = parts.find(
+    (item): item is TextPart => item.id === id && item.type === TEXT_PART
+  );
   if (!part) {
     part = { id, type: TEXT_PART, text: "" };
     parts.push(part);
@@ -29,16 +40,16 @@ function ensureTextPart(parts, partId) {
   return part;
 }
 
-function appendText(parts, partId, delta) {
+function appendText(parts: MessagePart[], partId: unknown, delta: unknown) {
   if (!delta) return parts;
   ensureTextPart(parts, partId).text += String(delta);
   return parts;
 }
 
-function ensureToolGroup(parts, groupId) {
+function ensureToolGroup(parts: MessagePart[], groupId: unknown) {
   const id = String(groupId);
   let part = parts.find(
-    (item) => item.id === id && item.type === TOOL_GROUP_PART
+    (item): item is ToolGroup => item.id === id && item.type === TOOL_GROUP_PART
   );
   if (!part) {
     part = { id, type: TOOL_GROUP_PART, callIds: [] };
@@ -47,7 +58,11 @@ function ensureToolGroup(parts, groupId) {
   return part;
 }
 
-function appendToolCall(parts, groupId, callId) {
+function appendToolCall(
+  parts: MessagePart[],
+  groupId: unknown,
+  callId: unknown
+) {
   if (!callId) return parts;
   const part = ensureToolGroup(parts, groupId);
   const id = String(callId);
@@ -62,9 +77,11 @@ function paragraphSeparator(text = "") {
   return "\n\n";
 }
 
-function plainTextFromParts(parts = []) {
+function plainTextFromParts(parts: MessagePart[] = []) {
   return parts
-    .filter((part) => part.type === TEXT_PART && String(part.text || "").length)
+    .filter(
+      (part): part is TextPart => part.type === TEXT_PART && Boolean(part.text)
+    )
     .map((part) => String(part.text))
     .reduce(
       (text, partText) => `${text}${paragraphSeparator(text)}${partText}`,
@@ -72,10 +89,13 @@ function plainTextFromParts(parts = []) {
     );
 }
 
-function partsFromEvents(events = [], messageId = null) {
-  let parts = [];
+function partsFromEvents(
+  events: { type: string; payload: unknown }[] = [],
+  messageId: string | null = null
+) {
+  let parts: MessagePart[] = [];
   for (const event of events) {
-    const payload = event?.payload || {};
+    const payload = record(event?.payload) ? event.payload : {};
     if (messageId && payload.messageId && payload.messageId !== messageId)
       continue;
     if (event?.type === "message.completed" && Array.isArray(payload.parts)) {
@@ -92,7 +112,7 @@ function partsFromEvents(events = [], messageId = null) {
   return parts;
 }
 
-module.exports = {
+export {
   TEXT_PART,
   TOOL_GROUP_PART,
   appendText,

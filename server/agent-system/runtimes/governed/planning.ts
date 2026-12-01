@@ -12,7 +12,7 @@ const { activatedSkillSnapshot } = require("../../activatedSkills");
 const {
   allowedToolIds: skillAllowedToolIds,
 } = require("../../../agent-skills/registry.ts");
-const { contentText, userContent } = require("../../message");
+const { contentText, userContent } = require("../../message.ts");
 const { childRunnableConfig } = require("../../observability");
 const { parseJsonObject } = require("../evidenceResearch");
 const { DEFAULTS, planSchema } = require("./types.ts");

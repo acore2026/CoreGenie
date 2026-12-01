@@ -9,13 +9,13 @@ const { buildAgentGraph } = require("../../../graph");
 const {
   executionLimitsDisabled,
   recursionLimitFor,
-} = require("../../../executionLimits");
+} = require("../../../executionLimits.ts");
 const {
   activatedSkillsPrompt,
   restoreActivatedSkills,
 } = require("../../../activatedSkills");
-const { getCheckpointer } = require("../../../checkpointer");
-const { finalText } = require("../../../message");
+const { getCheckpointer } = require("../../../checkpointer.ts");
+const { finalText } = require("../../../message.ts");
 const { childRunnableConfig } = require("../../../observability");
 const {
   normalizeEvidence,

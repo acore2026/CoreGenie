@@ -26,7 +26,7 @@ jest.mock("../../agent-system/executor", () => ({
 jest.mock("../../agent-system/observability", () => ({
   flushLangfuse: jest.fn().mockResolvedValue(null),
 }));
-jest.mock("../../agent-system/checkpointer", () => ({
+jest.mock("../../agent-system/checkpointer.ts", () => ({
   deleteCheckpointThread: jest.fn().mockResolvedValue(null),
 }));
 

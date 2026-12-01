@@ -3,7 +3,7 @@ const {
   UNBOUNDED_RECURSION_LIMIT,
   executionLimitsDisabled,
   recursionLimitFor,
-} = require("../../agent-system/executionLimits");
+} = require("../../agent-system/executionLimits.ts");
 
 describe("Agent execution limit override", () => {
   it("keeps the configured bound by default", () => {

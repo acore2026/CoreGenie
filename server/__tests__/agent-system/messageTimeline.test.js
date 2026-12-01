@@ -4,7 +4,7 @@ const {
   appendToolCall,
   partsFromEvents,
   plainTextFromParts,
-} = require("../../agent-system/messageTimeline");
+} = require("../../agent-system/messageTimeline.ts");
 
 describe("ReAct message timeline", () => {
   it("keeps prose and tool batches in chronological order", () => {

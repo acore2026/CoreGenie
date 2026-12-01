@@ -7,8 +7,8 @@ const { AgentRunTask } = require("../models/agentRunTask.ts");
 const { AgentToolExecution } = require("../models/agentToolExecution.ts");
 const { executeAgentRun, persistFailedAgentRun } = require("./executor");
 const { flushLangfuse } = require("./observability");
-const { deleteCheckpointThread } = require("./checkpointer");
-const { executionLimitsDisabled } = require("./executionLimits");
+const { deleteCheckpointThread } = require("./checkpointer.ts");
+const { executionLimitsDisabled } = require("./executionLimits.ts");
 
 // 把失败/取消运行已生成的回复补写进事件流，让前端把聊天记录 ID 关联到消息上。
 async function appendPersistedMessage(id, persisted) {

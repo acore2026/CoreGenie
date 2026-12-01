@@ -1,6 +1,6 @@
 const { Command } = require("@langchain/langgraph");
 const { buildAgentGraph } = require("../graph");
-const { finalText, userContent } = require("../message");
+const { finalText, userContent } = require("../message.ts");
 const { retrieveWorkspaceContext } = require("../../tools/rag");
 const { withRetrieverTrace } = require("../observability");
 const { consumeGraphStream } = require("./stream");
@@ -8,7 +8,7 @@ const {
   activatedSkillsPrompt,
   restoreActivatedSkills,
 } = require("../activatedSkills");
-const { recursionLimitFor } = require("../executionLimits");
+const { recursionLimitFor } = require("../executionLimits.ts");
 
 async function executeSegment({
   run,
