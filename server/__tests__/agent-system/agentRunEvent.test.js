@@ -1,8 +1,11 @@
 /* eslint-env jest, node */
 const mockFindMany = jest.fn();
 
-jest.mock("../../utils/prisma", () => ({
-  agent_run_events: { findMany: mockFindMany },
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    agent_run_events: { findMany: mockFindMany },
+  },
 }));
 jest.mock("../../agent-system/eventBus", () => ({
   agentRunEventBus: { publish: jest.fn() },

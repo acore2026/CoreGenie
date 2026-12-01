@@ -10,7 +10,10 @@ jest.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: {},
 }));
 
-jest.mock("../../utils/prisma", () => ({}));
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {},
+}));
 jest.mock("fs/promises", () => ({ stat: jest.fn(), readFile: jest.fn() }));
 jest.mock("image-size", () => ({ imageSize: mockImageSize }));
 jest.mock("../../services/workspaceFiles", () => ({

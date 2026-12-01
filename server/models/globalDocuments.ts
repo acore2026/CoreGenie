@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { getVectorDbClass } from "../utils/helpers/index.js";
 import { fileData } from "../utils/files/index.ts";

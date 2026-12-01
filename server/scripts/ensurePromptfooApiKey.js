@@ -91,7 +91,7 @@ if (require.main === module)
       process.exitCode = 1;
     })
     .finally(async () => {
-      const prisma = require("../utils/prisma");
+      const prisma = require("../utils/prisma/index.ts").default;
       await prisma.$disconnect();
     });
 

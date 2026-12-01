@@ -1,11 +1,14 @@
 /* eslint-env jest, node */
-jest.mock("../../utils/prisma", () => ({
-  system_settings: { findUnique: jest.fn(), upsert: jest.fn() },
-  predefined_agents: { findMany: jest.fn() },
-  predefined_quick_tasks: { findMany: jest.fn() },
-  slash_command_presets: { findMany: jest.fn() },
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    system_settings: { findUnique: jest.fn(), upsert: jest.fn() },
+    predefined_agents: { findMany: jest.fn() },
+    predefined_quick_tasks: { findMany: jest.fn() },
+    slash_command_presets: { findMany: jest.fn() },
+  },
 }));
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 const { DisplayOrder, sortItems } = require("../../models/displayOrder.ts");
 
 beforeEach(() => jest.resetAllMocks());

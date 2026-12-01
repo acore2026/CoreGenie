@@ -2,20 +2,19 @@
 const { createPgliteTestDb } = require("../helpers/pgliteTestDb");
 let testDb;
 let mockPrisma;
-jest.mock(
-  "../../utils/prisma",
-  () =>
-    new Proxy(
-      {},
-      {
-        get: (_, key) => {
-          if (key === "__esModule") return false;
-          const value = mockPrisma[key];
-          return typeof value === "function" ? value.bind(mockPrisma) : value;
-        },
-      }
-    )
-);
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: new Proxy(
+    {},
+    {
+      get: (_, key) => {
+        if (key === "__esModule") return false;
+        const value = mockPrisma[key];
+        return typeof value === "function" ? value.bind(mockPrisma) : value;
+      },
+    }
+  ),
+}));
 const {
   createWithSetup,
   creationMembers,

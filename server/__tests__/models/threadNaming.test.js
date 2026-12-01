@@ -2,7 +2,10 @@ const mockPrisma = {
   workspace_threads: { updateMany: jest.fn(), findFirst: jest.fn() },
 };
 const mockInvoke = jest.fn();
-jest.mock("../../utils/prisma", () => mockPrisma);
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: mockPrisma,
+}));
 jest.mock("../../models/workspaceChats.ts", () => ({
   WorkspaceChats: { get: jest.fn() },
 }));

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 
 interface IdentityConfig {
   environment: string;

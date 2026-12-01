@@ -1,6 +1,6 @@
 import "../utils/boot/environment.ts";
 import type { Prisma } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { PGVector } from "../utils/vectorDbProviders/pgvector/index.js";
 import { synchronizeWrites } from "../config-sync/index.js";

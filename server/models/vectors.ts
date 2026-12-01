@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 
 const DocumentVectors = {
   bulkInsert: async function (

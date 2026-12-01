@@ -1,12 +1,15 @@
 /* eslint-env jest, node */
-jest.mock("../../utils/prisma", () => ({
-  system_settings: {
-    findUnique: jest.fn(),
-    upsert: jest.fn(),
-    updateMany: jest.fn(),
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    system_settings: {
+      findUnique: jest.fn(),
+      upsert: jest.fn(),
+      updateMany: jest.fn(),
+    },
   },
 }));
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 const {
   SidebarPreferences: prefs,
   empty,

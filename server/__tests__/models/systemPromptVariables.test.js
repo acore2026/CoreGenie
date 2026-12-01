@@ -1,5 +1,5 @@
 const { SystemPromptVariables } = require("../../models/systemPromptVariables.ts");
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 
 const mockUser = {
   id: 1,

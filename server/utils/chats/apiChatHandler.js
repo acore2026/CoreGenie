@@ -2,7 +2,7 @@ const { v4: uuidv4 } = require("uuid");
 const fs = require("fs");
 const path = require("path");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
-const { CollectorApi } = require("../collectorApi");
+const { CollectorApi } = require("../collectorApi/index.ts");
 const { writeResponseChunk } = require("../helpers/chat/responses.ts");
 const { grepAllSlashCommands } = require("./index.ts");
 const {

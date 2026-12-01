@@ -1,5 +1,5 @@
 import type { Prisma, system_settings } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import {
   empty as emptyPreferences,
   validate,

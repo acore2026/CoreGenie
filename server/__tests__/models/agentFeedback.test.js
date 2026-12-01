@@ -17,7 +17,10 @@ const mockPrisma = {
   workspace_chats: { update: jest.fn() },
 };
 
-jest.mock("../../utils/prisma", () => mockPrisma);
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: mockPrisma,
+}));
 
 const {
   AgentFeedbackReason,

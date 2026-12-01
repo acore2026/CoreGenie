@@ -4,7 +4,7 @@ import type {
   workspace_documents,
   document_sync_queues,
 } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { SystemSettings } from "./systemSettings.ts";
 

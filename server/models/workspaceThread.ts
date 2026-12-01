@@ -1,5 +1,5 @@
 import type { Prisma, workspace_threads, workspaces } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { workspaceFields } from "./workspace/fields.ts";
 import { randomUUID } from "node:crypto";

@@ -5,7 +5,10 @@ jest.mock("../../config-sync/engine", () => ({
     .fn()
     .mockImplementation(() => ({ exclusive: (fn) => fn(), scan: mockScan })),
 }));
-jest.mock("../../utils/prisma", () => ({}));
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {},
+}));
 const { synchronizeWrites } = require("../../config-sync");
 
 describe("web configuration saves", () => {

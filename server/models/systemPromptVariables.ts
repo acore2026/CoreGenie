@@ -5,7 +5,7 @@ import {
   formatTime,
   format24,
 } from "../utils/localDate.ts";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 
 interface VariableInput {
   key: string;

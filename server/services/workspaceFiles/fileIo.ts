@@ -65,7 +65,7 @@ async function parseFileWithCollector(
   filePath: string
 ): Promise<{ content: string | null; parsed: boolean; error?: string }> {
   try {
-    const { CollectorApi } = require("../../utils/collectorApi");
+    const { CollectorApi } = require("../../utils/collectorApi/index.ts");
     const collectorApi = new CollectorApi();
 
     const isOnline = await collectorApi.online();

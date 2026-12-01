@@ -21,7 +21,7 @@ const mockCollector = {
   online: jest.fn(),
   parseDocument: jest.fn(),
 };
-jest.mock("../../utils/collectorApi", () => ({
+jest.mock("../../utils/collectorApi/index.ts", () => ({
   CollectorApi: jest.fn(() => mockCollector),
 }));
 jest.mock("../../services/workspaceFiles", () => ({

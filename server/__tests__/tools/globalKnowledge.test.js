@@ -17,7 +17,7 @@ jest.mock("fs/promises", () => ({
   rename: jest.fn(),
   rm: jest.fn(),
 }));
-jest.mock("../../utils/collectorApi", () => ({
+jest.mock("../../utils/collectorApi/index.ts", () => ({
   CollectorApi: jest.fn(() => mockCollector),
 }));
 jest.mock("../../services/workspaceFiles", () => ({

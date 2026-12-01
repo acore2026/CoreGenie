@@ -1,4 +1,7 @@
-jest.mock("../../utils/prisma", () => ({}));
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {},
+}));
 jest.mock("../../models/systemSettings.ts", () => ({ SystemSettings: {} }));
 jest.mock("../../utils/http/index.ts", () => ({
   makeJWT: jest.fn(claims => JSON.stringify(claims)),

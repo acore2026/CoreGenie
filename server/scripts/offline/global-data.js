@@ -23,7 +23,7 @@ function getLanceDb() {
   if (!lancedb) lancedb = require("@lancedb/lancedb");
   return lancedb;
 }
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 
 const FORMAT = "anythingllm-global-data";
 const FORMAT_VERSION = 1;

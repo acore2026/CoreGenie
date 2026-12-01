@@ -12,7 +12,7 @@ const {
   flexUserRoleValid,
   ROLES,
 } = require("../../utils/middleware/multiUserProtected.ts");
-const { CollectorApi } = require("../../utils/collectorApi");
+const { CollectorApi } = require("../../utils/collectorApi/index.ts");
 
 function registerSystemDocumentEndpoints(app: Record<string, any>) {
   app.get(

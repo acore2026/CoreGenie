@@ -2,10 +2,13 @@
 jest.mock("../../utils/middleware/validatedRequest.ts", () => ({ validatedRequest: jest.fn() }));
 jest.mock("../../utils/files/multer.ts", () => ({ handleGlobalKnowledgeUpload: jest.fn() }));
 jest.mock("../../models/globalDocuments.ts", () => ({ GlobalDocument: { all: jest.fn(), get: jest.fn(), addDocuments: jest.fn(), delete: jest.fn() } }));
-jest.mock("../../utils/prisma", () => ({ users: { findMany: jest.fn() } }));
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: { users: { findMany: jest.fn() } },
+}));
 jest.mock("fs/promises", () => ({ unlink: jest.fn(async () => {}) }));
 const mockCollector = { online: jest.fn(), processDocument: jest.fn() };
-jest.mock("../../utils/collectorApi", () => ({ CollectorApi: jest.fn(() => mockCollector) }));
+jest.mock("../../utils/collectorApi/index.ts", () => ({ CollectorApi: jest.fn(() => mockCollector) }));
 jest.mock("../../utils/globalKnowledge.ts", () => ({
   fallbackDownloadName: name => name + ".txt",
   getGlobalKnowledgeDownload: jest.fn(),
@@ -13,7 +16,7 @@ jest.mock("../../utils/globalKnowledge.ts", () => ({
   removeGlobalKnowledgeSource: jest.fn(async () => {}),
 }));
 const { GlobalDocument } = require("../../models/globalDocuments.ts");
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 const { validatedRequest } = require("../../utils/middleware/validatedRequest.ts");
 const { globalKnowledgeEndpoints } = require("../../endpoints/globalKnowledge");
 const { getGlobalKnowledgeDownload, removeGlobalKnowledgeSource } = require("../../utils/globalKnowledge.ts");

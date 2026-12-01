@@ -1,3 +1,12 @@
+import type { ScheduleConfig } from "@coregenie/contracts/scheduledJobs";
+
+type LocalDate = { year: number; month: number; day: number };
+type LocalTime = { hour: number; minute: number };
+type LocalDateTime = LocalDate & LocalTime;
+type StoredSchedule = Partial<ScheduleConfig> & { scheduledAt?: string };
+type ScheduleValidation =
+  { config: StoredSchedule; error: null } | { config: null; error: string };
+
 const VALID_FREQUENCIES = new Set([
   "minute",
   "hour",
@@ -6,28 +15,26 @@ const VALID_FREQUENCIES = new Set([
   "monthly",
 ]);
 
-const formatterCache = new Map();
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
 
-function formatter(timezone) {
-  if (!formatterCache.has(timezone)) {
-    formatterCache.set(
-      timezone,
-      new Intl.DateTimeFormat("en-CA", {
-        timeZone: timezone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hourCycle: "h23",
-      })
-    );
-  }
-  return formatterCache.get(timezone);
+function formatter(timezone: string) {
+  const cached = formatterCache.get(timezone);
+  if (cached) return cached;
+  const format = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  formatterCache.set(timezone, format);
+  return format;
 }
 
-function validTimezone(value) {
+function validTimezone(value: string) {
   try {
     formatter(value).format(new Date());
     return true;
@@ -36,7 +43,7 @@ function validTimezone(value) {
   }
 }
 
-function zonedParts(date, timezone) {
+function zonedParts(date: Date, timezone: string) {
   const parts = Object.fromEntries(
     formatter(timezone)
       .formatToParts(date)
@@ -53,13 +60,13 @@ function zonedParts(date, timezone) {
   };
 }
 
-function sameLocalDateTime(left, right) {
-  return ["year", "month", "day", "hour", "minute"].every(
+function sameLocalDateTime(left: LocalDateTime, right: LocalDateTime) {
+  return (["year", "month", "day", "hour", "minute"] as const).every(
     (key) => left[key] === right[key]
   );
 }
 
-function zonedDateTimeToUtc(local, timezone) {
+function zonedDateTimeToUtc(local: LocalDateTime, timezone: string) {
   const target = Date.UTC(
     local.year,
     local.month - 1,
@@ -88,7 +95,7 @@ function zonedDateTimeToUtc(local, timezone) {
   return sameLocalDateTime(zonedParts(result, timezone), local) ? result : null;
 }
 
-function parseTime(value) {
+function parseTime(value: unknown) {
   const match = String(value || "").match(/^(\d{2}):(\d{2})$/);
   if (!match) return null;
   const hour = Number(match[1]);
@@ -97,7 +104,7 @@ function parseTime(value) {
   return { hour, minute, value: `${match[1]}:${match[2]}` };
 }
 
-function parseDate(value) {
+function parseDate(value: unknown) {
   const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return null;
   const year = Number(match[1]);
@@ -113,7 +120,7 @@ function parseDate(value) {
   return { year, month, day, value: String(value) };
 }
 
-function localDateFromUtcDate(date) {
+function localDateFromUtcDate(date: Date) {
   return {
     year: date.getUTCFullYear(),
     month: date.getUTCMonth() + 1,
@@ -121,29 +128,30 @@ function localDateFromUtcDate(date) {
   };
 }
 
-function shiftLocalDate(local, days) {
+function shiftLocalDate(local: LocalDate, days: number) {
   return localDateFromUtcDate(
     new Date(Date.UTC(local.year, local.month - 1, local.day + days))
   );
 }
 
-function shiftLocalMonth(local, months) {
+function shiftLocalMonth(local: LocalDate, months: number) {
   return localDateFromUtcDate(
     new Date(Date.UTC(local.year, local.month - 1 + months, 1))
   );
 }
 
-function daysInMonth(year, month) {
+function daysInMonth(year: number, month: number) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-function weekday(local) {
+function weekday(local: LocalDate) {
   return new Date(Date.UTC(local.year, local.month - 1, local.day)).getUTCDay();
 }
 
-function nextWallClock(config, after) {
+function nextWallClock(config: StoredSchedule, after: Date) {
   const timezone = config.timezone;
   const time = parseTime(config.time);
+  if (!timezone || !time || !validTimezone(timezone)) return null;
   const localAfter = zonedParts(after, timezone);
   const startDate = {
     year: localAfter.year,
@@ -187,11 +195,14 @@ function nextWallClock(config, after) {
   return null;
 }
 
-function nextRunAt(config, after = new Date()) {
+function nextRunAt(
+  config: StoredSchedule | null,
+  after: Date | string | number = new Date()
+) {
   const normalizedAfter = new Date(after);
   if (!config || Number.isNaN(normalizedAfter.getTime())) return null;
   if (config.type === "once") {
-    const scheduledAt = new Date(config.scheduledAt);
+    const scheduledAt = new Date(config.scheduledAt ?? NaN);
     return Number.isNaN(scheduledAt.getTime()) ? null : scheduledAt;
   }
   if (config.frequency === "minute" || config.frequency === "hour") {
@@ -208,9 +219,13 @@ function nextRunAt(config, after = new Date()) {
   return nextWallClock(config, normalizedAfter);
 }
 
-function validateScheduleConfig(value, { now = new Date() } = {}) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
+function validateScheduleConfig(
+  input: unknown,
+  { now = new Date() } = {}
+): ScheduleValidation {
+  if (!input || typeof input !== "object" || Array.isArray(input))
     return { config: null, error: "请选择执行时间。" };
+  const value = input as Record<string, unknown>;
   const type = value.type;
   const timezone = String(value.timezone || "").trim();
   if (!validTimezone(timezone))
@@ -241,7 +256,11 @@ function validateScheduleConfig(value, { now = new Date() } = {}) {
     };
   }
 
-  if (type !== "recurring" || !VALID_FREQUENCIES.has(value.frequency))
+  if (
+    type !== "recurring" ||
+    typeof value.frequency !== "string" ||
+    !VALID_FREQUENCIES.has(value.frequency)
+  )
     return { config: null, error: "请选择重复方式。" };
 
   if (["minute", "hour"].includes(value.frequency)) {
@@ -252,7 +271,13 @@ function validateScheduleConfig(value, { now = new Date() } = {}) {
     const interval = Number(value.interval);
     if (!allowed.includes(interval))
       return { config: null, error: "请选择有效的执行间隔。" };
-    const anchorAt = value.anchorAt ? new Date(value.anchorAt) : new Date(now);
+    const anchorAt = value.anchorAt
+      ? new Date(
+          typeof value.anchorAt === "number"
+            ? value.anchorAt
+            : String(value.anchorAt)
+        )
+      : new Date(now);
     return {
       config: {
         type: "recurring",
@@ -269,7 +294,7 @@ function validateScheduleConfig(value, { now = new Date() } = {}) {
 
   const time = parseTime(value.time);
   if (!time) return { config: null, error: "请选择有效的执行时间。" };
-  const config = {
+  const config: StoredSchedule = {
     type: "recurring",
     frequency: value.frequency,
     time: time.value,
@@ -298,7 +323,7 @@ function validateScheduleConfig(value, { now = new Date() } = {}) {
   return { config, error: null };
 }
 
-module.exports = {
+export {
   nextRunAt,
   validateScheduleConfig,
   validTimezone,

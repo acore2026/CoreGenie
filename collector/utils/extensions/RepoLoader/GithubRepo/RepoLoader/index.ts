@@ -227,6 +227,8 @@ class GitHubRepoLoader {
           throw new Error(`Invalid request to Github API: ${res.statusText}`);
         })
         .then((branchObjects) => {
+          if (!Array.isArray(branchObjects))
+            throw new Error("Invalid GitHub branch list");
           polling = branchObjects.length > 0;
           for (const branch of branchObjects)
             if (typeof branch?.name === "string") branches.push(branch.name);
@@ -267,8 +269,22 @@ class GitHubRepoLoader {
           throw new Error(`Failed to fetch from Github API: ${res.statusText}`);
         })
         .then((json) => {
-          if (json.hasOwnProperty("status") || !json.hasOwnProperty("content"))
-            throw new Error(json?.message || "missing content");
+          if (
+            !json ||
+            typeof json !== "object" ||
+            "status" in json ||
+            !("content" in json) ||
+            typeof json.content !== "string"
+          ) {
+            throw new Error(
+              json &&
+              typeof json === "object" &&
+              "message" in json &&
+              typeof json.message === "string"
+                ? json.message
+                : "missing content"
+            );
+          }
           return atob(json.content);
         });
     } catch (e) {

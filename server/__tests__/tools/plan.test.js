@@ -1,10 +1,13 @@
 const { createPgliteTestDb } = require("../helpers/pgliteTestDb");
 let testDb;
 let mockPrisma;
-jest.mock(
-  "../../utils/prisma",
-  () => new Proxy({}, { get: (_target, key) => key === "__esModule" ? false : mockPrisma[key] })
-);
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: new Proxy(
+    {},
+    { get: (_target, key) => (key === "__esModule" ? false : mockPrisma[key]) }
+  ),
+}));
 const { updatePlan, planSchema } = require("../../tools/plan");
 const { AgentRunTask } = require("../../models/agentRunTask.ts");
 

@@ -1,8 +1,11 @@
 /* eslint-env jest, node */
-jest.mock("../../utils/prisma", () => ({
-  model_capabilities: { upsert: jest.fn(), updateMany: jest.fn() },
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    model_capabilities: { upsert: jest.fn(), updateMany: jest.fn() },
+  },
 }));
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 const {
   ModelCapability,
   BUILTIN_CAPABILITIES,

@@ -1,6 +1,6 @@
 import { randomUUID as v4 } from "node:crypto";
 import type { Prisma } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { DisplayOrder } from "./displayOrder.ts";
 const CMD_REGEX = new RegExp(/[^a-zA-Z0-9_-]/g);

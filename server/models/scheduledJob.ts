@@ -1,11 +1,11 @@
 import type { Prisma, scheduled_jobs } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import later from "@breejs/later";
 import cronValidate from "cron-validate";
 import { scheduledJobTools } from "./scheduledJob/tools.ts";
 import { parseJsonObject } from "../utils/http/jsonObject.ts";
-import { nextRunAt as nextVisualRunAt } from "../utils/scheduleRules.js";
+import { nextRunAt as nextVisualRunAt } from "../utils/scheduleRules.ts";
 
 type ScheduleConfig = {
   type?: string;

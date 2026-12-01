@@ -16,7 +16,7 @@ jest.mock("../../models/threadLifecycle.ts", () => ({
   ...jest.requireActual("../../models/threadLifecycle.ts"),
   retainThreadDraft: jest.fn(),
 }));
-jest.mock("../../utils/collectorApi", () => ({ CollectorApi: jest.fn() }));
+jest.mock("../../utils/collectorApi/index.ts", () => ({ CollectorApi: jest.fn() }));
 jest.mock("../../utils/files/multer.ts", () => ({ handleFileUpload: jest.fn() }));
 jest.mock("../../utils/middleware/validatedRequest.ts", () => ({
   validatedRequest: jest.fn(),
@@ -38,7 +38,7 @@ const {
 const { WorkspaceThread } = require("../../models/workspaceThread.ts");
 const { WorkspaceParsedFiles } = require("../../models/workspaceParsedFiles.ts");
 const { retainThreadDraft } = require("../../models/threadLifecycle.ts");
-const { CollectorApi } = require("../../utils/collectorApi");
+const { CollectorApi } = require("../../utils/collectorApi/index.ts");
 
 describe("thread file privacy", () => {
   let routes;

@@ -1,4 +1,4 @@
-import prisma from "../prisma/index.js";
+import prisma from "../prisma/index.ts";
 import type { SessionClaims } from "../http/index.ts";
 import { oauthOnly } from "./config.ts";
 

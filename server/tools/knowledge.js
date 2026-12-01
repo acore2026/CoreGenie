@@ -8,7 +8,7 @@ const { Document } = require("../models/documents.ts");
 const {
   AgentReportPublication,
 } = require("../models/agentReportPublication.ts");
-const { CollectorApi } = require("../utils/collectorApi");
+const { CollectorApi } = require("../utils/collectorApi/index.ts");
 const { directUploadsPath, documentsPath } = require("../utils/files/index.ts");
 const filesystem = require("../services/workspaceFiles");
 const {

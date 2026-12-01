@@ -3,7 +3,7 @@ const { defineTool } = require("./descriptor");
 const { ScheduledJob } = require("../models/scheduledJob.ts");
 const { PredefinedAgent } = require("../models/predefinedAgent.ts");
 const { BackgroundService } = require("../utils/BackgroundWorkers");
-const { validateScheduleConfig } = require("../utils/scheduleRules");
+const { validateScheduleConfig } = require("../utils/scheduleRules.ts");
 
 const scheduleConfigSchema = z.object({
   type: z.enum(["once", "recurring"]),

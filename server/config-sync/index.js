@@ -15,7 +15,7 @@ function getSynchronizer() {
   const directory = process.env.AGENT_CONFIG_SYNC_DIR;
   if (!directory || !path.isAbsolute(directory))
     throw new Error("请配置绝对路径 AGENT_CONFIG_SYNC_DIR。");
-  const prisma = require("../utils/prisma");
+  const prisma = require("../utils/prisma/index.ts").default;
   const root = path.resolve(directory);
   const label = `agent_config_sync_${hash(root)}`;
   const saveState = async (state, client = prisma) => {

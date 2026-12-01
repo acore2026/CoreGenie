@@ -9,7 +9,7 @@ const {
   canDeleteGlobalDocument,
 } = require("../utils/globalKnowledgeAccess.ts");
 const { SystemSettings } = require("../models/systemSettings.ts");
-const { CollectorApi } = require("../utils/collectorApi");
+const { CollectorApi } = require("../utils/collectorApi/index.ts");
 const { directUploadsPath, documentsPath } = require("../utils/files/index.ts");
 const filesystem = require("../services/workspaceFiles");
 

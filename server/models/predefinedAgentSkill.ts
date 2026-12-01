@@ -2,7 +2,7 @@ import path from "node:path";
 import slugify from "slugify";
 import { randomUUID } from "node:crypto";
 import type { predefined_agent_skills } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { synchronizeWrites } from "../config-sync/index.js";
 import { safeJsonParse } from "../utils/http/index.ts";

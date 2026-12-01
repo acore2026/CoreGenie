@@ -1,5 +1,5 @@
 const path = require("path");
-const prisma = require("../utils/prisma");
+const prisma = require("../utils/prisma/index.ts").default;
 
 // Replaces the three independent 3GPP seed versions. Bump this when changing
 // bundled definitions for installations that do not use repository sync.

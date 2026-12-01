@@ -12,6 +12,7 @@
     "resolveJsonModule": true,
     "baseUrl": ".",
     "paths": {
+      "@coregenie/collector": ["../collector/service.ts"],
       "@coregenie/contracts": ["../packages/contracts/src/index.mts"],
       "@coregenie/contracts/*": ["../packages/contracts/src/*"],
       "zod": ["./node_modules/zod"]
@@ -32,6 +33,7 @@
     "endpoints/**/*.mts",
     "utils/**/*.ts",
     "utils/**/*.mts",
+    "../collector/types/**/*.d.ts",
     "../packages/contracts/src/**/*.mts"
   ],
   "exclude": ["node_modules", "storage", "public"]

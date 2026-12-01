@@ -5,7 +5,7 @@ const { User } = require("../../../models/user.ts");
 const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
 const { WorkspaceUser } = require("../../../models/workspaceUsers.ts");
-const { canModifyAdmin } = require("../../../utils/helpers/admin");
+const { canModifyAdmin } = require("../../../utils/helpers/admin/index.ts");
 const { multiUserMode, reqBody } = require("../../../utils/http/index.ts");
 const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 

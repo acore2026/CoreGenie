@@ -21,7 +21,7 @@
  */
 
 const { v4: uuidv4 } = require("uuid");
-const prisma = require("../utils/prisma");
+const prisma = require("../utils/prisma/index.ts").default;
 const { getVectorDbClass } = require("../utils/helpers");
 const { fileData } = require("../utils/files/index.ts");
 

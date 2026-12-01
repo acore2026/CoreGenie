@@ -151,7 +151,7 @@ describe("predefined Agent availability", () => {
   });
 
   it("falls back to the enabled built-in default agent when no valid default setting exists", async () => {
-    const prisma = require("../../utils/prisma");
+    const prisma = require("../../utils/prisma/index.ts").default;
     const { SystemSettings } = require("../../models/systemSettings.ts");
     jest.spyOn(SystemSettings, "getValueOrFallback").mockResolvedValue("99");
     jest.spyOn(PredefinedAgent, "get").mockResolvedValue(null);

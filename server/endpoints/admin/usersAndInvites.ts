@@ -5,7 +5,7 @@ const {
   validRoleSelection,
   canModifyAdmin,
   validCanModify,
-} = require("../../utils/helpers/admin");
+} = require("../../utils/helpers/admin/index.ts");
 const { reqBody, userFromSession } = require("../../utils/http/index.ts");
 const {
   strictMultiUserRoleValid,

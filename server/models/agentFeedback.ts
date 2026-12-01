@@ -5,7 +5,7 @@ import type {
   agent_response_feedback,
   agent_feedback_reasons,
 } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { safeJsonParse } from "../utils/http/index.ts";
 type Reason = Pick<agent_feedback_reasons, "code" | "label">;
 type ChatUpdate = Prisma.workspace_chatsUncheckedUpdateInput | null;

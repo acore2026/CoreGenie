@@ -2,8 +2,11 @@
 const mockFindFirst = jest.fn();
 const mockDeleteMany = jest.fn();
 
-jest.mock("../../utils/prisma", () => ({
-  agent_runs: { findFirst: mockFindFirst, deleteMany: mockDeleteMany },
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    agent_runs: { findFirst: mockFindFirst, deleteMany: mockDeleteMany },
+  },
 }));
 
 const { AgentRun } = require("../../models/agentRun.ts");

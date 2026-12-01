@@ -1,4 +1,7 @@
-jest.mock("../../utils/prisma", () => ({}));
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {},
+}));
 const {
   createCatalog,
   referenceKey,

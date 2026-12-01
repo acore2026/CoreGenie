@@ -4,8 +4,11 @@ const mockUpsert = jest.fn();
 const mockUpdate = jest.fn();
 const mockWithPrismaRetry = jest.fn((operation) => operation());
 
-jest.mock("../../utils/prisma", () => ({
-  agent_run_commands: { upsert: mockUpsert, update: mockUpdate },
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    agent_run_commands: { upsert: mockUpsert, update: mockUpdate },
+  },
 }));
 jest.mock("../../utils/prismaRetry.ts", () => ({
   withPrismaRetry: mockWithPrismaRetry,

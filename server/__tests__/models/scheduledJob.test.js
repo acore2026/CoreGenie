@@ -11,7 +11,10 @@ const mockPrisma = {
   $transaction: jest.fn(async (operation) => operation(mockPrisma)),
 };
 
-jest.mock("../../utils/prisma", () => mockPrisma);
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: mockPrisma,
+}));
 
 const { ScheduledJob } = require("../../models/scheduledJob.ts");
 

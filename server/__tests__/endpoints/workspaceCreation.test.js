@@ -5,7 +5,10 @@ afterAll(() => {
   if (previousStorage === undefined) delete process.env.STORAGE_DIR;
   else process.env.STORAGE_DIR = previousStorage;
 });
-jest.mock("../../utils/prisma", () => ({}));
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {},
+}));
 jest.mock("../../models/workspace.ts", () => ({
   Workspace: {
     VALID_ACCESS_MODES: ["private", "public_readonly", "public_collaborative"],

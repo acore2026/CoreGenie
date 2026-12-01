@@ -1,6 +1,6 @@
 import type { Prisma, workspaces } from "@prisma/client";
 import { randomUUID as uuidv4 } from "node:crypto";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { WorkspaceUser } from "./workspaceUsers.ts";
 import { PromptHistory } from "./promptHistory.ts";

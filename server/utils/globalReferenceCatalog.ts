@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { global_reference_entries } from "@prisma/client";
 import { errorMessage } from "./errors/message.ts";
-import prisma from "./prisma/index.js";
+import prisma from "./prisma/index.ts";
 import * as official from "./threeGppCatalog.ts";
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 const MONTH = 30 * 24 * 60 * 60 * 1000;

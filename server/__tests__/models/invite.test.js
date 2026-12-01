@@ -1,7 +1,10 @@
-jest.mock("../../utils/prisma", () => ({
-  invites: {
-    findUnique: jest.fn(),
-    findMany: jest.fn(),
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    invites: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+    },
   },
 }));
 
@@ -24,7 +27,7 @@ jest.mock("../../models/user.ts", () => ({
   },
 }));
 
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 const { Invite } = require("../../models/invite.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceUser } = require("../../models/workspaceUsers.ts");

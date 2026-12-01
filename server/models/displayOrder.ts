@@ -1,4 +1,4 @@
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 
 type ListKind = "agents" | "quick-tasks" | "commands";
 

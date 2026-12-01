@@ -21,7 +21,7 @@ const { EventLogs } = require("../../models/eventLogs.ts");
 const {
   validWorkspaceSlug,
 } = require("../../utils/middleware/validWorkspace.ts");
-const { CollectorApi } = require("../../utils/collectorApi");
+const { CollectorApi } = require("../../utils/collectorApi/index.ts");
 const { purgeDocument } = require("../../utils/files/purgeDocument.ts");
 
 const deleteEmbedQueueBodySchema = z.object({

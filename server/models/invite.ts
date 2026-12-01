@@ -2,7 +2,7 @@ import uuidAPIKey from "uuid-apikey";
 import type { invites, Prisma } from "@prisma/client";
 import { safeJsonParse } from "../utils/http/index.ts";
 
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 
 function invitedWorkspaceIds(encoded: string | null) {

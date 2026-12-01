@@ -6,7 +6,10 @@ const mockPrisma = {
 };
 const mockWithPrismaRetry = jest.fn((fn) => fn());
 
-jest.mock("../../utils/prisma", () => mockPrisma);
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: mockPrisma,
+}));
 jest.mock("../../utils/prismaRetry.ts", () => ({
   withPrismaRetry: mockWithPrismaRetry,
 }));

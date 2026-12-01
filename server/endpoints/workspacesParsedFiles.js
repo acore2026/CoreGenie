@@ -11,7 +11,7 @@ const {
 } = require("../utils/middleware/multiUserProtected.ts");
 const { EventLogs } = require("../models/eventLogs.ts");
 const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
-const { CollectorApi } = require("../utils/collectorApi");
+const { CollectorApi } = require("../utils/collectorApi/index.ts");
 const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles.ts");
 const {

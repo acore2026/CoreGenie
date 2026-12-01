@@ -1,6 +1,6 @@
 import { Prisma, type users } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { EventLogs } from "./eventLogs.ts";
 import { checkPasswordComplexity } from "./user/passwordPolicy.ts";
 import { errorMessage } from "../utils/errors/message.ts";

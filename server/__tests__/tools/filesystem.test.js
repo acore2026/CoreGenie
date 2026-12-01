@@ -7,7 +7,10 @@ const mockManager = {
   searchFilesWithGlob: jest.fn(),
 };
 
-jest.mock("../../utils/prisma", () => ({}));
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {},
+}));
 jest.mock("fs/promises", () => ({
   appendFile: jest.fn(),
   readdir: jest.fn(),

@@ -1,6 +1,6 @@
 import type { Prisma, predefined_quick_tasks } from "@prisma/client";
 import type { AgentWizardConfig } from "@coregenie/contracts/predefinedAgents";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { synchronizeWrites } from "../config-sync/index.js";
 import { quickTaskValue } from "../config-sync/database.js";

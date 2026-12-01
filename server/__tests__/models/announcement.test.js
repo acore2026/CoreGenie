@@ -1,15 +1,18 @@
 /* eslint-env jest, node */
-jest.mock("../../utils/prisma", () => ({
-  announcements: {
-    findMany: jest.fn(),
-    findFirst: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    delete: jest.fn(),
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    announcements: {
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    announcement_reads: { upsert: jest.fn(), findUniqueOrThrow: jest.fn() },
   },
-  announcement_reads: { upsert: jest.fn(), findUniqueOrThrow: jest.fn() },
 }));
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 const {
   Announcement,
   validateAnnouncement,

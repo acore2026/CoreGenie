@@ -1,5 +1,5 @@
 const { createCatalog } = require("../utils/globalReferenceCatalog.ts");
-const prisma = require("../utils/prisma");
+const prisma = require("../utils/prisma/index.ts").default;
 const { log, conclude } = require("./helpers");
 
 (async () => {

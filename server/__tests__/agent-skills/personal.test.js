@@ -9,10 +9,13 @@ const oldStorage = process.env.STORAGE_DIR;
 process.env.STORAGE_DIR = path.join(temporary, "storage");
 let testDb;
 let mockPrisma;
-jest.mock(
-  "../../utils/prisma",
-  () => new Proxy({}, { get: (_target, key) => key === "__esModule" ? false : mockPrisma[key] })
-);
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: new Proxy(
+    {},
+    { get: (_target, key) => (key === "__esModule" ? false : mockPrisma[key]) }
+  ),
+}));
 jest.mock("../../models/predefinedAgentSkill.ts", () => ({
   PredefinedAgentSkill: {
     whereIds: jest.fn(async () => []),

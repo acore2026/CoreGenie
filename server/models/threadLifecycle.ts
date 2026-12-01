@@ -1,5 +1,5 @@
 import type { workspace_threads } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 
 // Drafts are private even in collaborative workspaces and for administrators.
 function threadVisibility(userId: number | null) {

@@ -1,4 +1,4 @@
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 interface AnnouncementInput {
   title?: unknown;
   content?: unknown;

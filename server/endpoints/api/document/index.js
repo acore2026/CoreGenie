@@ -9,7 +9,7 @@ const {
 } = require("../../../utils/files/index.ts");
 const { reqBody, safeJsonParse } = require("../../../utils/http/index.ts");
 const { EventLogs } = require("../../../models/eventLogs.ts");
-const { CollectorApi } = require("../../../utils/collectorApi");
+const { CollectorApi } = require("../../../utils/collectorApi/index.ts");
 const fs = require("fs");
 const path = require("path");
 const { Document } = require("../../../models/documents.ts");

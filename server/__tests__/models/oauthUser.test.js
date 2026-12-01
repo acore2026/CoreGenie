@@ -1,5 +1,11 @@
-jest.mock("../../utils/prisma",()=>({$transaction:jest.fn(),oauth_sessions:{findUnique:jest.fn()}}));
-const prisma=require("../../utils/prisma");
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    $transaction: jest.fn(),
+    oauth_sessions: { findUnique: jest.fn() },
+  },
+}));
+const prisma=require("../../utils/prisma/index.ts").default;
 const {identityFromProfile,resolveOAuthUser}=require("../../models/oauthUser.ts");
 const {validOAuthSession}=require("../../utils/idaas/sessions.ts");
 const config={environment:"production",clientId:"client"};

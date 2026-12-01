@@ -104,7 +104,7 @@ async function main() {
   const active = () => {
     step("Checking for active Agent tasks" + (brokerMode ? " and sandbox runners" : "") + "...");
     const output = docker("exec", brokerMode ? appName : name, "node", "-e",
-      'const p=require("/app/server/utils/prisma");p.agent_runs.count({where:{status:{in:["running","queued"]}}}).then(n=>console.log("ACTIVE="+n)).finally(()=>p.$disconnect())');
+      'const path="/app/server/utils/prisma";const p=require("node:fs").existsSync(path+"/index.ts")?require(path+"/index.ts").default:require(path);p.agent_runs.count({where:{status:{in:["running","queued"]}}}).then(n=>console.log("ACTIVE="+n)).finally(()=>p.$disconnect())');
     if (!/ACTIVE=0(?:\s|$)/.test(output) && !allowRunning) throw new Error("Agent tasks are running; wait before deployment or explicitly authorize --allow-running.");
     if (brokerMode && docker("ps", "--filter", "label=anythingllm.sandbox=true", "--format", "{{.ID}}") && !allowRunning)
       throw new Error("Sandbox runners are active; wait before replacing the broker.");

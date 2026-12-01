@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 
 const PublicChatShare = {

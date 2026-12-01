@@ -30,8 +30,11 @@ jest.mock("../../models/agentRunEvent.ts", () => ({
     traceSnapshot: jest.fn(),
   },
 }));
-jest.mock("../../utils/prisma", () => ({
-  agent_tool_executions: { findMany: jest.fn() },
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    agent_tool_executions: { findMany: jest.fn() },
+  },
 }));
 jest.mock("../../agent-system/service", () => ({
   submitAgentRun: jest.fn(),
@@ -45,7 +48,7 @@ const { AgentRunTask } = require("../../models/agentRunTask.ts");
 const { AgentRunEvidence } = require("../../models/agentRunEvidence.ts");
 const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
 const { AgentRunEvent } = require("../../models/agentRunEvent.ts");
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 const { submitAgentRun } = require("../../agent-system/service");
 const { agentTraceId } = require("../../agent-system/observability");
 const {

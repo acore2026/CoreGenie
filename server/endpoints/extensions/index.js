@@ -1,4 +1,4 @@
-const { CollectorApi } = require("../../utils/collectorApi");
+const { CollectorApi } = require("../../utils/collectorApi/index.ts");
 const {
   flexUserRoleValid,
   ROLES,

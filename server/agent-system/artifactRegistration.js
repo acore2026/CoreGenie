@@ -103,23 +103,25 @@ async function registerRunArtifacts({
       }))
     );
   const executions =
-    await require("../utils/prisma").agent_tool_executions.findMany({
-      where: {
-        run_id: String(runId),
-        tool_id: {
-          in: [
-            "filesystem.write",
-            "bash",
-            "python",
-            "3gpp.download",
-            "3gpp.convert-markdown",
-          ],
+    await require("../utils/prisma/index.ts").default.agent_tool_executions.findMany(
+      {
+        where: {
+          run_id: String(runId),
+          tool_id: {
+            in: [
+              "filesystem.write",
+              "bash",
+              "python",
+              "3gpp.download",
+              "3gpp.convert-markdown",
+            ],
+          },
+          status: { in: ["completed", "failed"] },
         },
-        status: { in: ["completed", "failed"] },
-      },
-      select: { tool_id: true, task_id: true, arguments: true, result: true },
-      orderBy: { createdAt: "asc" },
-    });
+        select: { tool_id: true, task_id: true, arguments: true, result: true },
+        orderBy: { createdAt: "asc" },
+      }
+    );
   for (const execution of executions) {
     try {
       const args =

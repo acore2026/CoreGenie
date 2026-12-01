@@ -14,7 +14,10 @@ const mockVectorDb = {
   deleteDocumentFromNamespace: jest.fn(),
 };
 
-jest.mock("../../utils/prisma", () => mockPrisma);
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: mockPrisma,
+}));
 jest.mock("../../utils/helpers", () => ({
   getVectorDbClass: () => mockVectorDb,
 }));

@@ -1,5 +1,5 @@
 import type { event_logs, workspace_users, workspaces } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 
 type WorkspaceEntry = Pick<workspaces, "id" | "name" | "createdAt">;
 type CreationLog = Pick<event_logs, "userId" | "metadata" | "occurredAt">;

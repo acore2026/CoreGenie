@@ -17,7 +17,7 @@ const {
   userFromSession,
 } = require("../utils/http/index.ts");
 const { BackgroundService } = require("../utils/BackgroundWorkers");
-const { validateScheduleConfig } = require("../utils/scheduleRules");
+const { validateScheduleConfig } = require("../utils/scheduleRules.ts");
 
 const backgroundService = new BackgroundService();
 

@@ -2,7 +2,7 @@
 const {
   nextRunAt,
   validateScheduleConfig,
-} = require("../../utils/scheduleRules");
+} = require("../../utils/scheduleRules.ts");
 
 describe("visual schedule rules", () => {
   it("converts a one-time local time to UTC", () => {

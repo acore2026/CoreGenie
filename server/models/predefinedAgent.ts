@@ -1,5 +1,5 @@
 import type { Prisma, predefined_agents } from "@prisma/client";
-import prisma from "../utils/prisma/index.js";
+import prisma from "../utils/prisma/index.ts";
 import { DisplayOrder, sortItems } from "./displayOrder.ts";
 import { safeJsonParse } from "../utils/http/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";

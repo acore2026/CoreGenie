@@ -1,9 +1,12 @@
 /* eslint-env jest, node */
-jest.mock("../../utils/prisma", () => ({
-  event_logs: { findMany: jest.fn() },
-  workspace_users: { findMany: jest.fn() },
+jest.mock("../../utils/prisma/index.ts", () => ({
+  __esModule: true,
+  default: {
+    event_logs: { findMany: jest.fn() },
+    workspace_users: { findMany: jest.fn() },
+  },
 }));
-const prisma = require("../../utils/prisma");
+const prisma = require("../../utils/prisma/index.ts").default;
 const {
   creatorFor,
   withWorkspaceListRelation,
