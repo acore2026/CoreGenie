@@ -32,10 +32,10 @@ const { agentFileServerEndpoints } = require("./endpoints/agentFileServer.ts");
 const { experimentalEndpoints } = require("./endpoints/experimental/index.ts");
 const { mcpServersEndpoints } = require("./endpoints/mcpServers.ts");
 const { webPushEndpoints } = require("./endpoints/webPush.ts");
-const { scheduledJobEndpoints } = require("./endpoints/scheduledJobs");
+const { scheduledJobEndpoints } = require("./endpoints/scheduledJobs.ts");
 const {
   workspaceScheduledJobEndpoints,
-} = require("./endpoints/workspaceScheduledJobs");
+} = require("./endpoints/workspaceScheduledJobs.ts");
 const { memoryEndpoints } = require("./endpoints/memory.ts");
 const { publicChatShareEndpoints } = require("./endpoints/publicChatShare.ts");
 const { workspaceFileEndpoints } = require("./endpoints/workspaceFiles");
@@ -81,7 +81,7 @@ if (!!process.env.ENABLE_HTTPS) {
 }
 
 app.use("/api", apiRouter);
-const { idaasEndpoints, oauthPolicy } = require("./endpoints/idaas");
+const { idaasEndpoints, oauthPolicy } = require("./endpoints/idaas.ts");
 apiRouter.use(oauthPolicy);
 idaasEndpoints(apiRouter);
 systemEndpoints(apiRouter);
@@ -108,7 +108,7 @@ memoryEndpoints(apiRouter);
 publicChatShareEndpoints(apiRouter);
 workspaceFileEndpoints(apiRouter);
 predefinedAgentEndpoints(apiRouter);
-require("./endpoints/threeGppCatalog").threeGppCatalogEndpoints(apiRouter);
+require("./endpoints/threeGppCatalog.ts").threeGppCatalogEndpoints(apiRouter);
 workspaceSkillEndpoints(apiRouter);
 require("./endpoints/personalSkills.ts").personalSkillEndpoints(apiRouter);
 agentFeedbackEndpoints(apiRouter);

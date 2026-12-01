@@ -188,6 +188,19 @@ const ScheduledJob = {
     }
   },
 
+  async withLatestRun(where: Prisma.scheduled_jobsWhereInput) {
+    try {
+      return await prisma.scheduled_jobs.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        include: { runs: { take: 1, orderBy: { startedAt: "desc" } } },
+      });
+    } catch (error) {
+      console.error("Failed to query scheduled jobs:", errorMessage(error));
+      return [];
+    }
+  },
+
   where: async function (
     clause: Prisma.scheduled_jobsWhereInput = {},
     limit: number | null = null,

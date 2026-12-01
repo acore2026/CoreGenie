@@ -72,10 +72,10 @@ export const runConversations = {
     }
   },
 
-  continueInWorkspace: async function (
+  continueInWorkspace: async function <W extends { id: number }>(
     this: RunReader,
     runId: number,
-    workspace: { id: number },
+    workspace: W,
     user: { id: number } | null = null
   ) {
     try {

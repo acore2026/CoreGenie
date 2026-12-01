@@ -4,10 +4,11 @@ jest.mock("../../utils/prisma/index.ts", () => ({
 }));
 jest.mock("../../models/systemSettings.ts", () => ({ SystemSettings: {} }));
 jest.mock("../../utils/http/index.ts", () => ({
+  reqBody: (request) => request.body,
   makeJWT: jest.fn(claims => JSON.stringify(claims)),
   decodeJWT: jest.fn(token => { try { return JSON.parse(token); } catch { return {}; } }),
 }));
-const { idaasEndpoints, oauthPolicy, safeReturnTo } = require("../../endpoints/idaas");
+const { idaasEndpoints, oauthPolicy, safeReturnTo } = require("../../endpoints/idaas.ts");
 
 function fixture(options = {}) {
   let time = 1000;

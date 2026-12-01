@@ -1,20 +1,26 @@
-const { randomBytes, createHash, timingSafeEqual } = require("node:crypto");
-const { oauthOnly, getConfig } = require("../utils/idaas/config.ts");
-const { resolveOAuthUser } = require("../models/oauthUser.ts");
-const { makeJWT, decodeJWT } = require("../utils/http/index.ts");
-const { User } = require("../models/user.ts");
-const prisma = require("../utils/prisma/index.ts").default;
-const { SystemSettings } = require("../models/systemSettings.ts");
+import type { CookieOptions } from "express";
+import { record } from "../agent-system/message.ts";
+import { z } from "zod";
+import { typedHandler } from "../utils/http/typedHandler.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+import type { Router, Request, Response, NextFunction } from "express";
+import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
+import { oauthOnly, getConfig } from "../utils/idaas/config.ts";
+import { resolveOAuthUser } from "../models/oauthUser.ts";
+import { makeJWT, decodeJWT } from "../utils/http/index.ts";
+import { User } from "../models/user.ts";
+import prisma from "../utils/prisma/index.ts";
+import { SystemSettings } from "../models/systemSettings.ts";
 
 const COOKIE = "coregenie_oauth";
 const LOGIN_TTL_MS = 30 * 60_000;
 const HANDOFF_TTL_MS = 10 * 60_000;
-const digest = (value) =>
+const digest = (value: unknown) =>
   createHash("sha256")
     .update(String(value || ""))
     .digest();
-const same = (a, b) => timingSafeEqual(digest(a), digest(b));
-function safeReturnTo(value) {
+const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+function safeReturnTo(value: unknown) {
   if (
     typeof value !== "string" ||
     !value.startsWith("/") ||
@@ -35,7 +41,7 @@ function safeReturnTo(value) {
   }
 }
 
-function oauthPolicy(request, response, next) {
+function oauthPolicy(request: Request, response: Response, next: NextFunction) {
   if (!oauthOnly()) return next();
   const path = request.path.toLowerCase().replace(/\/+$/, "");
   const blocked = [
@@ -61,7 +67,25 @@ function oauthPolicy(request, response, next) {
   next();
 }
 
-function idaasEndpoints(app, dependencies = {}) {
+type Config = NonNullable<ReturnType<typeof getConfig>>;
+interface LoginFlow {
+  state: string;
+  returnTo: string;
+  expiresAt: number;
+  used: boolean;
+  verifier?: string;
+  userId?: number;
+}
+interface Dependencies {
+  enabled: typeof oauthOnly;
+  config: typeof getConfig;
+  fetch: typeof fetch;
+  resolveUser: typeof resolveOAuthUser;
+  prisma: Pick<typeof prisma, "users" | "oauth_sessions">;
+  multiUser: typeof SystemSettings.isMultiUserMode;
+  now: () => number;
+}
+function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
   const enabled = dependencies.enabled || oauthOnly;
   const configFor = dependencies.config || getConfig;
   const fetchImpl = dependencies.fetch || global.fetch;
@@ -70,9 +94,9 @@ function idaasEndpoints(app, dependencies = {}) {
   const multiUser =
     dependencies.multiUser || (() => SystemSettings.isMultiUserMode());
   const now = dependencies.now || Date.now;
-  const flows = new Map();
-  const limits = new Map();
-  const cookieOptions = (config) => ({
+  const flows = new Map<string, LoginFlow>();
+  const limits = new Map<string, { count: number; expiresAt: number }>();
+  const cookieOptions = (config: Config): CookieOptions => ({
     httpOnly: true,
     sameSite: "lax",
     secure: config.origin.startsWith("https:"),
@@ -84,18 +108,18 @@ function idaasEndpoints(app, dependencies = {}) {
     for (const [key, value] of limits)
       if (value.expiresAt <= now()) limits.delete(key);
   }
-  function browserKey(req) {
+  function browserKey(req: Request) {
     return String(req.headers.cookie || "")
       .split(";")
       .map((x) => x.trim())
       .find((x) => x.startsWith(COOKIE + "="))
       ?.slice(COOKIE.length + 1);
   }
-  function flowFor(req) {
+  function flowFor(req: Request) {
     const cookie = browserKey(req);
     return cookie ? flows.get(digest(cookie).toString("hex")) : null;
   }
-  function guard(req, res) {
+  function guard(_req: Request, res: Response) {
     res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     cleanup();
     if (!enabled()) {
@@ -109,15 +133,15 @@ function idaasEndpoints(app, dependencies = {}) {
       return null;
     }
   }
-  const localRequest = (req, config) =>
+  const localRequest = (req: Request, config: Config) =>
     req.headers.origin === config.origin &&
     req.headers["x-coregenie-oauth"] === "1";
-  app.get("/auth/config", (_req, res) =>
+  app.get("/auth/config", (_req: Request, res: Response) =>
     res
       .set("Cache-Control", "no-store")
       .json({ provider: enabled() ? "idaas" : "local" })
   );
-  app.get("/auth/idaas/start", async (req, res) => {
+  app.get("/auth/idaas/start", async (req: Request, res: Response) => {
     const config = guard(req, res);
     if (!config) return;
     try {
@@ -132,7 +156,7 @@ function idaasEndpoints(app, dependencies = {}) {
       const state = randomBytes(32).toString("hex");
       const old = browserKey(req);
       if (old) flows.delete(digest(old).toString("hex"));
-      const flow = {
+      const flow: LoginFlow = {
         state,
         returnTo: safeReturnTo(req.query.returnTo),
         expiresAt: now() + LOGIN_TTL_MS,
@@ -154,7 +178,7 @@ function idaasEndpoints(app, dependencies = {}) {
         scope: "base.profile",
         display: "page",
         state,
-      });
+      }).toString();
       if (flow.verifier) {
         url.searchParams.set(
           "code_challenge",
@@ -167,7 +191,11 @@ function idaasEndpoints(app, dependencies = {}) {
       res.redirect(303, "/login?oauthError=unavailable");
     }
   });
-  async function post(config, endpoint, body) {
+  async function post(
+    config: Config,
+    endpoint: string,
+    body: Record<string, string>
+  ) {
     const result = await fetchImpl(
       config.baseUrl + "/saaslogin1/oauth2/" + endpoint,
       {
@@ -181,16 +209,16 @@ function idaasEndpoints(app, dependencies = {}) {
         signal: AbortSignal.timeout(15_000),
       }
     );
-    const data = await result.json();
-    if (!result.ok || !data || data.error || data.errorCode)
+    const data: unknown = await result.json();
+    if (!result.ok || !record(data) || data.error || data.errorCode)
       throw Error("IDAAS_REQUEST_FAILED");
     return data;
   }
-  function rejectCallback(res, reason) {
+  function rejectCallback(res: Response, reason: string) {
     console.warn("IDaaS callback rejected: " + reason);
     return res.redirect(303, "/login?oauthError=expired");
   }
-  app.get("/auth/idaas/callback", async (req, res) => {
+  app.get("/auth/idaas/callback", async (req: Request, res: Response) => {
     const config = guard(req, res);
     if (!config) return;
     const flow = flowFor(req);
@@ -225,6 +253,7 @@ function idaasEndpoints(app, dependencies = {}) {
         scope: "base.profile",
       });
       const user = await resolveUser(profile, config);
+      if (!user) throw Error("INVALID_USER");
       flow.userId = user.id;
       flow.expiresAt = now() + HANDOFF_TTL_MS;
       // Keep the browser cookie alive for the full handoff window, even after
@@ -238,81 +267,93 @@ function idaasEndpoints(app, dependencies = {}) {
       flows.delete(digest(browserKey(req)).toString("hex"));
       res.clearCookie(COOKIE, cookieOptions(config));
       const reason =
-        error.message === "ACCOUNT_SUSPENDED" ? "suspended" : "failed";
+        errorMessage(error) === "ACCOUNT_SUSPENDED" ? "suspended" : "failed";
       // Never log authorization codes, tokens, profiles, or provider response bodies.
       console.warn("IDaaS login failed: " + reason);
       res.redirect(303, "/login?oauthError=" + reason);
     }
   });
-  app.post("/auth/idaas/session", async (req, res) => {
-    const config = guard(req, res);
-    if (!config) return;
-    if (!localRequest(req, config)) {
-      console.warn("IDaaS session rejected: invalid request origin or header");
-      return res.sendStatus(403);
-    }
-    const flow = flowFor(req);
-    if (!flow?.userId) {
-      console.warn(
-        flow
-          ? "IDaaS session rejected: callback incomplete"
-          : "IDaaS session rejected: handoff missing, expired or consumed"
-      );
-      return res.status(401).json({ error: "登录已过期，请重新登录。" });
-    }
-    flows.delete(digest(browserKey(req)).toString("hex"));
-    res.clearCookie(COOKIE, cookieOptions(config));
-    try {
-      const user = await database.users.findUnique({
-        where: { id: flow.userId },
-      });
-      if (!user || user.suspended) {
-        console.warn("IDaaS session rejected: account missing or suspended");
+  app.post(
+    "/auth/idaas/session",
+    typedHandler({ params: z.object({}) }, async ({ raw: req }, res) => {
+      const config = guard(req, res);
+      if (!config) return;
+      if (!localRequest(req, config)) {
+        console.warn(
+          "IDaaS session rejected: invalid request origin or header"
+        );
         return res.sendStatus(403);
       }
-      const sid = randomBytes(32).toString("hex");
-      const expiresAt = new Date(now() + 8 * 60 * 60 * 1000);
-      await database.oauth_sessions.deleteMany({
-        where: { expiresAt: { lt: new Date(now()) } },
-      });
-      await database.oauth_sessions.create({
-        data: { id: sid, userId: user.id, expiresAt },
-      });
-      const token = makeJWT(
-        { id: user.id, username: user.username, authProvider: "idaas", sid },
-        "8h"
-      );
-      res.json({
-        valid: true,
-        token,
-        user: User.filterFields(user),
-        returnTo: flow.returnTo,
-      });
-    } catch {
-      console.warn("IDaaS session failed: unable to issue session");
-      res.status(503).json({ error: "登录暂时不可用，请重试。" });
-    }
-  });
-  app.post("/auth/idaas/logout", async (req, res) => {
-    const config = guard(req, res);
-    if (!config) return;
-    if (!localRequest(req, config)) return res.sendStatus(403);
-    const token = String(req.headers.authorization || "").replace(
-      /^Bearer /,
-      ""
-    );
-    const claims = decodeJWT(token);
-    try {
-      if (claims.authProvider === "idaas" && typeof claims.sid === "string")
-        await database.oauth_sessions.deleteMany({
-          where: { id: claims.sid, userId: claims.id },
-        });
+      const flow = flowFor(req);
+      if (!flow?.userId) {
+        console.warn(
+          flow
+            ? "IDaaS session rejected: callback incomplete"
+            : "IDaaS session rejected: handoff missing, expired or consumed"
+        );
+        return res.status(401).json({ error: "登录已过期，请重新登录。" });
+      }
+      flows.delete(digest(browserKey(req)).toString("hex"));
       res.clearCookie(COOKIE, cookieOptions(config));
-      res.json({ success: true });
-    } catch {
-      res.sendStatus(503);
-    }
-  });
+      try {
+        const user = await database.users.findUnique({
+          where: { id: flow.userId },
+        });
+        if (!user || user.suspended) {
+          console.warn("IDaaS session rejected: account missing or suspended");
+          return res.sendStatus(403);
+        }
+        const sid = randomBytes(32).toString("hex");
+        const expiresAt = new Date(now() + 8 * 60 * 60 * 1000);
+        await database.oauth_sessions.deleteMany({
+          where: { expiresAt: { lt: new Date(now()) } },
+        });
+        await database.oauth_sessions.create({
+          data: { id: sid, userId: user.id, expiresAt },
+        });
+        const token = makeJWT(
+          { id: user.id, username: user.username, authProvider: "idaas", sid },
+          "8h"
+        );
+        res.json({
+          valid: true,
+          token,
+          user: User.filterFields(user),
+          returnTo: flow.returnTo,
+        });
+      } catch {
+        console.warn("IDaaS session failed: unable to issue session");
+        res.status(503).json({ error: "登录暂时不可用，请重试。" });
+      }
+    })
+  );
+  app.post(
+    "/auth/idaas/logout",
+    typedHandler({ params: z.object({}) }, async ({ raw: req }, res) => {
+      const config = guard(req, res);
+      if (!config) return;
+      if (!localRequest(req, config)) return res.sendStatus(403);
+      const token = String(req.headers.authorization || "").replace(
+        /^Bearer /,
+        ""
+      );
+      const claims = decodeJWT(token);
+      try {
+        if (
+          typeof claims.id === "number" &&
+          claims.authProvider === "idaas" &&
+          typeof claims.sid === "string"
+        )
+          await database.oauth_sessions.deleteMany({
+            where: { id: claims.sid, userId: claims.id },
+          });
+        res.clearCookie(COOKIE, cookieOptions(config));
+        res.json({ success: true });
+      } catch {
+        res.sendStatus(503);
+      }
+    })
+  );
 }
 
-module.exports = { idaasEndpoints, oauthPolicy, safeReturnTo };
+export { idaasEndpoints, oauthPolicy, safeReturnTo };

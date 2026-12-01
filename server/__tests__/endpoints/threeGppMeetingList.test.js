@@ -20,7 +20,7 @@ const {
 } = require("../../utils/middleware/validatedRequest.ts");
 const catalog = require("../../utils/threeGppCatalog.ts");
 const { downloadMeetingList } = require("../../utils/threeGppMeetingList.ts");
-const { threeGppCatalogEndpoints } = require("../../endpoints/threeGppCatalog");
+const { threeGppCatalogEndpoints } = require("../../endpoints/threeGppCatalog.ts");
 const routes = {};
 threeGppCatalogEndpoints({
   post: jest.fn(),
