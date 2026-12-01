@@ -1,7 +1,7 @@
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
 const { userFromSession, reqBody } = require("../utils/http");
-const { SidebarPreferences } = require("../models/sidebarPreferences");
-const { GlobalWorkspaceGroups } = require("../models/globalWorkspaceGroups");
+const { SidebarPreferences } = require("../models/sidebarPreferences.ts");
+const { GlobalWorkspaceGroups } = require("../models/globalWorkspaceGroups.ts");
 
 function sidebarPreferenceEndpoints(app) {
   for (const method of ["get", "post", "put"]) {

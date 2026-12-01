@@ -2,7 +2,7 @@ const { z } = require("zod");
 const { reqBody, userFromSession } = require("../../utils/http");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
 const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
-const { SystemPromptVariables } = require("../../models/systemPromptVariables");
+const { SystemPromptVariables } = require("../../models/systemPromptVariables.ts");
 const { VALID_COMMANDS } = require("../../utils/chats");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const {

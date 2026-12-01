@@ -9,6 +9,7 @@ jest.mock(
       {},
       {
         get: (_, key) => {
+          if (key === "__esModule") return false;
           const value = mockPrisma[key];
           return typeof value === "function" ? value.bind(mockPrisma) : value;
         },
@@ -18,12 +19,12 @@ jest.mock(
 const {
   createWithSetup,
   creationMembers,
-} = require("../../models/workspaceCreation");
+} = require("../../models/workspaceCreation.ts");
 const {
   SidebarPreferences,
   empty,
-} = require("../../models/sidebarPreferences");
-const { GlobalWorkspaceGroups } = require("../../models/globalWorkspaceGroups");
+} = require("../../models/sidebarPreferences.ts");
+const { GlobalWorkspaceGroups } = require("../../models/globalWorkspaceGroups.ts");
 const data = (accessMode = "private") => ({
   name: "提案分析",
   slug: "proposals",

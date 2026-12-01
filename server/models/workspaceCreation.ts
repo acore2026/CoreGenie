@@ -1,17 +1,28 @@
-const prisma = require("../utils/prisma");
-const { v4: uuidv4 } = require("uuid");
-const { SidebarPreferences, empty, validate } = require("./sidebarPreferences");
-const { GlobalWorkspaceGroups } = require("./globalWorkspaceGroups");
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { randomUUID } from "node:crypto";
+import {
+  SidebarPreferences,
+  empty,
+  validate,
+  type Preferences,
+} from "./sidebarPreferences.ts";
+import { GlobalWorkspaceGroups, setupError } from "./globalWorkspaceGroups.ts";
 
-function setupError(message) {
-  const error = new Error(message);
-  error.isWorkspaceSetupError = true;
-  return error;
+interface WorkspaceSetup {
+  groupId?: string;
+  groupName?: string;
+  groupGlobal?: boolean;
+  memberIds?: number[];
 }
 
 // Only the creation endpoint uses this setup. Existing internal callers keep
 // their Workspace.new behavior. All three writes commit together.
-async function createWithSetup(data, creatorId, setup) {
+async function createWithSetup(
+  data: Prisma.workspacesUncheckedCreateInput,
+  creatorId: number | null,
+  setup: WorkspaceSetup
+) {
   const { groupId = "", groupName = "", groupGlobal = false } = setup;
   // Public workspaces are already visible to all accounts. Hidden selections
   // must not silently grant extra membership privileges.
@@ -53,14 +64,14 @@ async function createWithSetup(data, creatorId, setup) {
       if (users.length !== new Set(memberIds).size)
         throw setupError("部分成员已停用或不存在，请重新选择。");
     }
-    let record;
-    let preferences;
+    let record = null;
+    let preferences: Preferences = empty();
     let group;
     let sharedAssignment = false;
     const label = SidebarPreferences.label(creatorId);
     if (groupId || name) {
       record = await tx.system_settings.findUnique({ where: { label } });
-      preferences = record ? JSON.parse(record.value) : empty();
+      preferences = record ? JSON.parse(record.value ?? "null") : empty();
       if (groupId) {
         group = shared.groups.groups.find(
           (item) => item.id === groupId && item.scope === scope
@@ -92,7 +103,7 @@ async function createWithSetup(data, creatorId, setup) {
           throw setupError("已有同名分组，请选择已有分组。");
         if (preferences.groups.groups.length >= 500)
           throw setupError("分组数量已达上限。");
-        group = { id: `group-${uuidv4()}`, scope, name };
+        group = { id: `group-${randomUUID()}`, scope, name };
         preferences.groups.groups.push(group);
       }
     }
@@ -129,7 +140,7 @@ async function createWithSetup(data, creatorId, setup) {
   });
 }
 
-async function creationMembers(userId) {
+async function creationMembers(userId: number) {
   return prisma.users.findMany({
     where: { suspended: 0, id: { not: userId } },
     select: {
@@ -142,4 +153,4 @@ async function creationMembers(userId) {
   });
 }
 
-module.exports = { createWithSetup, creationMembers };
+export { createWithSetup, creationMembers };

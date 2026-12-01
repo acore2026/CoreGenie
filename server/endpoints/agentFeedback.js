@@ -3,7 +3,7 @@ const {
   AgentResponseFeedback,
   MAX_COMMENT_LENGTH,
   VALID_RATINGS,
-} = require("../models/agentFeedback");
+} = require("../models/agentFeedback.ts");
 const { AgentRun } = require("../models/agentRun.ts");
 const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { WorkspaceThread } = require("../models/workspaceThread.ts");

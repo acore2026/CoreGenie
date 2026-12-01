@@ -21,7 +21,7 @@ async function composeSystemPrompt({
   // Load lazily because SystemSettings resolves provider helpers during boot,
   // while providers also call this composer.
   const { SystemSettings } = require("../models/systemSettings");
-  const { SystemPromptVariables } = require("../models/systemPromptVariables");
+  const { SystemPromptVariables } = require("../models/systemPromptVariables.ts");
   const globalPrompt = promptText(
     await SystemSettings.getValueOrFallback(
       { label: GLOBAL_SYSTEM_PROMPT_LABEL },

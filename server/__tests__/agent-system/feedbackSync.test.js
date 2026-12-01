@@ -5,7 +5,7 @@ const mockAgentResponseFeedback = {
   markSyncError: jest.fn(),
 };
 
-jest.mock("../../models/agentFeedback", () => ({
+jest.mock("../../models/agentFeedback.ts", () => ({
   AgentFeedbackReason: mockAgentFeedbackReason,
   AgentResponseFeedback: mockAgentResponseFeedback,
 }));

@@ -33,7 +33,7 @@ const {
 } = require("../../utils/middleware/publicRegistrationRateLimit");
 const { TemporaryAuthToken } = require("../../models/temporaryAuthToken.ts");
 const { AgentSkillWhitelist } = require("../../models/agentSkillWhitelist.ts");
-const { Memory } = require("../../models/memory");
+const { Memory } = require("../../models/memory.ts");
 
 function registerSystemAuthEndpoints(app: Record<string, any>) {
   app.get(

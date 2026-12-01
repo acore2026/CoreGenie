@@ -1,6 +1,6 @@
 const { log, conclude } = require("./helpers/index.js");
 const { SystemSettings } = require("../models/systemSettings.js");
-const { Memory } = require("../models/memory.js");
+const { Memory } = require("../models/memory.ts");
 const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { Workspace } = require("../models/workspace.ts");
 const truncate = require("truncate");

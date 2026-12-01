@@ -22,7 +22,7 @@ jest.mock("../../utils/prisma", () => mockPrisma);
 const {
   AgentFeedbackReason,
   AgentResponseFeedback,
-} = require("../../models/agentFeedback");
+} = require("../../models/agentFeedback.ts");
 
 describe("Agent feedback models", () => {
   beforeEach(() => jest.clearAllMocks());

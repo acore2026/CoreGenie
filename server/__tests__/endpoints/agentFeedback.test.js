@@ -6,7 +6,7 @@ jest.mock("../../agent-system/feedbackSync", () => ({
 const {
   AgentFeedbackReason,
   AgentResponseFeedback,
-} = require("../../models/agentFeedback");
+} = require("../../models/agentFeedback.ts");
 const { AgentRun } = require("../../models/agentRun.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { agentFeedbackEndpoints } = require("../../endpoints/agentFeedback");

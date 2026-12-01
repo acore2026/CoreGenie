@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { default: slugify } = require("slugify");
 const { log, conclude } = require("./helpers/index.js");
-const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles.js");
+const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles.ts");
 const { directUploadsPath } = require("../utils/files");
 
 async function batchDeleteFiles(filesToDelete, batchSize = 500) {

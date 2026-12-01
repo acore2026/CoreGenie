@@ -1,10 +1,49 @@
-const prisma = require("../utils/prisma");
+import prisma from "../utils/prisma/index.js";
 
-const empty = () => ({
+export interface WorkspaceGroup {
+  id: string;
+  scope: string;
+  name: string;
+}
+export interface GroupSettings {
+  groups: WorkspaceGroup[];
+  assignments: Record<string, string>;
+  collapsed: Record<string, boolean>;
+}
+export interface Preferences {
+  groups: GroupSettings;
+  favorites: { workspaces: number[]; threads: string[] };
+  imported?: string[];
+}
+type Operation =
+  | { type: "groups"; before: GroupSettings; next: GroupSettings }
+  | { type: "import"; preferences: Preferences; migrationId: string }
+  | { type: "favorite"; kind: "workspaces"; selected: boolean; id: number }
+  | { type: "favorite"; kind: "threads"; selected: boolean; id: string };
+
+function mergeEntries<T>(
+  current: Record<string, T>,
+  before: Record<string, T>,
+  next: Record<string, T>
+) {
+  for (const key of new Set([...Object.keys(before), ...Object.keys(next)])) {
+    if (before[key] === next[key]) continue;
+    if (Object.hasOwn(next, key)) current[key] = next[key];
+    else delete current[key];
+  }
+}
+function favorites<T>(items: T[], id: T, selected: boolean) {
+  const result = new Set(items);
+  if (selected) result.add(id);
+  else result.delete(id);
+  return [...result];
+}
+
+const empty = (): Preferences => ({
   groups: { groups: [], assignments: {}, collapsed: {} },
   favorites: { workspaces: [], threads: [] },
 });
-function validate(value, sharedGroups = []) {
+function validate(value: Preferences, sharedGroups: WorkspaceGroup[] = []) {
   const fail = () => {
     throw new Error("分组或收藏设置无效。");
   };
@@ -60,8 +99,12 @@ function validate(value, sharedGroups = []) {
 }
 
 // Merge only fields changed by this browser. Unrelated changes on another device survive.
-function mergeGroups(current, before, next) {
-  const result = JSON.parse(JSON.stringify(current));
+function mergeGroups(
+  current: GroupSettings,
+  before: GroupSettings,
+  next: GroupSettings
+) {
+  const result = structuredClone(current);
   const old = new Map(before.groups.map((g) => [g.id, g]));
   const incoming = new Map(next.groups.map((g) => [g.id, g]));
   result.groups = result.groups.filter(
@@ -73,31 +116,24 @@ function mergeGroups(current, before, next) {
     if (index < 0) result.groups.push(group);
     else result.groups[index] = group;
   }
-  for (const field of ["assignments", "collapsed"])
-    for (const key of new Set([
-      ...Object.keys(before[field]),
-      ...Object.keys(next[field]),
-    ])) {
-      if (before[field][key] === next[field][key]) continue;
-      if (Object.hasOwn(next[field], key))
-        result[field][key] = next[field][key];
-      else delete result[field][key];
-    }
+  mergeEntries(result.assignments, before.assignments, next.assignments);
+  mergeEntries(result.collapsed, before.collapsed, next.collapsed);
   return result;
 }
 
 const SidebarPreferences = {
-  label(userId) {
+  label(userId: number | null) {
     return `sidebar_preferences_v1:${userId ?? "single-user"}`;
   },
-  async get(userId) {
+  async get(userId: number | null): Promise<Preferences | null> {
     const record = await prisma.system_settings.findUnique({
       where: { label: this.label(userId) },
     });
-    return record ? JSON.parse(record.value) : null;
+    return record ? JSON.parse(record.value ?? "null") : null;
   },
-  async initialize(userId, value) {
-    const { GlobalWorkspaceGroups } = require("./globalWorkspaceGroups");
+  async initialize(userId: number | null, value: Preferences) {
+    const { GlobalWorkspaceGroups } =
+      await import("./globalWorkspaceGroups.ts");
     const shared = (await GlobalWorkspaceGroups.read()).groups.groups;
     validate(value, shared);
     const record = await prisma.system_settings.upsert({
@@ -105,10 +141,11 @@ const SidebarPreferences = {
       create: { label: this.label(userId), value: JSON.stringify(value) },
       update: {},
     });
-    return JSON.parse(record.value);
+    return JSON.parse(record.value ?? "null");
   },
-  async change(userId, operation) {
-    const { GlobalWorkspaceGroups } = require("./globalWorkspaceGroups");
+  async change(userId: number | null, operation: Operation) {
+    const { GlobalWorkspaceGroups } =
+      await import("./globalWorkspaceGroups.ts");
     const shared = (await GlobalWorkspaceGroups.read()).groups.groups;
     if (
       !operation ||
@@ -137,7 +174,7 @@ const SidebarPreferences = {
         where: { label },
       });
       if (!record) throw new Error("请刷新后重试。");
-      const value = JSON.parse(record.value);
+      const value: Preferences = JSON.parse(record.value ?? "null");
       if (operation.type === "import") {
         const imported = value.imported || [];
         if (imported.includes(operation.migrationId)) return value;
@@ -156,10 +193,15 @@ const SidebarPreferences = {
           ...local.groups.collapsed,
           ...value.groups.collapsed,
         };
-        for (const kind of ["workspaces", "threads"])
-          value.favorites[kind] = [
-            ...new Set([...value.favorites[kind], ...local.favorites[kind]]),
-          ];
+        value.favorites.workspaces = [
+          ...new Set([
+            ...value.favorites.workspaces,
+            ...local.favorites.workspaces,
+          ]),
+        ];
+        value.favorites.threads = [
+          ...new Set([...value.favorites.threads, ...local.favorites.threads]),
+        ];
         value.imported = [...imported, operation.migrationId];
       } else if (operation.type === "groups")
         value.groups = mergeGroups(
@@ -168,10 +210,18 @@ const SidebarPreferences = {
           operation.next
         );
       else {
-        const items = new Set(value.favorites[operation.kind]);
-        if (operation.selected) items.add(operation.id);
-        else items.delete(operation.id);
-        value.favorites[operation.kind] = [...items];
+        if (operation.kind === "workspaces")
+          value.favorites.workspaces = favorites(
+            value.favorites.workspaces,
+            operation.id,
+            operation.selected
+          );
+        else
+          value.favorites.threads = favorites(
+            value.favorites.threads,
+            operation.id,
+            operation.selected
+          );
       }
       validate(value, shared);
       const result = await prisma.system_settings.updateMany({
@@ -183,4 +233,4 @@ const SidebarPreferences = {
     throw new Error("设置正在其他设备上更新，请重试。");
   },
 };
-module.exports = { SidebarPreferences, mergeGroups, validate, empty };
+export { SidebarPreferences, mergeGroups, validate, empty };

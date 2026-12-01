@@ -8,7 +8,7 @@ const mockMemory = {
   delete: jest.fn(),
 };
 
-jest.mock("../../models/memory", () => ({ Memory: mockMemory }));
+jest.mock("../../models/memory.ts", () => ({ Memory: mockMemory }));
 
 const {
   recallMemory,

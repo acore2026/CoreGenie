@@ -1,6 +1,14 @@
-const { v4: uuidv4 } = require("uuid");
-const prisma = require("../utils/prisma");
-const { safeJsonParse } = require("../utils/http");
+import { randomUUID } from "node:crypto";
+import type {
+  Prisma,
+  workspace_chats,
+  agent_response_feedback,
+  agent_feedback_reasons,
+} from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
+type Reason = Pick<agent_feedback_reasons, "code" | "label">;
+type ChatUpdate = Prisma.workspace_chatsUncheckedUpdateInput | null;
 
 const VALID_RATINGS = new Set(["good", "neutral", "bad"]);
 const MAX_COMMENT_LENGTH = 500;
@@ -8,7 +16,7 @@ const MAX_ACTIVE_REASONS = 12;
 const MAX_REASON_CODE_LENGTH = 23;
 const REASON_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-function normalizeReason(reason) {
+function normalizeReason(reason: agent_feedback_reasons) {
   if (!reason) return null;
   return {
     id: reason.id,
@@ -19,14 +27,21 @@ function normalizeReason(reason) {
   };
 }
 
-function normalizeFeedback(feedback) {
+function normalizeFeedback(feedback: agent_response_feedback | null) {
   if (!feedback || feedback.deletedAt) return null;
+  const value = safeJsonParse(feedback.reasons, []);
+  const reasons = Array.isArray(value)
+    ? value.filter(
+        (item): item is Reason =>
+          item &&
+          typeof item.code === "string" &&
+          typeof item.label === "string"
+      )
+    : [];
   return {
     rating: feedback.rating,
-    reasonCodes: safeJsonParse(feedback.reasons, []).map(
-      (reason) => reason.code
-    ),
-    reasons: safeJsonParse(feedback.reasons, []),
+    reasonCodes: reasons.map((reason) => reason.code),
+    reasons,
     comment: feedback.comment || "",
   };
 }
@@ -40,7 +55,10 @@ const AgentFeedbackReason = {
     return reasons.map(normalizeReason);
   },
 
-  getByCodes: async function (codes = [], { includeDisabled = false } = {}) {
+  getByCodes: async function (
+    codes: string[] = [],
+    { includeDisabled = false } = {}
+  ) {
     const normalizedCodes = [...new Set(codes.map(String))];
     if (!normalizedCodes.length) return [];
     const reasons = await prisma.agent_feedback_reasons.findMany({
@@ -53,7 +71,11 @@ const AgentFeedbackReason = {
     return reasons.map(normalizeReason);
   },
 
-  create: async function ({ code, label, createdBy = null }) {
+  create: async function ({
+    code,
+    label,
+    createdBy = null,
+  }: Reason & { createdBy?: number | null }) {
     const normalizedCode = String(code || "")
       .trim()
       .toLowerCase();
@@ -91,19 +113,31 @@ const AgentFeedbackReason = {
       });
       return { reason: normalizeReason(reason), error: null };
     } catch (error) {
-      if (error.code === "P2002")
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "P2002"
+      )
         return { reason: null, error: "这个原因代码已经存在。" };
       throw error;
     }
   },
 
-  update: async function (id, updates = {}) {
+  update: async function (
+    id: number,
+    updates: Partial<
+      Pick<agent_feedback_reasons, "label" | "enabled" | "sortOrder">
+    > = {}
+  ) {
     const current = await prisma.agent_feedback_reasons.findUnique({
       where: { id: Number(id) },
     });
     if (!current) return { reason: null, error: "评价原因不存在。" };
 
-    const data = { lastUpdatedAt: new Date() };
+    const data: Prisma.agent_feedback_reasonsUpdateInput = {
+      lastUpdatedAt: new Date(),
+    };
     if (Object.hasOwn(updates, "label")) {
       const label = String(updates.label || "").trim();
       if (!label || label.length > 40)
@@ -141,23 +175,23 @@ const AgentFeedbackReason = {
 };
 
 const AgentResponseFeedback = {
-  get: async function (id) {
+  get: async function (id: string) {
     return prisma.agent_response_feedback.findUnique({
       where: { id: String(id) },
     });
   },
 
-  getRecordForChat: async function (chatId) {
+  getRecordForChat: async function (chatId: number) {
     return prisma.agent_response_feedback.findUnique({
       where: { chat_id: Number(chatId) },
     });
   },
 
-  getForChat: async function (chatId) {
+  getForChat: async function (chatId: number) {
     return normalizeFeedback(await this.getRecordForChat(chatId));
   },
 
-  whereChatIds: async function (chatIds = []) {
+  whereChatIds: async function (chatIds: number[] = []) {
     const ids = [...new Set(chatIds.map(Number).filter(Number.isInteger))];
     if (!ids.length) return new Map();
     const rows = await prisma.agent_response_feedback.findMany({
@@ -174,14 +208,22 @@ const AgentResponseFeedback = {
     reasons = [],
     comment = "",
     chatUpdate = null,
+  }: {
+    chat: Pick<workspace_chats, "id" | "workspaceId" | "user_id">;
+    runId: string;
+    agentId?: number | null;
+    rating: string;
+    reasons?: Reason[];
+    comment?: string;
+    chatUpdate?: ChatUpdate;
   }) {
     const reasonSnapshot = reasons.map(({ code, label }) => ({ code, label }));
     const now = new Date();
-    const save = async (database) => {
+    const save = async (database: Prisma.TransactionClient) => {
       const feedback = await database.agent_response_feedback.upsert({
         where: { chat_id: Number(chat.id) },
         create: {
-          id: uuidv4(),
+          id: randomUUID(),
           chat_id: Number(chat.id),
           run_id: String(runId),
           workspace_id: Number(chat.workspaceId),
@@ -217,8 +259,11 @@ const AgentResponseFeedback = {
     return { record: feedback, feedback: normalizeFeedback(feedback) };
   },
 
-  remove: async function (chatId, { chatUpdate = null } = {}) {
-    const remove = async (database) => {
+  remove: async function (
+    chatId: number,
+    { chatUpdate = null }: { chatUpdate?: ChatUpdate } = {}
+  ) {
+    const remove = async (database: Prisma.TransactionClient) => {
       const existing = await database.agent_response_feedback.findUnique({
         where: { chat_id: Number(chatId) },
       });
@@ -251,7 +296,7 @@ const AgentResponseFeedback = {
     });
   },
 
-  markSynced: async function (id) {
+  markSynced: async function (id: string) {
     return prisma.agent_response_feedback.update({
       where: { id: String(id) },
       data: {
@@ -263,7 +308,7 @@ const AgentResponseFeedback = {
     });
   },
 
-  markSyncError: async function (id, error) {
+  markSyncError: async function (id: string, error: unknown) {
     return prisma.agent_response_feedback.update({
       where: { id: String(id) },
       data: {
@@ -276,7 +321,7 @@ const AgentResponseFeedback = {
   },
 };
 
-module.exports = {
+export {
   AgentFeedbackReason,
   AgentResponseFeedback,
   MAX_ACTIVE_REASONS,

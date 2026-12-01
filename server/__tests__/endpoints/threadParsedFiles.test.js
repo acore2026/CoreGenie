@@ -6,7 +6,7 @@ jest.mock("../../utils/http", () => ({
 jest.mock("../../models/workspaceThread.ts", () => ({
   WorkspaceThread: { get: jest.fn() },
 }));
-jest.mock("../../models/workspaceParsedFiles", () => ({
+jest.mock("../../models/workspaceParsedFiles.ts", () => ({
   WorkspaceParsedFiles: {
     getContextMetadataAndLimits: jest.fn().mockResolvedValue({ files: [] }),
     create: jest.fn(),
@@ -36,7 +36,7 @@ const {
   workspaceParsedFilesEndpoints,
 } = require("../../endpoints/workspacesParsedFiles");
 const { WorkspaceThread } = require("../../models/workspaceThread.ts");
-const { WorkspaceParsedFiles } = require("../../models/workspaceParsedFiles");
+const { WorkspaceParsedFiles } = require("../../models/workspaceParsedFiles.ts");
 const { retainThreadDraft } = require("../../models/threadLifecycle.ts");
 const { CollectorApi } = require("../../utils/collectorApi");
 

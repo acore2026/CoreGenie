@@ -40,7 +40,7 @@ const Workspace = {
 
     try {
       if (creationSetup) {
-        const { createWithSetup } = await import("./workspaceCreation.js");
+        const { createWithSetup } = await import("./workspaceCreation.ts");
         const workspace = await createWithSetup(
           {
             name: this.validations.name(name),

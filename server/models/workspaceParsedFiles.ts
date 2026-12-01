@@ -1,10 +1,22 @@
-const prisma = require("../utils/prisma");
-const { EventLogs } = require("./eventLogs.ts");
-const { Document } = require("./documents.ts");
-const { documentsPath, directUploadsPath } = require("../utils/files");
-const { safeJsonParse } = require("../utils/http");
-const fs = require("fs");
-const path = require("path");
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { EventLogs } from "./eventLogs.ts";
+import { Document } from "./documents.ts";
+import { documentsPath, directUploadsPath } from "../utils/files/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
+import fs from "node:fs";
+import path from "node:path";
+import type { workspaces } from "@prisma/client";
+
+type Id = number | string;
+type Entity = { id: number };
+function parseMetadata(encoded: string | null): Record<string, unknown> {
+  const data = safeJsonParse(encoded, {});
+  return data && typeof data === "object" && !Array.isArray(data)
+    ? { ...data }
+    : {};
+}
 
 const WorkspaceParsedFiles = {
   create: async function ({
@@ -14,14 +26,21 @@ const WorkspaceParsedFiles = {
     threadId = null,
     metadata = null,
     tokenCountEstimate = 0,
+  }: {
+    filename: string;
+    workspaceId: Id;
+    userId?: Id | null;
+    threadId?: Id | null;
+    metadata?: string | null;
+    tokenCountEstimate?: number;
   }) {
     try {
       const file = await prisma.workspace_parsed_files.create({
         data: {
           filename,
-          workspaceId: parseInt(workspaceId),
-          userId: userId ? parseInt(userId) : null,
-          threadId: threadId ? parseInt(threadId) : null,
+          workspaceId: parseInt(String(workspaceId)),
+          userId: userId ? parseInt(String(userId)) : null,
+          threadId: threadId ? parseInt(String(threadId)) : null,
           metadata,
           tokenCountEstimate,
         },
@@ -38,8 +57,11 @@ const WorkspaceParsedFiles = {
 
       return { file, error: null };
     } catch (error) {
-      console.error("FAILED TO CREATE PARSED FILE RECORD.", error.message);
-      return { file: null, error: error.message };
+      console.error(
+        "FAILED TO CREATE PARSED FILE RECORD.",
+        errorMessage(error)
+      );
+      return { file: null, error: errorMessage(error) };
     }
   },
 
@@ -48,23 +70,23 @@ const WorkspaceParsedFiles = {
    * @param {object} clause - The clause to filter the parsed files.
    * @returns {Promise<import("@prisma/client").workspace_parsed_files | null>} The parsed file.
    */
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.workspace_parsed_filesWhereInput = {}) {
     try {
       const file = await prisma.workspace_parsed_files.findFirst({
         where: clause,
       });
       return file;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
   where: async function (
-    clause = {},
-    limit = null,
-    orderBy = null,
-    select = null
+    clause: Prisma.workspace_parsed_filesWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.workspace_parsed_filesFindManyArgs["orderBy"] | null = null,
+    select: Prisma.workspace_parsed_filesSelect | null = null
   ) {
     try {
       const files = await prisma.workspace_parsed_files.findMany({
@@ -75,24 +97,28 @@ const WorkspaceParsedFiles = {
       });
       return files;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (
+    clause: Prisma.workspace_parsed_filesWhereInput = {}
+  ) {
     try {
       const result = await prisma.workspace_parsed_files.deleteMany({
         where: clause,
       });
       return result.count > 0;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
-  totalTokenCount: async function (clause = {}) {
+  totalTokenCount: async function (
+    clause: Prisma.workspace_parsed_filesWhereInput = {}
+  ) {
     const { _sum } = await prisma.workspace_parsed_files.aggregate({
       where: clause,
       _sum: { tokenCountEstimate: true },
@@ -107,19 +133,24 @@ const WorkspaceParsedFiles = {
    * @param {import("@prisma/client").workspaces} workspace - The workspace the file belongs to.
    * @returns {Promise<{ success: boolean, error: string | null, document: import("@prisma/client").workspace_documents | null }>} The result of the operation.
    */
-  moveToDocumentsAndEmbed: async function (user = null, fileId, workspace) {
+  moveToDocumentsAndEmbed: async function (
+    user: Entity | null,
+    fileId: Id,
+    workspace: workspaces
+  ) {
     try {
       const parsedFile = await this.get({
-        id: parseInt(fileId),
+        id: parseInt(String(fileId)),
         ...(user ? { userId: user.id } : {}),
         workspaceId: workspace.id,
       });
       if (!parsedFile) throw new Error("File not found");
 
       // Get file location from metadata
-      const metadata = safeJsonParse(parsedFile.metadata, {});
+      const metadata = parseMetadata(parsedFile.metadata);
       const location = metadata.location;
-      if (!location) throw new Error("No file location in metadata");
+      if (typeof location !== "string" || !location)
+        throw new Error("No file location in metadata");
 
       // Get file from metadata location
       const sourceFile = path.join(directUploadsPath, path.basename(location));
@@ -146,7 +177,7 @@ const WorkspaceParsedFiles = {
       );
 
       if (failedToEmbed.length > 0)
-        throw new Error(errors[0] || "Failed to embed document");
+        throw new Error(String(errors[0] || "Failed to embed document"));
 
       const document = await Document.get({
         workspaceId: workspace.id,
@@ -155,10 +186,10 @@ const WorkspaceParsedFiles = {
       return { success: true, error: null, document };
     } catch (error) {
       console.error("Failed to move and embed file:", error);
-      return { success: false, error: error.message, document: null };
+      return { success: false, error: errorMessage(error), document: null };
     } finally {
       await this.delete({
-        id: parseInt(fileId),
+        id: parseInt(String(fileId)),
         ...(user ? { userId: user.id } : {}),
         workspaceId: workspace.id,
       });
@@ -166,9 +197,9 @@ const WorkspaceParsedFiles = {
   },
 
   getContextMetadataAndLimits: async function (
-    workspace,
-    thread = null,
-    user = null
+    workspace: Entity & { contextWindow?: number | null },
+    thread: Entity | null = null,
+    user: Entity | null = null
   ) {
     try {
       if (!workspace) throw new Error("Workspace is required");
@@ -182,7 +213,7 @@ const WorkspaceParsedFiles = {
       let totalTokens = 0;
 
       for (const file of files) {
-        const metadata = safeJsonParse(file.metadata, {});
+        const metadata = parseMetadata(file.metadata);
         totalTokens += file.tokenCountEstimate || 0;
         results.push({
           id: file.id,
@@ -207,7 +238,11 @@ const WorkspaceParsedFiles = {
     }
   },
 
-  getContextFiles: async function (workspace, thread = null, user = null) {
+  getContextFiles: async function (
+    workspace: Entity,
+    thread: Entity | null = null,
+    user: Entity | null = null
+  ) {
     try {
       const files = await this.where({
         workspaceId: workspace.id,
@@ -217,9 +252,9 @@ const WorkspaceParsedFiles = {
 
       const results = [];
       for (const file of files) {
-        const metadata = safeJsonParse(file.metadata, {});
+        const metadata = parseMetadata(file.metadata);
         const location = metadata.location;
-        if (!location) continue;
+        if (typeof location !== "string" || !location) continue;
 
         const sourceFile = path.join(
           directUploadsPath,
@@ -229,7 +264,13 @@ const WorkspaceParsedFiles = {
 
         const content = fs.readFileSync(sourceFile, "utf-8");
         const data = safeJsonParse(content, null);
-        if (!data?.pageContent) continue;
+        if (
+          !data ||
+          typeof data !== "object" ||
+          !("pageContent" in data) ||
+          !data.pageContent
+        )
+          continue;
 
         results.push({
           pageContent: data.pageContent,
@@ -246,4 +287,4 @@ const WorkspaceParsedFiles = {
   },
 };
 
-module.exports = { WorkspaceParsedFiles };
+export { WorkspaceParsedFiles };

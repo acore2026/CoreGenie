@@ -12,7 +12,7 @@ const {
   empty,
   mergeGroups,
   validate,
-} = require("../../models/sidebarPreferences");
+} = require("../../models/sidebarPreferences.ts");
 let records;
 beforeEach(() => {
   jest.resetAllMocks();

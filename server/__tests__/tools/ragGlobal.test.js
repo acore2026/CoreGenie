@@ -9,7 +9,7 @@ jest.mock("../../utils/helpers", () => ({
   getVectorDbClass: () => mockVectorDb,
   resolveProviderConnector: jest.fn(async () => ({ connector: mockConnector })),
 }));
-jest.mock("../../models/workspaceParsedFiles", () => ({
+jest.mock("../../models/workspaceParsedFiles.ts", () => ({
   WorkspaceParsedFiles: { getContextFiles: jest.fn(async () => []) },
 }));
 

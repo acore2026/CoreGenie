@@ -1,6 +1,6 @@
 const { z } = require("zod");
 const { defineTool } = require("./descriptor");
-const { Memory } = require("../models/memory");
+const { Memory } = require("../models/memory.ts");
 
 const recallMemory = defineTool({
   id: "memory.recall",

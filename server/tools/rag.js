@@ -4,7 +4,7 @@ const {
   getVectorDbClass,
   resolveProviderConnector,
 } = require("../utils/helpers");
-const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles");
+const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles.ts");
 const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../utils/globalKnowledge");
 
 function scopedEntries(result, scope) {

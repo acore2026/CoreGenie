@@ -6,15 +6,15 @@ jest.mock("../../utils/http", () => ({
   userFromSession: jest.fn(async (_, response) => response.locals.user),
   reqBody: (request) => request.body,
 }));
-jest.mock("../../models/sidebarPreferences", () => ({
+jest.mock("../../models/sidebarPreferences.ts", () => ({
   SidebarPreferences: {
     get: jest.fn(),
     initialize: jest.fn(),
     change: jest.fn(),
   },
 }));
-const { SidebarPreferences } = require("../../models/sidebarPreferences");
-jest.mock("../../models/globalWorkspaceGroups", () => ({
+const { SidebarPreferences } = require("../../models/sidebarPreferences.ts");
+jest.mock("../../models/globalWorkspaceGroups.ts", () => ({
   GlobalWorkspaceGroups: {
     read: jest.fn(async () => ({
       groups: { groups: [], assignments: {}, collapsed: {} },
@@ -22,7 +22,7 @@ jest.mock("../../models/globalWorkspaceGroups", () => ({
     change: jest.fn(),
   },
 }));
-const { GlobalWorkspaceGroups } = require("../../models/globalWorkspaceGroups");
+const { GlobalWorkspaceGroups } = require("../../models/globalWorkspaceGroups.ts");
 const {
   sidebarPreferenceEndpoints,
 } = require("../../endpoints/sidebarPreferences");

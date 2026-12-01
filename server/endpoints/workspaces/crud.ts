@@ -47,7 +47,7 @@ function registerWorkspaceCrudEndpoints(app: Record<string, any>): void {
       if (multiUserMode(response) && !user?.id) return response.sendStatus(401);
       if (!user?.id) return response.json({ users: [] });
       try {
-        const { creationMembers } = require("../../models/workspaceCreation");
+        const { creationMembers } = require("../../models/workspaceCreation.ts");
         return response.json({ users: await creationMembers(user.id) });
       } catch {
         return response

@@ -1,4 +1,4 @@
-const { SystemPromptVariables } = require("../../models/systemPromptVariables");
+const { SystemPromptVariables } = require("../../models/systemPromptVariables.ts");
 const prisma = require("../../utils/prisma");
 
 const mockUser = {
@@ -31,6 +31,18 @@ describe("SystemPromptVariables.expandSystemPromptVariables", () => {
     prisma.system_prompt_variables.findMany = jest.fn().mockResolvedValue(mockSystemPromptVariables);
     prisma.workspaces.findUnique = jest.fn().mockResolvedValue(mockWorkspace);
     prisma.users.findUnique = jest.fn().mockResolvedValue(mockUser);
+  });
+
+  it("preserves the five local date and time formats at midnight", async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2024, 1, 29, 0, 5, 9));
+    try {
+      const prompt = "{time} | {time_24} | {date} | {datetime} | {datetime_24}";
+      await expect(SystemPromptVariables.expandSystemPromptVariables(prompt)).resolves.toBe(
+        "12:05:09 AM | 00:05:09 | February 29, 2024 | Thursday, February 29, 2024 12:05 AM | 2024-02-29 00:05:09"
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("should expand user-defined system prompt variables", async () => {

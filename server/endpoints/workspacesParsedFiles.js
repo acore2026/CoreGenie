@@ -9,7 +9,7 @@ const { EventLogs } = require("../models/eventLogs.ts");
 const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace");
 const { CollectorApi } = require("../utils/collectorApi");
 const { WorkspaceThread } = require("../models/workspaceThread.ts");
-const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles");
+const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles.ts");
 const {
   canViewThread,
   retainThreadDraft,

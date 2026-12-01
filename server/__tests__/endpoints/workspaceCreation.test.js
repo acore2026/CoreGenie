@@ -12,7 +12,7 @@ jest.mock("../../models/workspace.ts", () => ({
     new: jest.fn(),
   },
 }));
-jest.mock("../../models/workspaceCreation", () => ({
+jest.mock("../../models/workspaceCreation.ts", () => ({
   creationMembers: jest.fn(),
 }));
 jest.mock("../../models/eventLogs.ts", () => ({
@@ -34,7 +34,7 @@ jest.mock("../../utils/middleware/validatedRequest", () => ({
   validatedRequest: jest.fn(),
 }));
 const { Workspace } = require("../../models/workspace.ts");
-const { creationMembers } = require("../../models/workspaceCreation");
+const { creationMembers } = require("../../models/workspaceCreation.ts");
 const { workspaceEndpoints } = require("../../endpoints/workspaces");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const routes = {};

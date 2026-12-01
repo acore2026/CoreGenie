@@ -96,7 +96,7 @@ export const workspaceQueries = {
     workspaceId: number,
     threadId: number | null = null
   ) {
-    const { WorkspaceParsedFiles } = await import("../workspaceParsedFiles.js");
+    const { WorkspaceParsedFiles } = await import("../workspaceParsedFiles.ts");
     return await WorkspaceParsedFiles.totalTokenCount({
       workspaceId: Number(workspaceId),
       threadId: threadId ? Number(threadId) : null,

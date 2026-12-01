@@ -1,58 +1,96 @@
-const prisma = require("../utils/prisma");
-const moment = require("moment");
+import prisma from "../utils/prisma/index.js";
 
-/**
- * @typedef {Object} SystemPromptVariable
- * @property {number} id
- * @property {string} key
- * @property {string|function} value
- * @property {string} description
- * @property {'system'|'user'|'workspace'|'static'} type
- * @property {number} userId
- * @property {boolean} multiUserRequired
- */
+interface VariableInput {
+  key: string;
+  value: string;
+  description?: string | null;
+  type?: string;
+  userId?: number | null;
+}
 
+const longDate = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long" });
+const pad = (value: number) => String(value).padStart(2, "0");
+
+function formatTime(date: Date, seconds = true) {
+  const hour = date.getHours();
+  const time = (hour % 12 || 12) + ":" + pad(date.getMinutes());
+  return (
+    time +
+    (seconds ? ":" + pad(date.getSeconds()) : "") +
+    (hour < 12 ? " AM" : " PM")
+  );
+}
+function format24(date: Date) {
+  return [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map(pad)
+    .join(":");
+}
 const SystemPromptVariables = {
   VALID_TYPES: ["user", "workspace", "system", "static"],
   DEFAULT_VARIABLES: [
     {
       key: "time",
-      value: () => moment().format("LTS"),
+      value: () => formatTime(new Date()),
       description: "Current time",
       type: "system",
       multiUserRequired: false,
     },
     {
       key: "time_24",
-      value: () => moment().format("HH:mm:ss"),
+      value: () => format24(new Date()),
       description: "Current time (24-hour format)",
       type: "system",
       multiUserRequired: false,
     },
     {
       key: "date",
-      value: () => moment().format("LL"),
+      value: () => longDate.format(new Date()),
       description: "Current date",
       type: "system",
       multiUserRequired: false,
     },
     {
       key: "datetime",
-      value: () => moment().format("LLLL"),
+      value: () => {
+        const now = new Date();
+        return (
+          weekday.format(now) +
+          ", " +
+          longDate.format(now) +
+          " " +
+          formatTime(now, false)
+        );
+      },
       description: "Current date and time",
       type: "system",
       multiUserRequired: false,
     },
     {
       key: "datetime_24",
-      value: () => moment().format("YYYY-MM-DD HH:mm:ss"),
+      value: () => {
+        const now = new Date();
+        return (
+          [
+            String(now.getFullYear()).padStart(4, "0"),
+            pad(now.getMonth() + 1),
+            pad(now.getDate()),
+          ].join("-") +
+          " " +
+          format24(now)
+        );
+      },
       description: "Current date and time (24-hour format)",
       type: "system",
       multiUserRequired: false,
     },
     {
       key: "user.id",
-      value: (userId = null) => {
+      value: (userId: number | null = null) => {
         if (!userId) return "[User ID]";
         return userId;
       },
@@ -62,7 +100,7 @@ const SystemPromptVariables = {
     },
     {
       key: "user.name",
-      value: async (userId = null) => {
+      value: async (userId: number | null = null) => {
         if (!userId) return "[User name]";
         try {
           const user = await prisma.users.findUnique({
@@ -81,7 +119,7 @@ const SystemPromptVariables = {
     },
     {
       key: "user.bio",
-      value: async (userId = null) => {
+      value: async (userId: number | null = null) => {
         if (!userId) return "[User bio]";
         try {
           const user = await prisma.users.findUnique({
@@ -100,7 +138,7 @@ const SystemPromptVariables = {
     },
     {
       key: "workspace.id",
-      value: (workspaceId = null) => {
+      value: (workspaceId: number | null = null) => {
         if (!workspaceId) return "[Workspace ID]";
         return workspaceId;
       },
@@ -110,7 +148,7 @@ const SystemPromptVariables = {
     },
     {
       key: "workspace.name",
-      value: async (workspaceId = null) => {
+      value: async (workspaceId: number | null = null) => {
         if (!workspaceId) return "[Workspace name]";
         const workspace = await prisma.workspaces.findUnique({
           where: { id: Number(workspaceId) },
@@ -129,7 +167,7 @@ const SystemPromptVariables = {
    * @param {string} key
    * @returns {Promise<SystemPromptVariable>}
    */
-  get: async function (key = null) {
+  get: async function (key: string | null = null) {
     if (!key) return null;
     const variable = await prisma.system_prompt_variables.findUnique({
       where: { key: String(key) },
@@ -143,7 +181,7 @@ const SystemPromptVariables = {
    * @param {number|null} userId - the current user ID (determines if in multi-user mode)
    * @returns {Promise<SystemPromptVariable[]>}
    */
-  getAll: async function (userId = null) {
+  getAll: async function (userId: number | null = null) {
     // All user-defined system variables are available to everyone globally since only admins can create them.
     const userDefinedSystemVariables =
       await prisma.system_prompt_variables.findMany();
@@ -176,7 +214,7 @@ const SystemPromptVariables = {
     description = null,
     type = "static",
     userId = null,
-  }) {
+  }: VariableInput) {
     await this._checkVariableKey(key, true);
     return await prisma.system_prompt_variables.create({
       data: {
@@ -195,7 +233,10 @@ const SystemPromptVariables = {
    * @param {{ key: string, value: string, description: string }} data
    * @returns {Promise<SystemPromptVariable>}
    */
-  update: async function (id, { key, value, description = null }) {
+  update: async function (
+    id: number,
+    { key, value, description = null }: VariableInput
+  ) {
     if (!id || !key || !value) return null;
     const existingRecord = await prisma.system_prompt_variables.findFirst({
       where: { id: Number(id) },
@@ -218,7 +259,7 @@ const SystemPromptVariables = {
    * @param {number} id
    * @returns {Promise<boolean>}
    */
-  delete: async function (id = null) {
+  delete: async function (id: number | null = null) {
     try {
       await prisma.system_prompt_variables.delete({
         where: { id: Number(id) },
@@ -238,9 +279,9 @@ const SystemPromptVariables = {
    * @returns {Promise<string>}
    */
   expandSystemPromptVariables: async function (
-    str,
-    userId = null,
-    workspaceId = null
+    str: string,
+    userId: number | null = null,
+    workspaceId: number | null = null
   ) {
     if (!str) return str;
 
@@ -255,88 +296,41 @@ const SystemPromptVariables = {
       for (const match of matches) {
         const key = match.substring(1, match.length - 1); // Remove { and }
 
-        // Determine if the variable is a class-based variable (workspace.X or user.X)
-        const isWorkspaceOrUserVariable = ["workspace.", "user."].some(
-          (prefix) => key.startsWith(prefix)
-        );
-
-        // Handle class-based variables with current workspace's or user's data
-        if (isWorkspaceOrUserVariable) {
-          let variableTypeDisplay;
-          if (key.startsWith("workspace.")) variableTypeDisplay = "Workspace";
-          else if (key.startsWith("user.")) variableTypeDisplay = "User";
-          else throw new Error(`Invalid class-based variable: ${key}`);
-
-          // Get the property name after the prefix
-          const prop = key.split(".")[1];
-          const variable = allVariables.find((v) => v.key === key);
-
-          // If the variable is a function, call it to get the current value
-          if (variable && typeof variable.value === "function") {
-            // If the variable is an async function, call it to get the current value
-            if (variable.value.constructor.name === "AsyncFunction") {
-              let value;
-              try {
-                if (variableTypeDisplay === "Workspace")
-                  value = await variable.value(workspaceId);
-                else if (variableTypeDisplay === "User")
-                  value = await variable.value(userId);
-                else throw new Error(`Invalid class-based variable: ${key}`);
-              } catch (error) {
-                console.error(
-                  `Error processing ${variableTypeDisplay} variable ${key}:`,
-                  error
-                );
-                value = `[${variableTypeDisplay} ${prop}]`;
-              }
-              result = result.replace(match, value);
-            } else {
-              let value;
-              try {
-                // Call the variable function with the appropriate workspace or user ID
-                if (variableTypeDisplay === "Workspace")
-                  value = variable.value(workspaceId);
-                else if (variableTypeDisplay === "User")
-                  value = variable.value(userId);
-                else throw new Error(`Invalid class-based variable: ${key}`);
-              } catch (error) {
-                console.error(
-                  `Error processing ${variableTypeDisplay} variable ${key}:`,
-                  error
-                );
-                value = `[${variableTypeDisplay} ${prop}]`;
-              }
-              result = result.replace(match, value);
+        const variable = allVariables.find((entry) => entry.key === key);
+        const scope = key.startsWith("workspace.")
+          ? "Workspace"
+          : key.startsWith("user.")
+            ? "User"
+            : null;
+        if (scope) {
+          const placeholder = `[${scope} ${key.split(".")[1]}]`;
+          let replacement: string | number = placeholder;
+          if (typeof variable?.value === "function") {
+            try {
+              replacement = await variable.value(
+                scope === "Workspace" ? workspaceId : userId
+              );
+            } catch (error) {
+              console.error(
+                `Error processing ${scope} variable ${key}:`,
+                error
+              );
             }
-          } else {
-            // If the variable is not a function, replace the match with the variable value
-            result = result.replace(match, `[${variableTypeDisplay} ${prop}]`);
           }
-          continue;
-        }
-
-        // Handle regular variables (static types)
-        const variable = allVariables.find((v) => v.key === key);
-        if (!variable) continue;
-
-        // For dynamic and system variables, call the function to get the current value
-        if (
-          ["system"].includes(variable.type) &&
+          result = result.replace(match, String(replacement));
+        } else if (
+          variable?.type === "system" &&
           typeof variable.value === "function"
         ) {
           try {
-            if (variable.value.constructor.name === "AsyncFunction") {
-              const value = await variable.value(userId);
-              result = result.replace(match, value);
-            } else {
-              const value = variable.value();
-              result = result.replace(match, value);
-            }
+            result = result.replace(
+              match,
+              String(await variable.value(userId))
+            );
           } catch (error) {
             console.error(`Error processing dynamic variable ${key}:`, error);
-            result = result.replace(match, match);
           }
-        } else {
+        } else if (typeof variable?.value === "string") {
           result = result.replace(match, variable.value || match);
         }
       }
@@ -353,7 +347,10 @@ const SystemPromptVariables = {
    * @param {boolean} checkExisting
    * @returns {Promise<boolean>}
    */
-  _checkVariableKey: async function (key = null, checkExisting = true) {
+  _checkVariableKey: async function (
+    key: string | null = null,
+    checkExisting = true
+  ) {
     if (!key) throw new Error("Key is required");
     if (typeof key !== "string") throw new Error("Key must be a string");
     if (!/^[a-zA-Z0-9_]+$/.test(key))
@@ -372,4 +369,4 @@ const SystemPromptVariables = {
   },
 };
 
-module.exports = { SystemPromptVariables };
+export { SystemPromptVariables };

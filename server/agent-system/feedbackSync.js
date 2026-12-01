@@ -3,7 +3,7 @@ const { v5: uuidv5 } = require("uuid");
 const {
   AgentFeedbackReason,
   AgentResponseFeedback,
-} = require("../models/agentFeedback");
+} = require("../models/agentFeedback.ts");
 const { agentTraceId, langfuseConfiguration } = require("./observability");
 
 const LOG_PREFIX = "\x1b[36m[Langfuse feedback]\x1b[0m";

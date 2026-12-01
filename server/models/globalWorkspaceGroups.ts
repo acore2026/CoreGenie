@@ -1,53 +1,81 @@
-const prisma = require("../utils/prisma");
-const { v4: uuidv4 } = require("uuid");
+import type { Prisma, system_settings } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import {
+  empty as emptyPreferences,
+  validate,
+  SidebarPreferences,
+  type Preferences,
+  type GroupSettings,
+} from "./sidebarPreferences.ts";
+
+interface Operation {
+  action: string;
+  name: string;
+  scope: string;
+  id: string;
+  workspaceId?: number;
+  workspaceIds?: number[];
+  targetGroupId: string;
+}
+import { randomUUID } from "node:crypto";
 
 const LABEL = "global_workspace_groups_v1";
-const empty = () => ({ groups: [], assignments: {}, collapsed: {} });
-function fail(message) {
-  const error = new Error(message);
-  error.isWorkspaceSetupError = true;
-  return error;
+const empty = (): GroupSettings => ({
+  groups: [],
+  assignments: {},
+  collapsed: {},
+});
+export function setupError(message: string) {
+  return Object.assign(new Error(message), { isWorkspaceSetupError: true });
 }
-async function assertAdmin(client, userId) {
+async function assertAdmin(
+  client: Prisma.TransactionClient,
+  userId: number | null
+) {
   if (!userId) return; // Authenticated single-user mode has no user record.
   const user = await client.users.findUnique({
     where: { id: userId },
     select: { role: true },
   });
   if (user?.role !== "admin") {
-    const error = fail("只有管理员可以修改全局分组。");
-    error.statusCode = 403;
-    throw error;
+    const error = setupError("只有管理员可以修改全局分组。");
+    throw Object.assign(error, { statusCode: 403 });
   }
 }
-async function read(client = prisma) {
+async function read(client: Prisma.TransactionClient = prisma) {
   const record = await client.system_settings.findUnique({
     where: { label: LABEL },
   });
-  return { record, groups: record ? JSON.parse(record.value) : empty() };
+  const groups: GroupSettings = record
+    ? JSON.parse(record.value ?? "null")
+    : empty();
+  return { record, groups };
 }
-async function write(client, record, groups) {
-  const { validate, empty: emptyPreferences } = require("./sidebarPreferences");
+async function write(
+  client: Prisma.TransactionClient,
+  record: system_settings | null,
+  groups: GroupSettings
+) {
   validate({ ...emptyPreferences(), groups });
   if (record) {
     const result = await client.system_settings.updateMany({
       where: { label: LABEL, value: record.value },
       data: { value: JSON.stringify(groups), lastUpdatedAt: new Date() },
     });
-    if (!result.count) throw fail("全局分组正在更新，请重试。");
+    if (!result.count) throw setupError("全局分组正在更新，请重试。");
   } else
     await client.system_settings.create({
       data: { label: LABEL, value: JSON.stringify(groups) },
     });
 }
-function add(groups, name, scope) {
+function add(groups: GroupSettings, name: string, scope: string) {
   if (
     typeof name !== "string" ||
     !name.trim() ||
     name.trim().length > 40 ||
     !["private", "public"].includes(scope)
   )
-    throw fail("分组名称或分类无效。");
+    throw setupError("分组名称或分类无效。");
   name = name.trim();
   if (
     groups.groups.some(
@@ -56,12 +84,12 @@ function add(groups, name, scope) {
         g.name.toLocaleLowerCase() === name.toLocaleLowerCase()
     )
   )
-    throw fail("已有同名全局分组，请选择已有分组。");
-  const group = { id: `group-${uuidv4()}`, name, scope };
+    throw setupError("已有同名全局分组，请选择已有分组。");
+  const group = { id: `group-${randomUUID()}`, name, scope };
   groups.groups.push(group);
   return group;
 }
-async function change(userId, operation) {
+async function change(userId: number | null, operation: Operation) {
   return prisma.$transaction(async (tx) => {
     await assertAdmin(tx, userId);
     const { record, groups } = await read(tx);
@@ -130,13 +158,14 @@ async function change(userId, operation) {
         }
         // The initiating admin should see the move immediately. Preserve other
         // users' choices, and any unrelated personal placement by this admin.
-        const { SidebarPreferences } = require("./sidebarPreferences");
         const label = SidebarPreferences.label(userId);
         const personalRecord = await tx.system_settings.findUnique({
           where: { label },
         });
         if (personalRecord) {
-          const personal = JSON.parse(personalRecord.value);
+          const personal: Preferences = JSON.parse(
+            personalRecord.value ?? "null"
+          );
           for (const id of uniqueIds)
             if (personal.groups.assignments[id] === group.id)
               delete personal.groups.assignments[id];
@@ -149,7 +178,7 @@ async function change(userId, operation) {
               lastUpdatedAt: new Date(),
             },
           });
-          if (!result.count) throw fail("分组正在更新，请重试。");
+          if (!result.count) throw setupError("分组正在更新，请重试。");
         }
       } else if (operation.action === "delete") {
         groups.groups = groups.groups.filter((g) => g.id !== group.id);
@@ -160,6 +189,4 @@ async function change(userId, operation) {
   });
 }
 
-module.exports = {
-  GlobalWorkspaceGroups: { read, write, add, change, assertAdmin },
-};
+export const GlobalWorkspaceGroups = { read, write, add, change, assertAdmin };

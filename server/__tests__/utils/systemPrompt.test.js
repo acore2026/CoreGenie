@@ -7,14 +7,14 @@ jest.mock("../../models/systemSettings", () => ({
     getValueOrFallback: jest.fn(),
   },
 }));
-jest.mock("../../models/systemPromptVariables", () => ({
+jest.mock("../../models/systemPromptVariables.ts", () => ({
   SystemPromptVariables: {
     expandSystemPromptVariables: jest.fn(),
   },
 }));
 
 const { SystemSettings } = require("../../models/systemSettings");
-const { SystemPromptVariables } = require("../../models/systemPromptVariables");
+const { SystemPromptVariables } = require("../../models/systemPromptVariables.ts");
 const { composeSystemPrompt } = require("../../utils/systemPrompt");
 const {
   deleteWorkspaceFilesystemRoot,
