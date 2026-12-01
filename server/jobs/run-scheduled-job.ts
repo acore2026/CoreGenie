@@ -1,16 +1,19 @@
-const { log, conclude } = require("./helpers/index.js");
-const {
+import { errorMessage } from "../utils/errors/message.ts";
+import { z } from "zod";
+import { log, conclude } from "./helpers/index.ts";
+import {
   SCHEDULED_JOB_TIMEOUT_MS,
   sendWebPushNotification,
-} = require("./helpers/scheduled-job-helper.js");
-const { ScheduledJob } = require("../models/scheduledJob.ts");
-const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
-const { Workspace } = require("../models/workspace.ts");
-const { runAgentToCompletion } = require("../agent-system/service.js");
+} from "./helpers/scheduled-job-helper.ts";
+import { ScheduledJob } from "../models/scheduledJob.ts";
+import { ScheduledJobRun } from "../models/scheduledJobRun.ts";
+import { Workspace } from "../models/workspace.ts";
+import { runAgentToCompletion } from "../agent-system/service.js";
 
 /** Status of the scheduled job run @type {'success' | 'failed' | 'timed_out' | 'not_found' | 'killed' | undefined} */
-let status;
-let runId = null;
+let status:
+  "success" | "failed" | "timed_out" | "not_found" | "killed" | undefined;
+let runId: number | null = null;
 
 process.on("SIGTERM", async () => {
   status = "killed";
@@ -20,9 +23,20 @@ process.on("SIGTERM", async () => {
 });
 
 process.on("message", async (payload) => {
-  const { jobId, runId: payloadRunId } = payload;
+  const parsed = z
+    .object({
+      jobId: z.number().int().positive(),
+      runId: z.number().int().positive(),
+    })
+    .safeParse(payload);
+  if (!parsed.success) {
+    log("Invalid scheduled job message");
+    conclude();
+    return;
+  }
+  const { jobId, runId: payloadRunId } = parsed.data;
   runId = payloadRunId;
-  let errorMessage = null;
+  let failureMessage: string | null = null;
 
   // The run row was created by the parent process (BackgroundService) in
   // status `queued` (it may have been waiting in p-queue). The worker
@@ -79,7 +93,7 @@ process.on("message", async (payload) => {
       },
       { timeoutMs: SCHEDULED_JOB_TIMEOUT_MS }
     ).catch((error) => {
-      if (error.message === "Agent run timed out.")
+      if (errorMessage(error) === "Agent run timed out.")
         throw new Error("SCHEDULED_JOB_TIMEOUT");
       throw error;
     });
@@ -110,13 +124,13 @@ process.on("message", async (payload) => {
     log(`Scheduled job "${job.name}" completed in ${duration}ms)`);
     await sendWebPushNotification(job, runId, result.textResponse, log);
   } catch (error) {
-    if (error.message === "SCHEDULED_JOB_TIMEOUT") {
+    if (errorMessage(error) === "SCHEDULED_JOB_TIMEOUT") {
       status = "timed_out";
       log("Scheduled job timed out");
     } else {
       status = "failed";
-      log(`Scheduled job error: ${error.message}`);
-      errorMessage = error.message;
+      log(`Scheduled job error: ${errorMessage(error)}`);
+      failureMessage = errorMessage(error);
     }
   } finally {
     switch (status) {
@@ -127,7 +141,7 @@ process.on("message", async (payload) => {
         await ScheduledJobRun.timeout(runId);
         break;
       case "failed":
-        await ScheduledJobRun.fail(runId, { error: errorMessage });
+        await ScheduledJobRun.fail(runId, { error: failureMessage });
         break;
       default: // Do nothing by default (success, killed, other)
         break;

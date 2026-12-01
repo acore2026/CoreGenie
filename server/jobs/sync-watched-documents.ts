@@ -1,10 +1,12 @@
-const { Document } = require("../models/documents.ts");
-const { DocumentSyncQueue } = require("../models/documentSyncQueue.ts");
-const { CollectorApi } = require("../utils/collectorApi/index.ts");
-const { fileData } = require("../utils/files/index.ts");
-const { log, conclude, updateSourceDocument } = require("./helpers/index.js");
-const { getVectorDbClass } = require("../utils/helpers/index.ts");
-const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
+import { errorMessage } from "../utils/errors/message.ts";
+import prisma from "../utils/prisma/index.ts";
+import { Document } from "../models/documents.ts";
+import { DocumentSyncQueue } from "../models/documentSyncQueue.ts";
+import { CollectorApi } from "../utils/collectorApi/index.ts";
+import { fileData } from "../utils/files/index.ts";
+import { log, conclude, updateSourceDocument } from "./helpers/index.ts";
+import { getVectorDbClass } from "../utils/helpers/index.ts";
+import { DocumentSyncRun } from "../models/documentSyncRun.ts";
 
 (async () => {
   try {
@@ -26,11 +28,19 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
     for (const queue of queuesToProcess) {
       let newContent = null;
       const document = queue.workspaceDoc;
+      if (!document) {
+        await DocumentSyncQueue.delete({ id: queue.id });
+        continue;
+      }
       const workspace = document.workspace;
       const { metadata, type, source } =
         Document.parseDocumentTypeAndSource(document);
 
-      if (!metadata || !DocumentSyncQueue.validFileTypes.includes(type)) {
+      if (
+        !metadata ||
+        !type ||
+        !DocumentSyncQueue.validFileTypes.includes(type)
+      ) {
         // Document is either broken, invalid, or not supported so drop it from future queues.
         log(
           `Document ${document.filename} has no metadata, is broken, or invalid and has been removed from all future runs.`
@@ -42,25 +52,33 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
       if (type === "link") {
         const response = await collector.forwardExtensionRequest({
           endpoint: "/ext/resync-source-document",
-          method: "POST",
           body: JSON.stringify({
             type,
             options: { link: source },
           }),
         });
-        newContent = response?.content;
+        newContent =
+          response &&
+          "content" in response &&
+          typeof response.content === "string"
+            ? response.content
+            : null;
       }
 
       if (type === "github") {
         const response = await collector.forwardExtensionRequest({
           endpoint: "/ext/resync-source-document",
-          method: "POST",
           body: JSON.stringify({
             type,
             options: { chunkSource: metadata.chunkSource },
           }),
         });
-        newContent = response?.content;
+        newContent =
+          response &&
+          "content" in response &&
+          typeof response.content === "string"
+            ? response.content
+            : null;
       }
 
       if (!newContent) {
@@ -126,7 +144,7 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
         workspace.slug,
         document.docId
       );
-      await vectorDatabase.addDocumentToNamespace(
+      const added = await vectorDatabase.addDocumentToNamespace(
         workspace.slug,
         {
           ...currentDocumentData,
@@ -136,6 +154,8 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
         document.docpath,
         true
       );
+      if (!added.vectorized)
+        throw new Error(added.error || "Vector update failed");
       updateSourceDocument(document.docpath, {
         ...currentDocumentData,
         pageContent: newContent,
@@ -149,15 +169,10 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
 
       // Now we can bloom the results to all matching documents in all other workspaces
       const workspacesModified = [workspace.slug];
-      const moreReferences = await Document.where(
-        {
-          id: { not: document.id },
-          filename: document.filename,
-        },
-        null,
-        null,
-        { workspace: true }
-      );
+      const moreReferences = await prisma.workspace_documents.findMany({
+        where: { id: { not: document.id }, filename: document.filename },
+        include: { workspace: true },
+      });
 
       if (moreReferences.length !== 0) {
         log(
@@ -171,7 +186,7 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
             additionalWorkspace.slug,
             additionalDocumentRef.docId
           );
-          await vectorDatabase.addDocumentToNamespace(
+          const added = await vectorDatabase.addDocumentToNamespace(
             additionalWorkspace.slug,
             {
               ...currentDocumentData,
@@ -180,6 +195,8 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
             },
             additionalDocumentRef.docpath
           );
+          if (!added.vectorized)
+            throw new Error(added.error || "Vector update failed");
           log(
             `Workspace "${additionalWorkspace.name}" vectors for ${source} was also updated with the new content from cache.`
           );
@@ -202,7 +219,7 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.ts");
     }
   } catch (e) {
     console.error(e);
-    log(`errored with ${e.message}`);
+    log(`errored with ${errorMessage(e)}`);
   } finally {
     conclude();
   }

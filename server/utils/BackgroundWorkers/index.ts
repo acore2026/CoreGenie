@@ -1,5 +1,5 @@
 import path from "node:path";
-import { serverCodeRoot } from "../paths.mts";
+import { serverCodeRoot, serverRoot } from "../paths.mts";
 import { randomUUID } from "node:crypto";
 import type { ChildProcess } from "node:child_process";
 import type { scheduled_jobs } from "@prisma/client";
@@ -31,6 +31,7 @@ export class BackgroundService {
   static _instance: BackgroundService | null = null;
   documentSyncEnabled = false;
   memoryExtractionEnabled = false;
+  readonly jobExtension = serverCodeRoot === serverRoot ? "ts" : "js";
   #root = path.join(serverCodeRoot, "jobs");
   #scheduledJobTimers = new Map<number, { clear(): void }>();
   #scheduledJobQueue = new PQueue({
@@ -149,6 +150,8 @@ export class BackgroundService {
     this.bree = new Bree({
       logger: this.#makeBreeLogger(),
       root: this.#root,
+      defaultExtension: this.jobExtension,
+      acceptedExtensions: [`.${this.jobExtension}`],
       jobs: jobsToRun,
       errorHandler: this.onError.bind(this),
       workerMessageHandler: this.onWorkerMessageHandler.bind(this),
@@ -474,7 +477,10 @@ export class BackgroundService {
    * @returns {Promise<void>}
    */
   async #runScheduledJobWorker(jobId: number, runId: number) {
-    const scriptPath = path.resolve(this.jobsRoot, "run-scheduled-job.js");
+    const scriptPath = path.resolve(
+      this.jobsRoot,
+      `run-scheduled-job.${this.jobExtension}`
+    );
     const { worker, jobId: workerId } = await this.spawnWorker(scriptPath);
 
     const active =

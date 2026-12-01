@@ -122,7 +122,10 @@ async function embedFiles(
 
   const { BackgroundService } = await import("./BackgroundWorkers/index.ts");
   const bg = new BackgroundService();
-  const scriptPath = path.resolve(bg.jobsRoot, "embedding-worker.js");
+  const scriptPath = path.resolve(
+    bg.jobsRoot,
+    `embedding-worker.${bg.jobExtension}`
+  );
   const { worker, jobId } = await bg.spawnWorker(scriptPath);
 
   runningWorkers.set(slug, { worker, jobId });

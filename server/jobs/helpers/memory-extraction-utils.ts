@@ -1,9 +1,13 @@
-const { WorkspaceChats } = require("../../models/workspaceChats.ts");
-const { safeJsonParse } = require("../../utils/http/index.ts");
-const { getBaseLLMProviderModel } = require("../../utils/helpers/index.ts");
-const { createChatModel } = require("../../resources/models.ts");
-const { z } = require("zod");
-const truncate = require("truncate");
+import type { workspaces, workspace_chats } from "@prisma/client";
+import { parseJsonObject } from "../../utils/http/jsonObject.ts";
+type ModelPrompt = { provider: string; model: string; userMessage: string };
+type Candidate = { content: string; confidence: string; reasoning: string };
+type MemoryEntry = { id: number; content: string };
+import { WorkspaceChats } from "../../models/workspaceChats.ts";
+import { getBaseLLMProviderModel } from "../../utils/helpers/index.ts";
+import { createChatModel } from "../../resources/models.ts";
+import { z } from "zod";
+import truncate from "truncate";
 
 // Cap per-group chat review so a long-dormant user can't trigger a 500-chat summarization.
 const CHATS_PER_RUN_LIMIT = 20;
@@ -66,12 +70,12 @@ When finished you MUST call the save-memories tool. An empty list is correct if 
  * @param {object[]} chats
  * @returns {Map<string, object[]>}
  */
-function groupByUserWorkspace(chats) {
-  const groups = new Map();
+function groupByUserWorkspace(chats: workspace_chats[]) {
+  const groups = new Map<string, workspace_chats[]>();
   for (const chat of chats) {
     const key = `${chat.user_id}:${chat.workspaceId}`;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(chat);
+    groups.get(key)?.push(chat);
   }
   return groups;
 }
@@ -81,7 +85,7 @@ function groupByUserWorkspace(chats) {
  * Drop chats that died mid-stream / are pending, then reverse to chronological order.
  * @returns {Promise<object[]>}
  */
-async function loadLatestChats(userId, workspaceId) {
+async function loadLatestChats(userId: number | null, workspaceId: number) {
   const latest = await WorkspaceChats.where(
     { user_id: userId, workspaceId, include: true },
     CHATS_PER_RUN_LIMIT,
@@ -89,7 +93,7 @@ async function loadLatestChats(userId, workspaceId) {
   );
   return latest
     .filter((c) => {
-      const parsed = safeJsonParse(c.response);
+      const parsed = parseJsonObject(c.response);
       return typeof parsed?.text === "string" && parsed.text.length > 0;
     })
     .reverse();
@@ -99,32 +103,38 @@ async function loadLatestChats(userId, workspaceId) {
  * Pick a provider/model: workspace chat → workspace agent → system default.
  * @returns {{provider: string, model: string}|null}
  */
-function resolveLLM(workspace) {
+function resolveLLM(workspace: workspaces) {
   if (
-    ["openai", "generic-openai"].includes(workspace.chatProvider) &&
+    ["openai", "generic-openai"].includes(workspace.chatProvider || "") &&
     workspace.chatModel
   )
-    return { provider: workspace.chatProvider, model: workspace.chatModel };
+    return {
+      provider: workspace.chatProvider || "openai",
+      model: workspace.chatModel,
+    };
   if (
-    ["openai", "generic-openai"].includes(workspace.agentProvider) &&
+    ["openai", "generic-openai"].includes(workspace.agentProvider || "") &&
     workspace.agentModel
   )
-    return { provider: workspace.agentProvider, model: workspace.agentModel };
+    return {
+      provider: workspace.agentProvider || "openai",
+      model: workspace.agentModel,
+    };
   const provider = process.env.LLM_PROVIDER;
   const model = provider ? getBaseLLMProviderModel({ provider }) : null;
-  if (["openai", "generic-openai"].includes(provider) && model)
+  if (provider && ["openai", "generic-openai"].includes(provider) && model)
     return { provider, model };
   return null;
 }
 
 // ── Phase 1: Observer ────────────────────────────────────────────────
 
-function buildObserverUserMessage(chats) {
+function buildObserverUserMessage(chats: workspace_chats[]) {
   const formattedChats = chats
     .map((chat) => {
       const lines = [`User: ${truncate(chat.prompt, MAX_CHARS_PER_MESSAGE)}`];
-      const parsed = safeJsonParse(chat.response);
-      if (parsed?.text)
+      const parsed = parseJsonObject(chat.response);
+      if (typeof parsed.text === "string" && parsed.text)
         lines.push(
           `Assistant: ${truncate(parsed.text, MAX_CHARS_PER_MESSAGE)}`
         );
@@ -140,7 +150,7 @@ function buildObserverUserMessage(chats) {
  * Returns {candidates, rawText} where candidates is an array or null,
  * and rawText is whatever the model said (for debugging when the tool isn't called).
  */
-async function runObserver({ provider, model, userMessage }) {
+async function runObserver({ provider, model, userMessage }: ModelPrompt) {
   const schema = z.object({
     observations: z
       .array(
@@ -167,17 +177,17 @@ async function runObserver({ provider, model, userMessage }) {
 // ── Phase 2: Reflector ───────────────────────────────────────────────
 
 function buildReflectorUserMessage(
-  candidates,
-  workspaceMemories,
-  globalMemories,
-  globalSlots
+  candidates: Candidate[],
+  workspaceMemories: MemoryEntry[],
+  globalMemories: MemoryEntry[],
+  globalSlots: number
 ) {
-  const formatMemoryList = (memories) => {
+  const formatMemoryList = (memories: MemoryEntry[]) => {
     if (memories.length === 0) return "None.";
     return memories.map((m) => `- [ID: ${m.id}] ${m.content}`).join("\n");
   };
 
-  const formatCandidates = (obs) =>
+  const formatCandidates = (obs: Candidate[]) =>
     obs
       .map(
         (o, i) =>
@@ -209,7 +219,7 @@ function buildReflectorUserMessage(
  * candidates against existing memories.
  * Returns {memories, rawText} where memories is an array or null.
  */
-async function runReflector({ provider, model, userMessage }) {
+async function runReflector({ provider, model, userMessage }: ModelPrompt) {
   const schema = z.object({
     memories: z
       .array(
@@ -233,12 +243,15 @@ async function runReflector({ provider, model, userMessage }) {
       { role: "user", content: userMessage },
     ]);
   return {
-    memories: result.memories.filter((memory) => memory.action !== "skip"),
+    memories: result.memories.filter(
+      (memory): memory is typeof memory & { action: "update" | "create" } =>
+        memory.action !== "skip"
+    ),
     rawText: "",
   };
 }
 
-module.exports = {
+export {
   groupByUserWorkspace,
   loadLatestChats,
   resolveLLM,

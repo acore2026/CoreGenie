@@ -1,10 +1,12 @@
-const { log, conclude } = require("./helpers/index.js");
-const { SystemSettings } = require("../models/systemSettings.ts");
-const { Memory } = require("../models/memory.ts");
-const { WorkspaceChats } = require("../models/workspaceChats.ts");
-const { Workspace } = require("../models/workspace.ts");
-const truncate = require("truncate");
-const {
+import { errorMessage } from "../utils/errors/message.ts";
+import type { workspace_chats } from "@prisma/client";
+import { log, conclude } from "./helpers/index.ts";
+import { SystemSettings } from "../models/systemSettings.ts";
+import { Memory } from "../models/memory.ts";
+import { WorkspaceChats } from "../models/workspaceChats.ts";
+import { Workspace } from "../models/workspace.ts";
+import truncate from "truncate";
+import {
   groupByUserWorkspace,
   loadLatestChats,
   resolveLLM,
@@ -12,7 +14,7 @@ const {
   runObserver,
   buildReflectorUserMessage,
   runReflector,
-} = require("./helpers/memory-extraction-utils.js");
+} from "./helpers/memory-extraction-utils.ts";
 
 // 20 minutes default; 0 disables the idle check.
 const IDLE_THRESHOLD_MS = Number(
@@ -49,7 +51,7 @@ const MIN_CHATS_TO_PROCESS = 5;
     log("Memory extraction complete.");
   } catch (e) {
     console.error(e);
-    log(`errored with ${e.message}`);
+    log(`errored with ${errorMessage(e)}`);
   } finally {
     conclude();
   }
@@ -62,7 +64,7 @@ const MIN_CHATS_TO_PROCESS = 5;
  * Then apply the final memories and mark all chats as processed.
  * @param {object[]} groupChats - chats for this group, sorted asc.
  */
-async function processGroup(groupChats) {
+async function processGroup(groupChats: workspace_chats[]) {
   const { user_id: userId, workspaceId } = groupChats[0];
   const tag = `user ${userId}, workspace ${workspaceId}`;
 
@@ -176,7 +178,7 @@ async function processGroup(groupChats) {
       `Applied ${result.workspaceCount} workspace + ${result.globalCount} global + ${result.updatedCount} updated memories for ${tag} in "${workspace.name}". Reviewed ${chats.length} chat(s).`
     );
   } catch (error) {
-    log(`Error processing ${tag}: ${error.message}`);
+    log(`Error processing ${tag}: ${errorMessage(error)}`);
   } finally {
     await WorkspaceChats.markMemoryProcessed(unprocessedIds);
   }
@@ -186,7 +188,7 @@ async function processGroup(groupChats) {
  * True if the user has chatted too recently for extraction to be safe.
  * Chats are sorted asc, so the last element is the most recent.
  */
-function isGroupActive(groupChats) {
+function isGroupActive(groupChats: workspace_chats[]) {
   const last = groupChats[groupChats.length - 1];
   return Date.now() - new Date(last.createdAt).getTime() < IDLE_THRESHOLD_MS;
 }

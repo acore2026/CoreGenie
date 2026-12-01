@@ -21,6 +21,11 @@
   "include": [
     "contracts/**/*.mts",
     "contracts/**/*.ts",
+    "resources/**/*.ts",
+    "agent-skills/**/*.ts",
+    "config-sync/**/*.ts",
+    "jobs/**/*.ts",
+    "middleware/**/*.ts",
     "services/**/*.ts",
     "services/**/*.mts",
     "agent-system/**/*.ts",

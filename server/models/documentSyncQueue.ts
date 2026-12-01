@@ -227,23 +227,10 @@ const DocumentSyncQueue = {
    * })[]}>}
    */
   staleDocumentQueues: async function () {
-    const queues = await this.where(
-      {
-        nextSyncAt: {
-          lte: new Date().toISOString(),
-        },
-      },
-      null,
-      null,
-      {
-        workspaceDoc: {
-          include: {
-            workspace: true,
-          },
-        },
-      }
-    );
-    return queues;
+    return prisma.document_sync_queues.findMany({
+      where: { nextSyncAt: { lte: new Date() } },
+      include: { workspaceDoc: { include: { workspace: true } } },
+    });
   },
 
   saveRun: async function (

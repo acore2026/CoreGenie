@@ -1,3 +1,5 @@
+import { errorMessage } from "../utils/errors/message.ts";
+import { z } from "zod";
 /**
  * Embedding Worker
  *
@@ -20,28 +22,28 @@
  *   { type: "all_complete", workspaceSlug, embedded, failed }
  */
 
-const { v4: uuidv4 } = require("uuid");
-const prisma = require("../utils/prisma/index.ts").default;
-const { getVectorDbClass } = require("../utils/helpers/index.ts");
-const { fileData } = require("../utils/files/index.ts");
+import { randomUUID as uuidv4 } from "node:crypto";
+import prisma from "../utils/prisma/index.ts";
+import { getVectorDbClass } from "../utils/helpers/index.ts";
+import { fileData } from "../utils/files/index.ts";
 
-const queue = [];
-const cancelled = new Set();
+const queue: string[] = [];
+const cancelled = new Set<string>();
 let processing = false;
-let workspaceSlug = null;
-let workspaceId = null;
-let userId = null;
+let workspaceSlug = "";
+let workspaceId: number | null = null;
+let userId: number | null = null;
 
-function emit(event) {
+function emit(event: Record<string, unknown>) {
   try {
-    process.send({ ...event, silent: true });
+    process.send?.({ ...event, silent: true });
   } catch {
     // Parent may have disconnected
   }
 }
 
 async function processQueue() {
-  if (processing || queue.length === 0) return;
+  if (workspaceId === null || processing || queue.length === 0) return;
   processing = true;
 
   const VectorDb = getVectorDbClass();
@@ -88,7 +90,7 @@ async function processQueue() {
     const { pageContent: _pageContent, ...metadata } = data;
     const newDoc = {
       docId,
-      filename: filePath.split(/[/\\]/).pop(),
+      filename: filePath.split(/[/\\]/).pop() || filePath,
       docpath: filePath,
       workspaceId,
       metadata: JSON.stringify(metadata),
@@ -128,11 +130,12 @@ async function processQueue() {
         ...docProgress,
       });
     } catch (err) {
-      console.error(err.message);
+      failedToEmbed.push(filePath);
+      console.error(errorMessage(err));
       emit({
         type: "doc_failed",
         ...docProgress,
-        error: "Failed to save document record",
+        error: errorMessage(err),
       });
     }
   }
@@ -158,13 +161,26 @@ async function processQueue() {
   process.exit(0);
 }
 
-process.on("message", async (msg) => {
-  if (!msg || !msg.type) return;
+const messageSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("embed"),
+    workspaceSlug: z.string(),
+    workspaceId: z.number().int().positive(),
+    files: z.array(z.string()),
+    userId: z.number().nullable().optional(),
+  }),
+  z.object({ type: z.literal("add_files"), files: z.array(z.string()) }),
+  z.object({ type: z.literal("remove_file"), filename: z.string() }),
+]);
+process.on("message", (input) => {
+  const parsed = messageSchema.safeParse(input);
+  if (!parsed.success) return;
+  const msg = parsed.data;
 
   if (msg.type === "embed") {
     workspaceSlug = msg.workspaceSlug;
     workspaceId = msg.workspaceId;
-    userId = msg.userId;
+    userId = msg.userId ?? null;
     queue.push(...msg.files);
     processQueue().catch((err) => {
       console.error("[embedding-worker] Fatal error:", err);
