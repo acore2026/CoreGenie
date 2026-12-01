@@ -13,7 +13,8 @@ on:
       - "pnpm-workspace.yaml"
       - "pnpm-lock.yaml"
       - ".github/workflows/run-tests.yaml"
-      - "jest.config.cjs"
+      - "evals/agent/**"
+      - "scripts/**"
       - "packages/**"
       - "server/**"
       - "collector/**"
@@ -40,11 +41,14 @@ jobs:
         env:
           SHARP_IGNORE_GLOBAL_LIBVIPS: "true"
 
+      - name: Check downloadable deployment helper
+        run: node scripts/build-deployment-helper.ts --check
+
       - name: Generate Prisma Client
         run: pnpm setup:envs && pnpm prisma:generate
 
       - name: Run test suites
-        run: pnpm test
+        run: pnpm test:contracts && pnpm test:collector && pnpm test:server
 
       - name: Fail job on error
         if: failure()

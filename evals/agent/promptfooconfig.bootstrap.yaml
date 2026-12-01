@@ -5,17 +5,17 @@ prompts:
     raw: "{{prompt}}"
 
 providers:
-  - id: file://providers/anythingllm-agent.js
+  - id: file://providers/anythingllm-agent.ts
     label: CoreGenie live Agent
 
 defaultTest:
   options:
     provider:
-      id: file://providers/current-model-judge.js
+      id: file://providers/current-model-judge.ts
       label: Current production model
   assert:
     - type: javascript
-      value: file://assertions/runtime.js
+      value: file://assertions/runtime.ts
       metric: runtime-contract
       config:
         checks:
@@ -32,7 +32,7 @@ tests:
       setup: {}
     assert:
       - type: javascript
-        value: file://assertions/runtime.js
+        value: file://assertions/runtime.ts
         metric: direct-answer
         config:
           checks: [direct]
@@ -51,7 +51,7 @@ tests:
         rerunPrompt: 只回答 plan-rerun-ok，不要调用工具。
     assert:
       - type: javascript
-        value: file://assertions/runtime.js
+        value: file://assertions/runtime.ts
         metric: skill-before-plan
         config:
           checks: [skillPreplan, noSkillTask]
@@ -80,7 +80,7 @@ tests:
               - [Status, Company proposal]
     assert:
       - type: javascript
-        value: file://assertions/runtime.js
+        value: file://assertions/runtime.ts
         metric: worker-delegation
         config:
           checks: [workerTools, portablePaths]
@@ -103,7 +103,7 @@ tests:
               - "Meeting result: Not agreed."
     assert:
       - type: javascript
-        value: file://assertions/runtime.js
+        value: file://assertions/runtime.ts
         metric: write-contract
         config:
           checks: [writeIntent, artifacts, portablePaths]
@@ -126,7 +126,7 @@ tests:
               - "Proposal: UE AI Agent registration over NAS."
     assert:
       - type: javascript
-        value: file://assertions/runtime.js
+        value: file://assertions/runtime.ts
         metric: subagent-skill-propagation
         config:
           checks: [skillPreplan, subagentSkills]
@@ -143,7 +143,7 @@ tests:
         timeoutMs: 3600000
     assert:
       - type: javascript
-        value: file://assertions/runtime.js
+        value: file://assertions/runtime.ts
         metric: cancellation-recovery
         config:
           checks: [cancelRerun]
@@ -161,7 +161,7 @@ tests:
             destination: rag
     assert:
       - type: javascript
-        value: file://assertions/runtime.js
+        value: file://assertions/runtime.ts
         metric: rag-source-selection
         config:
           checks: [rag]
@@ -242,7 +242,7 @@ tests:
               - [AI Agent Register Response, Network to UE]
     assert:
       - type: javascript
-        value: file://assertions/runtime.js
+        value: file://assertions/runtime.ts
         metric: docx-artifacts
         config:
           checks: [skillPreplan, writeIntent, artifacts, portablePaths]
@@ -257,7 +257,7 @@ tests:
         timeoutMs: 3600000
     assert:
       - type: javascript
-        value: file://assertions/runtime.js
+        value: file://assertions/runtime.ts
         metric: official-source-download
         config:
           checks:

@@ -411,7 +411,7 @@ import_offline_global_data() {
     --env STORAGE_DIR=/app/server/storage \
     --entrypoint /bin/bash \
     "$ANYTHINGLLM_IMAGE" \
-    -lc 'cd /app/server && node scripts/postgres/prepare-schema.js && npx prisma generate --schema=./prisma-postgresql/schema.prisma && npx prisma migrate deploy --schema=./prisma-postgresql/schema.prisma && node scripts/offline/global-data.js import --package /offline --storage-root /app/server/storage'
+    -lc 'cd /app/server && ./node_modules/.bin/prisma migrate deploy --schema=./prisma/schema.prisma && node dist/scripts/offline/global-data.js import --package /offline --storage-root /app/server/storage'
 }
 
 import_offline_global_data
@@ -681,7 +681,7 @@ start_promptfoo() {
     --env "PROMPTFOO_SECRET_FILE=$promptfoo_secret_container_path" \
     --env "PROMPTFOO_ANYTHINGLLM_BASE_URL=http://host.docker.internal:${HOST_PORT}/api" \
     "$CONTAINER_NAME" \
-    node /app/server/scripts/ensurePromptfooApiKey.js >/dev/null
+    node /app/server/dist/scripts/ensurePromptfooApiKey.js >/dev/null
 
   if [[ "$PROMPTFOO_REBUILD" == "true" ]] || \
     ! docker image inspect "$PROMPTFOO_IMAGE" >/dev/null 2>&1; then

@@ -38,7 +38,7 @@ Options:
 The source service must be stopped before export so the global database and
 LanceDB snapshot are consistent. The package includes no Workspace rows.
 
-The application image must contain server/scripts/offline/global-data.js;
+The application image must contain server/dist/scripts/offline/global-data.js;
 images built before that script existed cannot run the import step and are
 rebuilt unless --skip-build is given.
 EOF
@@ -137,7 +137,7 @@ else
   # The import step runs inside the application image, so the image must
   # contain the offline scripts. Older images predate them.
   if ! docker run --rm --entrypoint /bin/sh "$APP_IMAGE" -c \
-    'test -f /app/server/scripts/offline/global-data.js' >/dev/null 2>&1; then
+    'test -f /app/server/dist/scripts/offline/global-data.js' >/dev/null 2>&1; then
     if [[ "$SKIP_BUILD" == "true" ]]; then
       echo "Error: application image '$APP_IMAGE' has no offline import script." >&2
       echo "Rebuild it without --skip-build." >&2
@@ -162,11 +162,11 @@ fi
 mkdir -p "$STAGING_DIR/images"
 echo "Exporting global data from '$SOURCE_STORAGE'..."
 if [[ "${DATABASE_PROVIDER:-postgresql}" == "postgres" || "${DATABASE_PROVIDER:-postgresql}" == "postgresql" ]]; then
-  (cd "$SCRIPT_DIR/server" && node scripts/postgres/prepare-schema.js && npx prisma generate --schema=./prisma-postgresql/schema.prisma)
+  (cd "$SCRIPT_DIR/server" && ./node_modules/.bin/prisma generate --schema=./prisma/schema.prisma)
 fi
 STORAGE_DIR="$SOURCE_STORAGE" \
 DATABASE_PROVIDER="${DATABASE_PROVIDER:-postgresql}" \
-node "$SCRIPT_DIR/server/scripts/offline/global-data.js" \
+node "$SCRIPT_DIR/server/scripts/offline/global-data.ts" \
   export --output "$STAGING_DIR/global-data"
 
 echo "Saving Docker images..."

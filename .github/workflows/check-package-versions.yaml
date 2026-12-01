@@ -27,10 +27,10 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Run verifyPackageVersions.mjs script
+      - name: Run verifyPackageVersions.ts script
         run: |
           cd extras/scripts
-          node verifyPackageVersions.mjs
+          node verifyPackageVersions.ts
 
       - name: Fail job on error
         if: failure()

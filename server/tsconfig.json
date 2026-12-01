@@ -1,7 +1,9 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022"],
+    "lib": [
+      "ES2022"
+    ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "noEmit": true,
@@ -11,17 +13,27 @@
     "resolveJsonModule": true,
     "baseUrl": ".",
     "paths": {
-      "@coregenie/collector": ["../collector/service.ts"],
-      "@coregenie/contracts": ["../packages/contracts/src/index.mts"],
-      "@coregenie/contracts/*": ["../packages/contracts/src/*"],
-      "zod": ["./node_modules/zod"]
+      "@coregenie/collector": [
+        "../collector/service.ts"
+      ],
+      "@coregenie/contracts": [
+        "../packages/contracts/src/index.mts"
+      ],
+      "@coregenie/contracts/*": [
+        "../packages/contracts/src/*"
+      ],
+      "zod": [
+        "./node_modules/zod"
+      ]
     }
   },
   "include": [
     "index.ts",
     "app.ts",
+    "vitest.config.ts",
     "swagger/**/*.ts",
     "prisma/seed.ts",
+    "scripts/**/*.ts",
     "contracts/**/*.mts",
     "contracts/**/*.ts",
     "resources/**/*.ts",
@@ -44,5 +56,9 @@
     "../collector/types/**/*.d.ts",
     "../packages/contracts/src/**/*.mts"
   ],
-  "exclude": ["node_modules", "storage", "public"]
+  "exclude": [
+    "node_modules",
+    "storage",
+    "public"
+  ]
 }

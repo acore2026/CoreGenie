@@ -36,7 +36,7 @@ LanceDB 的原生库和 Milvus 的检索库都要求 CPU 支持 AVX 指令集，
 
    ```bash
    STORAGE_DIR=/path/to/source/storage \
-   node scripts/offline/export-global-vectors.js --output /tmp/global-vectors.json
+   node scripts/offline/export-global-vectors.ts --output /tmp/global-vectors.json
    ```
 
    导出 JSON 的结构是 `{ "<命名空间>": { present, rows: [{ id, ...元数据, text, vector }] } }`。把文件复制进目标机的应用容器后，在容器内运行：
@@ -66,7 +66,7 @@ scripts/create-offline-package.sh \
 
 生成脚本会保存四类镜像 tar：应用镜像、`postgres:17-alpine`、Sandbox runner 和 Sandbox broker。目标服务器不需要执行 Docker build，也不需要访问镜像仓库。
 
-应用镜像必须包含 `server/scripts/offline/global-data.js`（导入步骤在镜像内执行）。生成脚本会检查这一点，发现旧镜像时会自动重新构建；加 `--skip-build` 时遇到旧镜像会直接报错。不需要 Sandbox 时加 `--skip-sandbox`，可以少打包两个镜像。
+应用镜像必须包含 `server/dist/scripts/offline/global-data.js`（导入步骤在镜像内执行）。生成脚本会检查这一点，发现旧镜像时会自动重新构建；加 `--skip-build` 时遇到旧镜像会直接报错。不需要 Sandbox 时加 `--skip-sandbox`，可以少打包两个镜像。
 
 如果源站当前使用 SQLite，先完成 PostgreSQL 切换，再生成离线包。现有切换步骤见 [PostgreSQL 迁移说明](./postgresql-migration.md)。
 

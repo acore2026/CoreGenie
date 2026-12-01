@@ -9,17 +9,17 @@
   "scripts": {
     "start": "vite --open",
     "dev": "cross-env NODE_ENV=development vite --debug --host=0.0.0.0",
-    "build": "pnpm typecheck && vite build && node scripts/postbuild.js",
-    "preview:local-tools": "node scripts/preview-local-tools.mjs",
-    "test:proposal-fill": "node --test scripts/tests/proposalFill.test.mjs",
-    "test:api-workflow": "node --test scripts/tests/apiWorkflow.test.mjs",
+    "build": "pnpm typecheck && vite build && node scripts/postbuild.ts",
+    "preview:local-tools": "node scripts/preview-local-tools.ts",
+    "test:proposal-fill": "vitest run scripts/tests/proposalFill.test.ts",
+    "test:api-workflow": "vitest run scripts/tests/apiWorkflow.test.ts",
     "test:network-auth": "vitest run src/utils/networkAuth.test.ts",
     "lint:check": "eslint src",
     "lint": "eslint --fix src",
     "preview": "vite preview",
     "typecheck": "tsc --project tsconfig.json",
     "typecheck:tools": "pnpm typecheck",
-    "test:agent-admin": "node --test scripts/tests/agentAdmin.test.mjs",
+    "test:agent-admin": "vitest run scripts/tests/agentAdmin.test.ts",
     "test:unit": "vitest run"
   },
   "dependencies": {

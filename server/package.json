@@ -16,7 +16,8 @@
     "lint:check": "eslint .",
     "typecheck": "node ../scripts/typecheck.ts server/tsconfig.json",
     "swagger": "tsx swagger/init.ts",
-    "build": "tsc --project tsconfig.build.json"
+    "build": "tsc --project tsconfig.build.json",
+    "test": "vitest run --config vitest.config.ts"
   },
   "prisma": {
     "seed": "node dist/prisma/seed.js"
@@ -144,7 +145,8 @@
     "prettier": "^3.0.3",
     "tsx": "^4.23.15",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.46.4"
+    "typescript-eslint": "8.46.4",
+    "vitest": "5.1.2"
   },
   "type": "module"
 }

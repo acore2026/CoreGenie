@@ -59,12 +59,8 @@ jobs:
           pnpm build
           test -s dist/_index.html && test -s dist/index.js && test -s dist/index.css
 
-      - name: Run frontend unit tests
-        run: pnpm test:frontend
+      - name: Install Chromium for browser regression tests
+        run: pnpm --dir frontend exec playwright install --with-deps chromium
 
-      - name: Run browser regression tests
-        working-directory: frontend
-        run: |
-          pnpm exec playwright install --with-deps chromium
-          pnpm test:proposal-fill
-          pnpm test:agent-admin
+      - name: Run frontend tests
+        run: pnpm test:frontend

@@ -19,7 +19,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "test": "pnpm test:contracts && pnpm test:frontend && pnpm test:collector && pnpm --filter @coregenie/collector build && NODE_OPTIONS=--experimental-vm-modules jest",
+    "test": "pnpm test:contracts && pnpm test:frontend && pnpm test:collector && pnpm test:server",
     "test:contracts": "pnpm --filter @coregenie/contracts test",
     "test:frontend": "pnpm --filter anything-llm-frontend test:unit",
     "typecheck": "node scripts/typecheck.ts",
@@ -34,17 +34,20 @@
     "prisma:migrate": "pnpm --filter anything-llm-server exec prisma migrate deploy",
     "prisma:seed": "pnpm --filter anything-llm-server exec prisma db seed",
     "prisma:setup": "pnpm prisma:generate && pnpm prisma:migrate && pnpm prisma:seed",
-    "offline:global:export": "cd server && node scripts/offline/global-data.js export",
-    "offline:global:import": "cd server && node scripts/offline/global-data.js import",
+    "offline:global:export": "tsx server/scripts/offline/global-data.ts export",
+    "offline:global:import": "tsx server/scripts/offline/global-data.ts import",
     "offline:package": "bash scripts/create-offline-package.sh",
     "prod:server": "pnpm --filter anything-llm-server start",
     "prod:frontend": "pnpm --filter anything-llm-frontend build",
-    "test:collector": "pnpm --filter @coregenie/collector test"
+    "test:collector": "pnpm --filter @coregenie/collector test",
+    "test:server": "pnpm --filter anything-llm-server test",
+    "build:deploy-helper": "tsx scripts/build-deployment-helper.ts"
   },
   "private": true,
   "devDependencies": {
+    "@types/node": "^24.19.4",
     "concurrently": "^9.1.2",
-    "jest": "^29.7.0",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }

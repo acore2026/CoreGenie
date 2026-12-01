@@ -8,5 +8,9 @@
   "dependencies": {
     "adm-zip": "0.5.16",
     "docx": "9.6.1"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/adm-zip": "0.5.8"
   }
 }

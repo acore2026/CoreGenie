@@ -8,9 +8,15 @@
     "rootDir": ".",
     "outDir": "dist",
     "paths": {
-      "@coregenie/contracts": ["../packages/contracts/dist/index.d.mts"],
-      "@coregenie/contracts/*": ["../packages/contracts/dist/*.d.mts"],
-      "@coregenie/collector": ["../collector/dist/service.d.ts"]
+      "@coregenie/contracts": [
+        "../packages/contracts/dist/index.d.mts"
+      ],
+      "@coregenie/contracts/*": [
+        "../packages/contracts/dist/*.d.mts"
+      ],
+      "@coregenie/collector": [
+        "../collector/dist/service.d.ts"
+      ]
     }
   },
   "exclude": [
@@ -19,7 +25,7 @@
     "public",
     "dist",
     "__tests__",
-    "scripts",
+    "vitest.config.ts",
     "../packages/contracts/src",
     "../collector/types"
   ]

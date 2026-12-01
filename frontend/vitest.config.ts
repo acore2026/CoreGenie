@@ -14,6 +14,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.{ts,tsx,js,mjs}"],
+    include: ["src/**/*.test.{ts,tsx}", "scripts/tests/*.test.ts"],
+    fileParallelism: false,
+    testTimeout: 60000,
+    hookTimeout: 90000,
   },
 });

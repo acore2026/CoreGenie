@@ -22,6 +22,8 @@ const projects = process.argv.slice(2);
 const targets = projects.length
   ? projects
   : [
+      "scripts/tsconfig.json",
+      "evals/agent/tsconfig.json",
       "packages/contracts/tsconfig.json",
       "collector/tsconfig.json",
       "server/tsconfig.json",

@@ -11,7 +11,7 @@ backup_dir="${PROMPTFOO_BACKUP_DIR:-/root/anythingllm/promptfoo-backups}"
 case "$command_name" in
   run)
     docker exec --workdir /opt/anythingllm-evals "$container_name" \
-      node scripts/smoke.js
+      node scripts/smoke.ts
     docker exec --workdir /opt/anythingllm-evals "$container_name" \
       promptfoo eval \
       --config /opt/anythingllm-evals/promptfooconfig.bootstrap.yaml \
@@ -22,7 +22,7 @@ case "$command_name" in
   smoke)
     curl --fail --silent --show-error "http://localhost:${PROMPTFOO_PORT:-7391}" >/dev/null
     docker exec --workdir /opt/anythingllm-evals "$container_name" \
-      node scripts/smoke.js
+      node scripts/smoke.ts
     ;;
   cleanup)
     cleanup_option=()
@@ -32,7 +32,7 @@ case "$command_name" in
       --env-file "$secret_file" \
       --entrypoint node \
       "$(docker inspect --format '{{.Config.Image}}' "$container_name")" \
-      /opt/anythingllm-evals/scripts/cleanup-workspaces.js \
+      /opt/anythingllm-evals/scripts/cleanup-workspaces.ts \
       "${cleanup_option[@]}"
     ;;
   backup)
