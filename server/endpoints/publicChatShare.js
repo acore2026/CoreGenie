@@ -2,13 +2,13 @@ const { PublicChatShare } = require("../models/publicChatShare.ts");
 const { Workspace } = require("../models/workspace.ts");
 const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const { WorkspaceChats } = require("../models/workspaceChats.ts");
-const { userFromSession, reqBody } = require("../utils/http");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { userFromSession, reqBody } = require("../utils/http/index.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
-const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace");
+} = require("../utils/middleware/multiUserProtected.ts");
+const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
 const { convertToChatHistory } = require("../utils/helpers/chat/responses");
 
 function publicChatShareEndpoints(app) {

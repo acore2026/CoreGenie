@@ -1,4 +1,4 @@
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const { PersonalAgentSkill } = require("../models/personalAgentSkill.ts");
 const { publicSkill } = require("./agentSkills");
 

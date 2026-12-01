@@ -1,9 +1,9 @@
 const mockAuth = jest.fn();
 const mockRole = jest.fn();
-jest.mock("../../utils/middleware/validatedRequest", () => ({
+jest.mock("../../utils/middleware/validatedRequest.ts", () => ({
   validatedRequest: mockAuth,
 }));
-jest.mock("../../utils/middleware/multiUserProtected", () => ({
+jest.mock("../../utils/middleware/multiUserProtected.ts", () => ({
   ROLES: { admin: "admin" },
   flexUserRoleValid: jest.fn(() => mockRole),
 }));
@@ -16,7 +16,7 @@ jest.mock("../../config-sync", () => ({
 const sync = require("../../config-sync");
 const {
   flexUserRoleValid,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const { configSyncEndpoints } = require("../../endpoints/configSync");
 
 describe("configuration sync admin endpoints", () => {

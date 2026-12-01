@@ -2,16 +2,22 @@ const { ApiKey } = require("../../models/apiKeys.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
 const { SystemSettings } = require("../../models/systemSettings.ts");
 const { getEmbeddingEngineSelection } = require("../../utils/helpers");
-const { reqBody, userFromSession, safeJsonParse } = require("../../utils/http");
+const {
+  reqBody,
+  userFromSession,
+  safeJsonParse,
+} = require("../../utils/http/index.ts");
 const {
   strictMultiUserRoleValid,
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+} = require("../../utils/middleware/multiUserProtected.ts");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   DEFAULT_ENABLED_CONFIGURABLE_SKILLS,
-} = require("../../utils/agents/skillDefaults");
+} = require("../../utils/agents/skillDefaults.ts");
 
 const MANAGER_ALLOWED_FIELDS = [
   "custom_app_name",

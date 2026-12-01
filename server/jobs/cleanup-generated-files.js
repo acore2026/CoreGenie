@@ -2,7 +2,7 @@ const { log, conclude } = require("./helpers/index.js");
 const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
 const createFilesLib = require("../services/generatedFiles");
-const { safeJsonParse } = require("../utils/http/index.js");
+const { safeJsonParse } = require("../utils/http/index.ts");
 
 (async () => {
   try {

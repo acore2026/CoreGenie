@@ -4,7 +4,7 @@ const { PredefinedAgent } = require("../../../models/predefinedAgent.ts");
 const {
   PredefinedAgentSkill,
 } = require("../../../models/predefinedAgentSkill.ts");
-const { validApiKey } = require("../../../utils/middleware/validApiKey");
+const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 const {
   commandRun,
   createRun,

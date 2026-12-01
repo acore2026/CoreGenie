@@ -2,13 +2,17 @@ const { SystemSettings } = require("../models/systemSettings.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+} = require("../utils/middleware/multiUserProtected.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   validExportTypes,
   sendChatHistoryFile,
 } = require("../utils/chats/exportChatToFile");
-const { multiUserMode, reqBody, userFromSession } = require("../utils/http");
+const {
+  multiUserMode,
+  reqBody,
+  userFromSession,
+} = require("../utils/http/index.ts");
 
 function utilEndpoints(app) {
   if (!app) return;

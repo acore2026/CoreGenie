@@ -1,7 +1,7 @@
 const { randomBytes, createHash, timingSafeEqual } = require("node:crypto");
-const { oauthOnly, getConfig } = require("../utils/idaas/config");
+const { oauthOnly, getConfig } = require("../utils/idaas/config.ts");
 const { resolveOAuthUser } = require("../models/oauthUser.ts");
-const { makeJWT, decodeJWT } = require("../utils/http");
+const { makeJWT, decodeJWT } = require("../utils/http/index.ts");
 const { User } = require("../models/user.ts");
 const prisma = require("../utils/prisma");
 const { SystemSettings } = require("../models/systemSettings.ts");

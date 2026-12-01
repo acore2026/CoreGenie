@@ -1,5 +1,5 @@
 const { User } = require("../../../models/user.ts");
-const { ROLES } = require("../../middleware/multiUserProtected");
+const { ROLES } = require("../../middleware/multiUserProtected.ts");
 
 // When a user is updating or creating a user in multi-user, we need to check if they
 // are allowed to do this and that the new or existing user will be at or below their permission level.

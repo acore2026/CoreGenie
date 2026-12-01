@@ -2,7 +2,7 @@ import { parseJsonObject } from "../utils/http/jsonObject.ts";
 import { randomUUID } from "node:crypto";
 import type { agent_runs, Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 import { withPrismaRetry } from "../utils/prismaRetry.ts";
 import { safeJSONStringify } from "../utils/helpers/chat/responses.js";
 

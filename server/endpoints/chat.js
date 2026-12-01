@@ -1,17 +1,21 @@
 const { v4: uuidv4 } = require("uuid");
-const { reqBody, userFromSession, multiUserMode } = require("../utils/http");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const {
+  reqBody,
+  userFromSession,
+  multiUserMode,
+} = require("../utils/http/index.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const { streamChatWithWorkspace } = require("../utils/chats/stream");
 const {
   ROLES,
   flexUserRoleValid,
-} = require("../utils/middleware/multiUserProtected");
+} = require("../utils/middleware/multiUserProtected.ts");
 const { EventLogs } = require("../models/eventLogs.ts");
 const {
   validWorkspaceAndThreadSlug,
   validWorkspaceSlug,
   manageWorkspaceThread,
-} = require("../utils/middleware/validWorkspace");
+} = require("../utils/middleware/validWorkspace.ts");
 const { writeResponseChunk } = require("../utils/helpers/chat/responses");
 const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const { User } = require("../models/user.ts");

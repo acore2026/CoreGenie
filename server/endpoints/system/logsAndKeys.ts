@@ -1,19 +1,21 @@
 const { z } = require("zod");
-const { reqBody } = require("../../utils/http");
+const { reqBody } = require("../../utils/http/index.ts");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
 const { ApiKey } = require("../../models/apiKeys.ts");
 const { getCustomModels } = require("../../utils/helpers/customModels");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
 const { exportChatsAsType } = require("../../utils/helpers/chat/convertTo");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const {
   chatHistoryViewable,
-} = require("../../utils/middleware/chatHistoryViewable");
+} = require("../../utils/middleware/chatHistoryViewable.ts");
 
 const sqlValidationSchema = z.object({
   engine: z

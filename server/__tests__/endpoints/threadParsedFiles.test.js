@@ -1,4 +1,4 @@
-jest.mock("../../utils/http", () => ({
+jest.mock("../../utils/http/index.ts", () => ({
   reqBody: (request) => request.body,
   multiUserMode: (response) => response.locals.multiUserMode,
   userFromSession: async (_request, response) => response.locals.user,
@@ -18,13 +18,13 @@ jest.mock("../../models/threadLifecycle.ts", () => ({
 }));
 jest.mock("../../utils/collectorApi", () => ({ CollectorApi: jest.fn() }));
 jest.mock("../../utils/files/multer", () => ({ handleFileUpload: jest.fn() }));
-jest.mock("../../utils/middleware/validatedRequest", () => ({
+jest.mock("../../utils/middleware/validatedRequest.ts", () => ({
   validatedRequest: jest.fn(),
 }));
-jest.mock("../../utils/middleware/validWorkspace", () => ({
+jest.mock("../../utils/middleware/validWorkspace.ts", () => ({
   validWorkspaceSlug: jest.fn(),
 }));
-jest.mock("../../utils/middleware/multiUserProtected", () => ({
+jest.mock("../../utils/middleware/multiUserProtected.ts", () => ({
   flexUserRoleValid: jest.fn(),
   ROLES: {},
 }));

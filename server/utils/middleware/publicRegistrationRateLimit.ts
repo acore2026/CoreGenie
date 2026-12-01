@@ -1,8 +1,13 @@
+import type { Request, Response, NextFunction } from "express";
 const WINDOW_MS = 15 * 60 * 1_000;
 const MAX_ATTEMPTS = 20;
-const attempts = new Map();
+const attempts = new Map<string, { count: number; resetAt: number }>();
 
-function publicRegistrationRateLimit(request, response, next) {
+function publicRegistrationRateLimit(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const now = Date.now();
   const key = request.ip || request.socket?.remoteAddress || "unknown";
   const current = attempts.get(key);
@@ -37,9 +42,4 @@ function publicRegistrationRateLimit(request, response, next) {
   next();
 }
 
-module.exports = {
-  publicRegistrationRateLimit,
-  WINDOW_MS,
-  MAX_ATTEMPTS,
-  attempts,
-};
+export { publicRegistrationRateLimit, WINDOW_MS, MAX_ATTEMPTS, attempts };

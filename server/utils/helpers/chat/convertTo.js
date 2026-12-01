@@ -2,7 +2,7 @@
 // for external use by the user.
 
 const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
-const { safeJsonParse } = require("../../http");
+const { safeJsonParse } = require("../../http/index.ts");
 const { SystemSettings } = require("../../../models/systemSettings.ts");
 
 async function convertToCSV(preparedData) {

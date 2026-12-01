@@ -3,15 +3,17 @@ const { DocumentVectors } = require("../../models/vectors.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { getVectorDbClass } = require("../../utils/helpers");
-const { reqBody, userFromSession } = require("../../utils/http");
+const { reqBody, userFromSession } = require("../../utils/http/index.ts");
 const {
   strictMultiUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+} = require("../../utils/middleware/multiUserProtected.ts");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   workspaceDeletionProtection,
-} = require("../../utils/middleware/workspaceDeletionProtection");
+} = require("../../utils/middleware/workspaceDeletionProtection.ts");
 
 function registerAdminWorkspaceEndpoints(app: Record<string, any>): void {
   app.get(

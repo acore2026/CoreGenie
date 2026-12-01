@@ -1,4 +1,4 @@
-const { validApiKey } = require("../../../utils/middleware/validApiKey");
+const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 
 function apiAuthEndpoints(app) {
   if (!app) return;

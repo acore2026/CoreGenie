@@ -1,9 +1,10 @@
-const { SystemSettings } = require("../../models/systemSettings.ts");
+import type { Request, Response, NextFunction } from "express";
+import { SystemSettings } from "../../models/systemSettings.ts";
 
 // Explicitly check that a specific feature flag is enabled.
 // This should match the key in the SystemSetting label.
-function featureFlagEnabled(featureFlagKey = null) {
-  return async (_, response, next) => {
+function featureFlagEnabled(featureFlagKey: string | null = null) {
+  return async (_: Request, response: Response, next: NextFunction) => {
     if (!featureFlagKey) return response.sendStatus(401).end();
 
     const flagValue = (
@@ -19,6 +20,4 @@ function featureFlagEnabled(featureFlagKey = null) {
     return response.sendStatus(401).end();
   };
 }
-module.exports = {
-  featureFlagEnabled,
-};
+export { featureFlagEnabled };

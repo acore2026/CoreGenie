@@ -1,7 +1,7 @@
 /* eslint-env jest, node */
 jest.mock("../../models/workspace.ts", () => ({ Workspace: { get: jest.fn(), accessForUser: jest.fn() } }));
 jest.mock("../../models/workspaceThread.ts", () => ({ WorkspaceThread: { get: jest.fn() } }));
-jest.mock("../../utils/http", () => ({
+jest.mock("../../utils/http/index.ts", () => ({
   reqBody: request => request.body,
   multiUserMode: response => Boolean(response.locals.multiUserMode),
   userFromSession: async (_request, response) => response.locals.user || null,

@@ -1,13 +1,21 @@
-const { SystemSettings } = require("../../models/systemSettings.ts");
-const { User } = require("../../models/user.ts");
-const { EncryptionManager } = require("../EncryptionManager");
-const { decodeJWT } = require("../http");
-const { UserMetaCache } = require("../userLocale");
+import type { Request, Response, NextFunction } from "express";
+import bcrypt from "bcryptjs";
+import { validOAuthSession } from "../idaas/sessions.ts";
+import { oauthOnly } from "../idaas/config.ts";
+import { SystemSettings } from "../../models/systemSettings.ts";
+import { User } from "../../models/user.ts";
+import { EncryptionManager } from "../EncryptionManager/index.js";
+import { decodeJWT } from "../http/index.ts";
+import { UserMetaCache } from "../userLocale.ts";
 const EncryptionMgr = new EncryptionManager();
 
-async function validatedRequest(request, response, next) {
+async function validatedRequest(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const multiUserMode = await SystemSettings.isMultiUserMode();
-  if (require("../idaas/config").oauthOnly() && !multiUserMode)
+  if (oauthOnly() && !multiUserMode)
     return response.status(503).json({ error: "统一登录需要启用多用户模式。" });
   response.locals.multiUserMode = multiUserMode;
   if (multiUserMode)
@@ -42,10 +50,9 @@ async function validatedRequest(request, response, next) {
     return;
   }
 
-  const bcrypt = require("bcryptjs");
   const { p } = decodeJWT(token);
 
-  if (p === null || !/\w{32}:\w{32}/.test(p)) {
+  if (typeof p !== "string" || !/\w{32}:\w{32}/.test(p)) {
     response.status(401).json({
       error: "Token expired or failed validation.",
     });
@@ -57,11 +64,10 @@ async function validatedRequest(request, response, next) {
   // be unsafe. As a consequence, existing JWTs with invalid `p` values that do not match the regex
   // in ln:44 will be marked invalid so they can be logged out and forced to log back in and obtain an encrypted token.
   // This kind of methodology only applies to single-user password mode.
+  const password = EncryptionMgr.decrypt(p);
   if (
-    !bcrypt.compareSync(
-      EncryptionMgr.decrypt(p),
-      bcrypt.hashSync(process.env.AUTH_TOKEN, 10)
-    )
+    password === null ||
+    !bcrypt.compareSync(password, bcrypt.hashSync(process.env.AUTH_TOKEN, 10))
   ) {
     response.status(401).json({
       error: "Invalid auth credentials.",
@@ -73,7 +79,11 @@ async function validatedRequest(request, response, next) {
   next();
 }
 
-async function validateMultiUserRequest(request, response, next) {
+async function validateMultiUserRequest(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const auth = request.header("Authorization");
   const token = auth ? auth.split(" ")[1] : null;
 
@@ -85,11 +95,7 @@ async function validateMultiUserRequest(request, response, next) {
   }
 
   const valid = decodeJWT(token);
-  if (
-    !valid ||
-    !valid.id ||
-    !(await require("../idaas/sessions").validOAuthSession(valid))
-  ) {
+  if (!valid || !valid.id || !(await validOAuthSession(valid))) {
     response.status(401).json({
       error: "Invalid auth token.",
     });
@@ -116,6 +122,4 @@ async function validateMultiUserRequest(request, response, next) {
   next();
 }
 
-module.exports = {
-  validatedRequest,
-};
+export { validatedRequest };

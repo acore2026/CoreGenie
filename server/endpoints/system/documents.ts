@@ -4,12 +4,14 @@ const {
   purgeFolder,
 } = require("../../utils/files/purgeDocument");
 const { getVectorDbClass } = require("../../utils/helpers");
-const { reqBody, queryParams } = require("../../utils/http");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const { reqBody, queryParams } = require("../../utils/http/index.ts");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const { CollectorApi } = require("../../utils/collectorApi");
 
 function registerSystemDocumentEndpoints(app: Record<string, any>) {

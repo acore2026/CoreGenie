@@ -1,11 +1,16 @@
-const { Workspace } = require("../../models/workspace.ts");
-const { WorkspaceThread } = require("../../models/workspaceThread.ts");
-const { userFromSession, multiUserMode } = require("../http");
-const { canCollaborateOnThread } = require("../workspaceCollaboration");
-const { canViewThread } = require("../../models/threadLifecycle.ts");
+import type { Request, Response, NextFunction } from "express";
+import { Workspace } from "../../models/workspace.ts";
+import { WorkspaceThread } from "../../models/workspaceThread.ts";
+import { userFromSession, multiUserMode } from "../http/index.ts";
+import { canCollaborateOnThread } from "../workspaceCollaboration.ts";
+import { canViewThread } from "../../models/threadLifecycle.ts";
 
 // Will pre-validate and set the workspace for a request if the slug is provided in the URL path.
-async function validWorkspaceSlug(request, response, next) {
+async function validWorkspaceSlug(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const { slug } = request.params;
   const user = await userFromSession(request, response);
   const workspace = multiUserMode(response)
@@ -19,7 +24,8 @@ async function validWorkspaceSlug(request, response, next) {
 
   if (
     multiUserMode(response) &&
-    workspace.viewerAccess === "public_readonly" &&
+    ("viewerAccess" in workspace ? workspace.viewerAccess : undefined) ===
+      "public_readonly" &&
     !readonlyWorkspaceRequestAllowed(request)
   ) {
     response.status(403).json({
@@ -30,12 +36,17 @@ async function validWorkspaceSlug(request, response, next) {
 
   response.locals.workspace = workspace;
   response.locals.workspaceAccess =
-    workspace.viewerAccess || (multiUserMode(response) ? "member" : "manager");
+    ("viewerAccess" in workspace ? workspace.viewerAccess : undefined) ||
+    (multiUserMode(response) ? "member" : "manager");
   next();
 }
 
 // Will pre-validate and set the workspace AND a thread for a request if the slugs are provided in the URL path.
-async function validWorkspaceAndThreadSlug(request, response, next) {
+async function validWorkspaceAndThreadSlug(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const { slug, threadSlug } = request.params;
   const user = await userFromSession(request, response);
   const workspace = multiUserMode(response)
@@ -49,7 +60,8 @@ async function validWorkspaceAndThreadSlug(request, response, next) {
 
   if (
     multiUserMode(response) &&
-    workspace.viewerAccess === "public_readonly" &&
+    ("viewerAccess" in workspace ? workspace.viewerAccess : undefined) ===
+      "public_readonly" &&
     !readonlyWorkspaceRequestAllowed(request)
   ) {
     response.status(403).json({
@@ -64,7 +76,7 @@ async function validWorkspaceAndThreadSlug(request, response, next) {
   });
   if (
     !thread ||
-    (multiUserMode(response) && !canViewThread(thread, user?.id))
+    (multiUserMode(response) && !canViewThread(thread, user?.id ?? null))
   ) {
     response.status(404).send("Workspace thread does not exist.");
     return;
@@ -72,12 +84,13 @@ async function validWorkspaceAndThreadSlug(request, response, next) {
 
   response.locals.workspace = workspace;
   response.locals.workspaceAccess =
-    workspace.viewerAccess || (multiUserMode(response) ? "member" : "manager");
+    ("viewerAccess" in workspace ? workspace.viewerAccess : undefined) ||
+    (multiUserMode(response) ? "member" : "manager");
   response.locals.thread = thread;
   next();
 }
 
-function readonlyWorkspaceRequestAllowed(request) {
+function readonlyWorkspaceRequestAllowed(request: Request) {
   if (request.method !== "GET") return false;
   const path = String(request.path || request.originalUrl || "");
   return (
@@ -88,7 +101,11 @@ function readonlyWorkspaceRequestAllowed(request) {
   );
 }
 
-function requireWorkspaceParticipant(_request, response, next) {
+function requireWorkspaceParticipant(
+  _request: Request,
+  response: Response,
+  next: NextFunction
+) {
   if (response.locals.workspaceAccess === "public_readonly")
     return response.status(403).json({
       error: "只有工作区成员可以查看和管理计划任务。",
@@ -96,18 +113,22 @@ function requireWorkspaceParticipant(_request, response, next) {
   next();
 }
 
-async function canManageWorkspaceThread(request, response) {
+async function canManageWorkspaceThread(request: Request, response: Response) {
   if (!multiUserMode(response)) return true;
   const user = await userFromSession(request, response);
   const thread = response.locals.thread;
   return (
     canCollaborateOnThread(user, response.locals.workspace, thread) ||
     thread?.user_id === user?.id ||
-    ["admin", "manager"].includes(user?.role)
+    ["admin", "manager"].includes(user?.role ?? "")
   );
 }
 
-async function manageWorkspaceThread(request, response, next) {
+async function manageWorkspaceThread(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   if (await canManageWorkspaceThread(request, response)) {
     next();
     return;
@@ -118,7 +139,7 @@ async function manageWorkspaceThread(request, response, next) {
   });
 }
 
-module.exports = {
+export {
   validWorkspaceSlug,
   validWorkspaceAndThreadSlug,
   canManageWorkspaceThread,

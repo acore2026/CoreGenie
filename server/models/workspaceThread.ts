@@ -5,7 +5,7 @@ import { workspaceFields } from "./workspace/fields.ts";
 import { randomUUID } from "node:crypto";
 import truncate from "truncate";
 import { stripThinkingFromText } from "../utils/helpers/index.js";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 
 const TITLE_MAX_LENGTH = 60;
 const TITLE_GENERATION_PROMPT = `Generate a concise title for this conversation.

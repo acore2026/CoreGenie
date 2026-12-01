@@ -1,9 +1,9 @@
-jest.mock("../../utils/http", () => ({
-  ...jest.requireActual("../../utils/http"),
+jest.mock("../../utils/http/index.ts", () => ({
+  ...jest.requireActual("../../utils/http/index.ts"),
   userFromSession: jest.fn(),
   reqBody: (request) => request.body,
 }));
-const { userFromSession } = require("../../utils/http");
+const { userFromSession } = require("../../utils/http/index.ts");
 const { SystemSettings } = require("../../models/systemSettings.ts");
 const { adminEndpoints } = require("../../endpoints/admin");
 const key = "agent_context_compaction_enabled";

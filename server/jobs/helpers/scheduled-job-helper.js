@@ -1,4 +1,4 @@
-const { safeJsonParse } = require("../../utils/http");
+const { safeJsonParse } = require("../../utils/http/index.ts");
 const { stripThinkingFromText } = require("./index.js");
 
 /**

@@ -2,8 +2,10 @@ const { CollectorApi } = require("../../utils/collectorApi");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+} = require("../../utils/middleware/multiUserProtected.ts");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 
 function extensionEndpoints(app) {
   if (!app) return;

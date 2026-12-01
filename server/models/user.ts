@@ -12,6 +12,22 @@ type CreateAccount = {
   dailyMessageLimit?: number | null;
   bio?: string;
 };
+function filterFields<T extends Partial<users>>(
+  user: T
+): Omit<T, "password" | "web_push_subscription_config" | "oauthSubject"> & {
+  authProvider: string;
+};
+function filterFields(): { authProvider: string };
+function filterFields(user: Partial<users> = {}) {
+  const {
+    password: _password,
+    web_push_subscription_config: _web_push_subscription_config,
+    oauthSubject: _oauthSubject,
+    ...rest
+  } = user;
+  return { ...rest, authProvider: _oauthSubject ? "idaas" : "local" };
+}
+
 const User = {
   usernameRegex: new RegExp(/^[a-z][a-z0-9._@-]*$/),
   writable: [
@@ -88,15 +104,7 @@ const User = {
     }
   },
 
-  filterFields: function (user: Partial<users> = {}) {
-    const {
-      password: _password,
-      web_push_subscription_config: _web_push_subscription_config,
-      oauthSubject: _oauthSubject,
-      ...rest
-    } = user;
-    return { ...rest, authProvider: _oauthSubject ? "idaas" : "local" };
-  },
+  filterFields,
   _identifyErrorAndFormatMessage: function (error: unknown) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       // P2002 is the unique constraint violation error code

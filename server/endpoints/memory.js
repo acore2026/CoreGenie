@@ -1,12 +1,12 @@
 const { Memory } = require("../models/memory.ts");
 const { SystemSettings } = require("../models/systemSettings.ts");
-const { userFromSession, reqBody } = require("../utils/http");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { userFromSession, reqBody } = require("../utils/http/index.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
-const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace");
+} = require("../utils/middleware/multiUserProtected.ts");
+const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
 
 async function memoryFeatureEnabled(_req, response, next) {
   const enabled = await SystemSettings.memoriesEnabled();

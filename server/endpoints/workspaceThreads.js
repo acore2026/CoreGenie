@@ -3,12 +3,12 @@ const {
   userFromSession,
   reqBody,
   safeJsonParse,
-} = require("../utils/http");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+} = require("../utils/http/index.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
+} = require("../utils/middleware/multiUserProtected.ts");
 const { EventLogs } = require("../models/eventLogs.ts");
 const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const {
@@ -16,11 +16,13 @@ const {
   validWorkspaceAndThreadSlug,
   canManageWorkspaceThread,
   manageWorkspaceThread,
-} = require("../utils/middleware/validWorkspace");
+} = require("../utils/middleware/validWorkspace.ts");
 const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { User } = require("../models/user.ts");
 const { convertToChatHistory } = require("../utils/helpers/chat/responses");
-const { canCollaborateOnThread } = require("../utils/workspaceCollaboration");
+const {
+  canCollaborateOnThread,
+} = require("../utils/workspaceCollaboration.ts");
 const {
   threadVisibility,
   updateDraftSession,

@@ -1,7 +1,8 @@
-const prisma = require("../prisma");
-const { oauthOnly } = require("./config");
+import prisma from "../prisma/index.js";
+import type { SessionClaims } from "../http/index.ts";
+import { oauthOnly } from "./config.ts";
 
-async function validOAuthSession(claims) {
+async function validOAuthSession(claims: SessionClaims | null) {
   if (!oauthOnly() && claims?.authProvider !== "idaas") return true;
   if (claims?.authProvider !== "idaas" || typeof claims.sid !== "string")
     return false;
@@ -17,4 +18,4 @@ async function validOAuthSession(claims) {
   }
 }
 
-module.exports = { validOAuthSession };
+export { validOAuthSession };

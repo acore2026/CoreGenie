@@ -1,16 +1,18 @@
 const { z } = require("zod");
-const { reqBody, userFromSession } = require("../../utils/http");
+const { reqBody, userFromSession } = require("../../utils/http/index.ts");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
 const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
 const {
   SystemPromptVariables,
 } = require("../../models/systemPromptVariables.ts");
 const { VALID_COMMANDS } = require("../../utils/chats");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 
 const promptVariableBodySchema = z.object({
   key: z.string().min(1, "Key and value are required"),

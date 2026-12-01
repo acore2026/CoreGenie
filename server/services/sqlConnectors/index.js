@@ -1,5 +1,5 @@
 const { SystemSettings } = require("../../models/systemSettings.ts");
-const { safeJsonParse } = require("../../utils/http");
+const { safeJsonParse } = require("../../utils/http/index.ts");
 
 /**
  * @typedef {('postgresql'|'mysql'|'sql-server')} SQLEngine

@@ -2,16 +2,20 @@ const { ScheduledJob } = require("../models/scheduledJob.ts");
 const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
 const { PredefinedAgent } = require("../models/predefinedAgent.ts");
 const { User } = require("../models/user.ts");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
+} = require("../utils/middleware/multiUserProtected.ts");
 const {
   validWorkspaceSlug,
   requireWorkspaceParticipant,
-} = require("../utils/middleware/validWorkspace");
-const { reqBody, safeJsonParse, userFromSession } = require("../utils/http");
+} = require("../utils/middleware/validWorkspace.ts");
+const {
+  reqBody,
+  safeJsonParse,
+  userFromSession,
+} = require("../utils/http/index.ts");
 const { BackgroundService } = require("../utils/BackgroundWorkers");
 const { validateScheduleConfig } = require("../utils/scheduleRules");
 

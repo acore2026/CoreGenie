@@ -8,13 +8,15 @@ const {
   PredefinedAgentSkill,
 } = require("../../models/predefinedAgentSkill.ts");
 const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
-const { reqBody } = require("../../utils/http");
+const { reqBody } = require("../../utils/http/index.ts");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const { handleAgentIconUpload } = require("../../utils/files/multer");
 const { ModelCapability } = require("../../models/modelCapability.ts");
 const { runtimeOptions } = require("../../agent-system/runtimes/registry");

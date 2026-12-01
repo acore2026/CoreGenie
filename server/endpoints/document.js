@@ -1,11 +1,11 @@
 const { Document } = require("../models/documents.ts");
 const { normalizePath, documentsPath, isWithin } = require("../utils/files");
-const { reqBody } = require("../utils/http");
+const { reqBody } = require("../utils/http/index.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+} = require("../utils/middleware/multiUserProtected.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const fs = require("fs");
 const path = require("path");
 

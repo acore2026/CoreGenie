@@ -5,16 +5,18 @@ const {
   makeJWT,
   userFromSession,
   multiUserMode,
-} = require("../../utils/http");
+} = require("../../utils/http/index.ts");
 const { SystemSettings } = require("../../models/systemSettings.ts");
 const { User } = require("../../models/user.ts");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const {
   flexUserRoleValid,
   ROLES,
   isMultiUserSetup,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
 const {
   recoverAccount,
@@ -27,10 +29,10 @@ const {
   simpleSSOEnabled,
   simpleSSOLoginDisabled,
   simpleSSOLoginDisabledMiddleware,
-} = require("../../utils/middleware/simpleSSOEnabled");
+} = require("../../utils/middleware/simpleSSOEnabled.ts");
 const {
   publicRegistrationRateLimit,
-} = require("../../utils/middleware/publicRegistrationRateLimit");
+} = require("../../utils/middleware/publicRegistrationRateLimit.ts");
 const { TemporaryAuthToken } = require("../../models/temporaryAuthToken.ts");
 const { AgentSkillWhitelist } = require("../../models/agentSkillWhitelist.ts");
 const { Memory } = require("../../models/memory.ts");

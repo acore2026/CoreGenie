@@ -1,4 +1,4 @@
-import { safeJsonParse } from "./index.js";
+import { safeJsonParse } from "./index.ts";
 
 export function parseJsonObject(
   encoded: string | null

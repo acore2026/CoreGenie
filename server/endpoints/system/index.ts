@@ -3,13 +3,15 @@ process.env.NODE_ENV === "development"
   : require("dotenv").config();
 
 const { updateENV, dumpENV } = require("../../utils/helpers/updateENV");
-const { reqBody } = require("../../utils/http");
+const { reqBody } = require("../../utils/http/index.ts");
 const { SystemSettings } = require("../../models/systemSettings.ts");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const { registerSystemAuthEndpoints } = require("./auth.ts");
 const { registerSystemAssetEndpoints } = require("./assets.ts");
 const { registerSystemDocumentEndpoints } = require("./documents.ts");

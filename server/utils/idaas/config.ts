@@ -1,5 +1,15 @@
-const fs = require("node:fs");
-let cached;
+import fs from "node:fs";
+interface Config {
+  redirectUri: string;
+  environment: "production" | "beta";
+  clientId: string;
+  clientSecret: string;
+  origin: string;
+  baseUrl: string;
+  pkce?: boolean;
+  bindings?: { tenantId: string; employeeNumber: string; username: string }[];
+}
+let cached: Config | undefined;
 
 function oauthOnly() {
   return process.env.COREGENIE_AUTH_MODE === "idaas";
@@ -8,9 +18,9 @@ function oauthOnly() {
 function getConfig() {
   if (!oauthOnly()) return null;
   if (cached) return cached;
-  const config = JSON.parse(
-    fs.readFileSync(process.env.COREGENIE_IDAAS_CONFIG_FILE, "utf8")
-  );
+  const file = process.env.COREGENIE_IDAAS_CONFIG_FILE;
+  if (!file) throw new Error("Missing IDaaS configuration file");
+  const config = JSON.parse(fs.readFileSync(file, "utf8"));
   const callback = new URL(config.redirectUri);
   if (
     !["http:", "https:"].includes(callback.protocol) ||
@@ -35,4 +45,4 @@ function getConfig() {
   return cached;
 }
 
-module.exports = { oauthOnly, getConfig };
+export { oauthOnly, getConfig };

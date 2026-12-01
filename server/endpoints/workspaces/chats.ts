@@ -4,20 +4,24 @@ const {
   multiUserMode,
   userFromSession,
   safeJsonParse,
-} = require("../../utils/http");
+} = require("../../utils/http/index.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { stripThinkingFromText } = require("../../utils/helpers");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
 const {
   WorkspaceSuggestedMessages,
 } = require("../../models/workspacesSuggestedMessages.ts");
-const { validWorkspaceSlug } = require("../../utils/middleware/validWorkspace");
+const {
+  validWorkspaceSlug,
+} = require("../../utils/middleware/validWorkspace.ts");
 const { convertToChatHistory } = require("../../utils/helpers/chat/responses");
 const { WorkspaceThread } = require("../../models/workspaceThread.ts");
 const {

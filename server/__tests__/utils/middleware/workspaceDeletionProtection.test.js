@@ -1,6 +1,6 @@
 const {
   workspaceDeletionProtection,
-} = require("../../../utils/middleware/workspaceDeletionProtection");
+} = require("../../../utils/middleware/workspaceDeletionProtection.ts");
 
 describe("workspaceDeletionProtection middleware", () => {
   const originalValue = process.env.WORKSPACE_DELETION_PROTECTION;

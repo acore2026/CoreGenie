@@ -1,8 +1,8 @@
 const { v4: uuidv4 } = require("uuid");
 const { WorkspaceThread } = require("../../../models/workspaceThread.ts");
 const { Workspace } = require("../../../models/workspace.ts");
-const { validApiKey } = require("../../../utils/middleware/validApiKey");
-const { reqBody } = require("../../../utils/http");
+const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
+const { reqBody } = require("../../../utils/http/index.ts");
 const { VALID_CHAT_MODE } = require("../../../utils/chats/stream");
 const { EventLogs } = require("../../../models/eventLogs.ts");
 const {

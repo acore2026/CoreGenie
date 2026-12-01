@@ -1,10 +1,10 @@
-const { reqBody } = require("../utils/http");
+const { reqBody } = require("../utils/http/index.ts");
 const MCPCompatibilityLayer = require("../utils/MCP");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+} = require("../utils/middleware/multiUserProtected.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 
 function mcpServersEndpoints(app) {
   if (!app) return;

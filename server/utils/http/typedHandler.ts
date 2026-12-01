@@ -1,4 +1,4 @@
-const { reqBody, queryParams } = require("./index");
+const { reqBody, queryParams } = require("./index.ts");
 
 export interface TypedRequest<
   TBody = unknown,

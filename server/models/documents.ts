@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
 import { EventLogs } from "./eventLogs.ts";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 import type { workspace_documents, workspaces } from "@prisma/client";
 
 type DocumentWorkspace = Pick<workspaces, "id" | "slug" | "name">;

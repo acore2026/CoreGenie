@@ -1,26 +1,34 @@
 const { z } = require("zod");
-const { reqBody, multiUserMode, userFromSession } = require("../../utils/http");
+const {
+  reqBody,
+  multiUserMode,
+  userFromSession,
+} = require("../../utils/http/index.ts");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { Document } = require("../../models/documents.ts");
 const { DocumentVectors } = require("../../models/vectors.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { getVectorDbClass } = require("../../utils/helpers");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
-const { validWorkspaceSlug } = require("../../utils/middleware/validWorkspace");
+const {
+  validWorkspaceSlug,
+} = require("../../utils/middleware/validWorkspace.ts");
 const { Invite } = require("../../models/invite.ts");
 const {
   simpleSSOLoginDisabledMiddleware,
-} = require("../../utils/middleware/simpleSSOEnabled");
+} = require("../../utils/middleware/simpleSSOEnabled.ts");
 const { searchWorkspaceAndThreads } = require("../../utils/helpers/search");
 const {
   workspaceDeletionProtection,
-} = require("../../utils/middleware/workspaceDeletionProtection");
+} = require("../../utils/middleware/workspaceDeletionProtection.ts");
 
 const createWorkspaceBodySchema = z.object({
   name: z.string().trim().min(1).max(255),

@@ -5,7 +5,7 @@ import type { predefined_agent_skills } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
 import { synchronizeWrites } from "../config-sync/index.js";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 import {
   SKILL_NAME_PATTERN,
   globalRevisionRoot,

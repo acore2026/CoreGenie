@@ -1,10 +1,12 @@
 const fs = require("fs/promises");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const { handleGlobalKnowledgeUpload } = require("../utils/files/multer");
 const { GlobalDocument } = require("../models/globalDocuments.ts");
 const { CollectorApi } = require("../utils/collectorApi");
 const prisma = require("../utils/prisma");
-const { canDeleteGlobalDocument } = require("../utils/globalKnowledgeAccess");
+const {
+  canDeleteGlobalDocument,
+} = require("../utils/globalKnowledgeAccess.ts");
 const {
   fallbackDownloadName,
   getGlobalKnowledgeDownload,

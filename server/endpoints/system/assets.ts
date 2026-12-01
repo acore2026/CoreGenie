@@ -1,18 +1,20 @@
 const fs = require("fs");
 const path = require("path");
 const { normalizePath, isWithin } = require("../../utils/files");
-const { userFromSession } = require("../../utils/http");
+const { userFromSession } = require("../../utils/http/index.ts");
 const {
   handleAssetUpload,
   handlePfpUpload,
 } = require("../../utils/files/multer");
 const { SystemSettings } = require("../../models/systemSettings.ts");
 const { User } = require("../../models/user.ts");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const {
   getDefaultFilename,
   determineLogoFilepath,

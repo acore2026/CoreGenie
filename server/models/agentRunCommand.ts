@@ -1,6 +1,6 @@
 import type { agent_run_commands } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 import { randomUUID as uuidv4 } from "node:crypto";
 import { withPrismaRetry } from "../utils/prismaRetry.ts";
 

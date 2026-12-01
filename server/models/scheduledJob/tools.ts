@@ -1,4 +1,4 @@
-import { safeJsonParse } from "../../utils/http/index.js";
+import { safeJsonParse } from "../../utils/http/index.ts";
 
 export const scheduledJobTools = {
   toolsForRun: function (storedTools: string | null) {

@@ -1,9 +1,9 @@
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
-const { userFromSession, reqBody } = require("../utils/http");
+} = require("../utils/middleware/multiUserProtected.ts");
+const { userFromSession, reqBody } = require("../utils/http/index.ts");
 const {
   Announcement,
   AnnouncementError,

@@ -1,6 +1,6 @@
 import slugify from "slugify";
 import { ConnectionStringParser } from "../../services/sqlConnectors/utils.js";
-import { safeJsonParse } from "../../utils/http/index.js";
+import { safeJsonParse } from "../../utils/http/index.ts";
 export function mergeConnections(
   existingConnections: unknown = [],
   updates: unknown = []

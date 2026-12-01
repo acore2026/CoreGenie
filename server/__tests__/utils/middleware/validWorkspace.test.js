@@ -8,19 +8,19 @@ jest.mock("../../../models/workspace.ts", () => ({
 jest.mock("../../../models/workspaceThread.ts", () => ({
   WorkspaceThread: { get: jest.fn() },
 }));
-jest.mock("../../../utils/http", () => ({
+jest.mock("../../../utils/http/index.ts", () => ({
   userFromSession: jest.fn(),
   multiUserMode: (response) => response.locals.multiUserMode,
 }));
 
 const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceThread } = require("../../../models/workspaceThread.ts");
-const { userFromSession } = require("../../../utils/http");
+const { userFromSession } = require("../../../utils/http/index.ts");
 const {
   validWorkspaceSlug,
   validWorkspaceAndThreadSlug,
   manageWorkspaceThread,
-} = require("../../../utils/middleware/validWorkspace");
+} = require("../../../utils/middleware/validWorkspace.ts");
 
 function mockResponse({ multiUserMode = true, thread = null } = {}) {
   const response = {

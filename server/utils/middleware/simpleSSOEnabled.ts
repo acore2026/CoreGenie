@@ -1,4 +1,6 @@
-const { SystemSettings } = require("../../models/systemSettings.ts");
+import type { Request, Response, NextFunction } from "express";
+import { oauthOnly } from "../idaas/config.ts";
+import { SystemSettings } from "../../models/systemSettings.ts";
 
 /**
  * Checks if simple SSO is enabled for issuance of temporary auth tokens.
@@ -8,8 +10,12 @@ const { SystemSettings } = require("../../models/systemSettings.ts");
  * @param {import("express").NextFunction} next
  * @returns {void}
  */
-async function simpleSSOEnabled(_, response, next) {
-  if (require("../idaas/config").oauthOnly()) return response.sendStatus(403);
+async function simpleSSOEnabled(
+  _: Request,
+  response: Response,
+  next: NextFunction
+) {
+  if (oauthOnly()) return response.sendStatus(403);
   if (!("SIMPLE_SSO_ENABLED" in process.env)) {
     return response
       .status(403)
@@ -62,7 +68,11 @@ function simpleSSOLoginDisabled() {
  * @param {import("express").NextFunction} next
  * @returns {void}
  */
-async function simpleSSOLoginDisabledMiddleware(_, response, next) {
+async function simpleSSOLoginDisabledMiddleware(
+  _: Request,
+  response: Response,
+  next: NextFunction
+) {
   if (!("multiUserMode" in response.locals)) {
     const multiUserMode = await SystemSettings.isMultiUserMode();
     response.locals.multiUserMode = multiUserMode;
@@ -78,7 +88,7 @@ async function simpleSSOLoginDisabledMiddleware(_, response, next) {
   next();
 }
 
-module.exports = {
+export {
   simpleSSOEnabled,
   simpleSSOLoginDisabled,
   simpleSSOLoginDisabledMiddleware,

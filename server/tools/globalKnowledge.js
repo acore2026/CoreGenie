@@ -5,7 +5,9 @@ const { v4: uuidv4 } = require("uuid");
 const { z } = require("zod");
 const { defineTool } = require("./descriptor");
 const { GlobalDocument } = require("../models/globalDocuments.ts");
-const { canDeleteGlobalDocument } = require("../utils/globalKnowledgeAccess");
+const {
+  canDeleteGlobalDocument,
+} = require("../utils/globalKnowledgeAccess.ts");
 const { SystemSettings } = require("../models/systemSettings.ts");
 const { CollectorApi } = require("../utils/collectorApi");
 const { directUploadsPath, documentsPath } = require("../utils/files");

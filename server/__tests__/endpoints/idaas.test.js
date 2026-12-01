@@ -1,6 +1,6 @@
 jest.mock("../../utils/prisma", () => ({}));
 jest.mock("../../models/systemSettings.ts", () => ({ SystemSettings: {} }));
-jest.mock("../../utils/http", () => ({
+jest.mock("../../utils/http/index.ts", () => ({
   makeJWT: jest.fn(claims => JSON.stringify(claims)),
   decodeJWT: jest.fn(token => { try { return JSON.parse(token); } catch { return {}; } }),
 }));

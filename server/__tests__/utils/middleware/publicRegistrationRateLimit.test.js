@@ -2,7 +2,7 @@ const {
   publicRegistrationRateLimit,
   MAX_ATTEMPTS,
   attempts,
-} = require("../../../utils/middleware/publicRegistrationRateLimit");
+} = require("../../../utils/middleware/publicRegistrationRateLimit.ts");
 
 function responseMock() {
   return {

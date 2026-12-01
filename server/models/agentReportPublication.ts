@@ -1,6 +1,6 @@
 import type { agent_report_publications } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 
 type PublicationInput = Pick<
   agent_report_publications,

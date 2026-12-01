@@ -1,6 +1,6 @@
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 
 const AgentSkillWhitelist = {
   SINGLE_USER_LABEL: "whitelisted_agent_skills",

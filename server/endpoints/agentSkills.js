@@ -1,12 +1,12 @@
 const fs = require("fs/promises");
 const path = require("path");
 const { PredefinedAgentSkill } = require("../models/predefinedAgentSkill.ts");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
-const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace");
+} = require("../utils/middleware/multiUserProtected.ts");
+const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
 const { handleSkillAssetUpload } = require("../utils/files/multer");
 const {
   listWorkspacePackages,

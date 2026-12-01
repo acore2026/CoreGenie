@@ -1,5 +1,5 @@
 import { errorMessage } from "../../utils/errors/message.ts";
-import { isValidUrl, safeJsonParse } from "../../utils/http/index.js";
+import { isValidUrl, safeJsonParse } from "../../utils/http/index.ts";
 import { MetaGenerator } from "../../utils/boot/MetaGenerator.js";
 import { purgeEntireVectorCache } from "../../utils/files/index.js";
 import { mergeConnections } from "./sqlConnections.ts";

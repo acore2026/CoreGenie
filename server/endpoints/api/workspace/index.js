@@ -8,8 +8,8 @@ const {
   getVectorDbClass,
   resolveProviderConnector,
 } = require("../../../utils/helpers");
-const { reqBody } = require("../../../utils/http");
-const { validApiKey } = require("../../../utils/middleware/validApiKey");
+const { reqBody } = require("../../../utils/http/index.ts");
+const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 const { VALID_CHAT_MODE } = require("../../../utils/chats/stream");
 const { EventLogs } = require("../../../models/eventLogs.ts");
 const {
@@ -19,7 +19,7 @@ const {
 const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler");
 const {
   workspaceDeletionProtection,
-} = require("../../../utils/middleware/workspaceDeletionProtection");
+} = require("../../../utils/middleware/workspaceDeletionProtection.ts");
 const {
   deleteWorkspaceFilesystemRoot,
 } = require("../../../utils/workspaceAgentInstructions");

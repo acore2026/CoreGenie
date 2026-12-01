@@ -1,8 +1,10 @@
 const { ScheduledJob } = require("../models/scheduledJob.ts");
 const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
-const { isSingleUserMode } = require("../utils/middleware/multiUserProtected");
-const { reqBody, safeJsonParse } = require("../utils/http");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
+const {
+  isSingleUserMode,
+} = require("../utils/middleware/multiUserProtected.ts");
+const { reqBody, safeJsonParse } = require("../utils/http/index.ts");
 const { BackgroundService } = require("../utils/BackgroundWorkers");
 
 // BackgroundService is a singleton, so `new BackgroundService()` anywhere in

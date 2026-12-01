@@ -6,7 +6,7 @@ import { getVectorDbClass } from "../utils/helpers/index.js";
 import { fileData } from "../utils/files/index.js";
 import { EventLogs } from "./eventLogs.ts";
 import { SystemSettings } from "./systemSettings.ts";
-import { canDeleteGlobalDocument } from "../utils/globalKnowledgeAccess.js";
+import { canDeleteGlobalDocument } from "../utils/globalKnowledgeAccess.ts";
 import {
   GLOBAL_KNOWLEDGE_NAMESPACE,
   removeGlobalKnowledgeSource,

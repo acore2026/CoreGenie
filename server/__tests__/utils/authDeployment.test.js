@@ -1,6 +1,6 @@
 jest.mock("node:fs", () => ({ readFileSync: jest.fn() }));
 const fs = require("node:fs");
-const { oauthOnly, getConfig } = require("../../utils/idaas/config");
+const { oauthOnly, getConfig } = require("../../utils/idaas/config.ts");
 
 describe("authentication deployment isolation", () => {
   const originalMode = process.env.COREGENIE_AUTH_MODE;
@@ -26,8 +26,15 @@ describe("authentication deployment isolation", () => {
       expect(fs.readFileSync).not.toHaveBeenCalled();
     }
   );
+  test("IDaaS reports a missing configuration path before opening a file", () => {
+    process.env.COREGENIE_AUTH_MODE = "idaas";
+    delete process.env.COREGENIE_IDAAS_CONFIG_FILE;
+    expect(() => getConfig()).toThrow("Missing IDaaS configuration file");
+    expect(fs.readFileSync).not.toHaveBeenCalled();
+  });
   test("IDaaS requires its own configuration instead of falling back to local login", () => {
     process.env.COREGENIE_AUTH_MODE = "idaas";
+    process.env.COREGENIE_IDAAS_CONFIG_FILE = "/missing/idaas.json";
     fs.readFileSync.mockImplementation(() => { throw new Error("missing config"); });
     expect(oauthOnly()).toBe(true);
     expect(() => getConfig()).toThrow("missing config");

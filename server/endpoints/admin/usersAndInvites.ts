@@ -6,15 +6,17 @@ const {
   canModifyAdmin,
   validCanModify,
 } = require("../../utils/helpers/admin");
-const { reqBody, userFromSession } = require("../../utils/http");
+const { reqBody, userFromSession } = require("../../utils/http/index.ts");
 const {
   strictMultiUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+} = require("../../utils/middleware/multiUserProtected.ts");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   simpleSSOLoginDisabledMiddleware,
-} = require("../../utils/middleware/simpleSSOEnabled");
+} = require("../../utils/middleware/simpleSSOEnabled.ts");
 
 function registerAdminUserAndInviteEndpoints(app: Record<string, any>): void {
   app.get(

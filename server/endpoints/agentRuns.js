@@ -9,24 +9,30 @@ const prisma = require("../utils/prisma");
 const { Workspace } = require("../models/workspace.ts");
 const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const { User } = require("../models/user.ts");
-const { reqBody, userFromSession, multiUserMode } = require("../utils/http");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const {
+  reqBody,
+  userFromSession,
+  multiUserMode,
+} = require("../utils/http/index.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
+} = require("../utils/middleware/multiUserProtected.ts");
 const {
   validWorkspaceSlug,
   validWorkspaceAndThreadSlug,
   manageWorkspaceThread,
-} = require("../utils/middleware/validWorkspace");
+} = require("../utils/middleware/validWorkspace.ts");
 const { agentRunEventBus } = require("../agent-system/eventBus");
 const { agentRunSupervisor } = require("../agent-system/supervisor");
 const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
 const { submitAgentRun } = require("../agent-system/service");
 const { agentTraceId } = require("../agent-system/observability");
 const { isTransientPrismaError } = require("../utils/prismaRetry.ts");
-const { canCollaborateOnThread } = require("../utils/workspaceCollaboration");
+const {
+  canCollaborateOnThread,
+} = require("../utils/workspaceCollaboration.ts");
 
 const ACTIVE_STATUSES = [
   "queued",

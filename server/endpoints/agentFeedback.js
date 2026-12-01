@@ -12,13 +12,13 @@ const {
   multiUserMode,
   safeJsonParse,
   userFromSession,
-} = require("../utils/http");
+} = require("../utils/http/index.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
-const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace");
+} = require("../utils/middleware/multiUserProtected.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
+const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
 const { queueAgentFeedbackSync } = require("../agent-system/feedbackSync");
 
 async function canManageChat({ chat, user, response }) {

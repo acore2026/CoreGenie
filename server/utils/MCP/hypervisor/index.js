@@ -1,4 +1,4 @@
-const { safeJsonParse } = require("../../http");
+const { safeJsonParse } = require("../../http/index.ts");
 const path = require("path");
 const fs = require("fs");
 const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
@@ -11,7 +11,7 @@ const {
 const {
   StreamableHTTPClientTransport,
 } = require("@modelcontextprotocol/sdk/client/streamableHttp.js");
-const { patchShellEnvironmentPath } = require("../../helpers/shell");
+const { patchShellEnvironmentPath } = require("../../helpers/shell.ts");
 
 /**
  * @typedef {'stdio' | 'http'} MCPServerTypes

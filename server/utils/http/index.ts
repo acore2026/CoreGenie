@@ -1,18 +1,28 @@
-process.env.NODE_ENV === "development"
-  ? require("dotenv").config({ path: `.env.${process.env.NODE_ENV}` })
-  : require("dotenv").config();
-const JWT = require("jsonwebtoken");
-const { User } = require("../../models/user.ts");
-const { jsonrepair } = require("jsonrepair");
-const extract = require("extract-json-from-string");
+import "../boot/environment.ts";
+import type { Request, Response } from "express";
+import type { SignOptions } from "jsonwebtoken";
+import JWT from "jsonwebtoken";
+import { jsonrepair } from "jsonrepair";
+import extract from "extract-json-from-string";
+import { oauthOnly } from "../idaas/config.ts";
+import { User } from "../../models/user.ts";
+import { validOAuthSession } from "../idaas/sessions.ts";
 
-function reqBody(request) {
+export interface SessionClaims {
+  id?: number | null;
+  username?: string | null;
+  p?: string | null;
+  authProvider?: string;
+  sid?: string;
+  [key: string]: unknown;
+}
+function reqBody(request: Pick<Request, "body">) {
   return typeof request.body === "string"
     ? JSON.parse(request.body)
     : request.body;
 }
 
-function queryParams(request) {
+function queryParams(request: Pick<Request, "query">) {
   return request.query;
 }
 
@@ -22,10 +32,12 @@ function queryParams(request) {
  * @param {string} expiry - The expiry time for the JWT (default: 30 days)
  * @returns {string} The JWT
  */
-function makeJWT(info = {}, expiry = "30d") {
+function makeJWT(info: object = {}, expiry: string | number = "30d") {
   if (!process.env.JWT_SECRET)
     throw new Error("Cannot create JWT as JWT_SECRET is unset.");
-  return JWT.sign(info, process.env.JWT_SECRET, { expiresIn: expiry });
+  return JWT.sign(info, process.env.JWT_SECRET, {
+    expiresIn: expiry as SignOptions["expiresIn"],
+  });
 }
 
 /**
@@ -36,7 +48,10 @@ function makeJWT(info = {}, expiry = "30d") {
  * @param {import("express").Response} response - The response object
  * @returns {Promise<import("@prisma/client").users | null>} The user
  */
-async function userFromSession(request, response = null) {
+async function userFromSession(
+  request: Request,
+  response: Response | null = null
+): Promise<Awaited<ReturnType<typeof User.get>>> {
   if (!!response && !!response.locals?.user) {
     return response.locals.user;
   }
@@ -53,31 +68,32 @@ async function userFromSession(request, response = null) {
     return null;
   }
 
-  if (!(await require("../idaas/sessions").validOAuthSession(valid)))
-    return null;
+  if (!(await validOAuthSession(valid))) return null;
 
   const user = await User.get({ id: valid.id });
   return user?.suspended ? null : user;
 }
 
-function decodeJWT(jwtToken) {
+function decodeJWT(jwtToken: string): SessionClaims {
   try {
+    if (!process.env.JWT_SECRET) throw new Error("JWT secret is unset.");
     const claims = JWT.verify(jwtToken, process.env.JWT_SECRET);
-    if (
-      require("../idaas/config").oauthOnly() &&
-      claims.authProvider !== "idaas"
-    )
+    if (typeof claims === "string") return { id: null, p: null };
+    if (oauthOnly() && claims.authProvider !== "idaas")
       return { id: null, p: null };
     return claims;
   } catch {}
   return { p: null, id: null, username: null };
 }
 
-function multiUserMode(response) {
+function multiUserMode(response: Response): boolean | undefined {
   return response?.locals?.multiUserMode;
 }
 
-function parseAuthHeader(headerValue = null, apiKey = null) {
+function parseAuthHeader(
+  headerValue: string | null = null,
+  apiKey: string | null = null
+) {
   if (headerValue === null || apiKey === null) return {};
   if (headerValue === "Authorization")
     return { Authorization: `Bearer ${apiKey}` };
@@ -85,8 +101,11 @@ function parseAuthHeader(headerValue = null, apiKey = null) {
 }
 
 /** @param {string|null} jsonString @param {unknown} fallback @returns {unknown} */
-function safeJsonParse(jsonString, fallback = null) {
-  if (jsonString === null) return fallback;
+function safeJsonParse(
+  jsonString: string | null | undefined,
+  fallback: unknown = null
+): unknown {
+  if (jsonString == null) return fallback;
 
   try {
     return JSON.parse(jsonString);
@@ -115,7 +134,10 @@ function isValidUrl(urlString = "") {
   return false;
 }
 
-function toValidNumber(number = null, fallback = null) {
+function toValidNumber<T = null>(
+  number: unknown = null,
+  fallback: T | null = null
+) {
   if (isNaN(Number(number))) return fallback;
   return Number(number);
 }
@@ -127,7 +149,7 @@ function toValidNumber(number = null, fallback = null) {
  * @param {string} str - The string to decode.
  * @returns {string} The decoded string.
  */
-function decodeHtmlEntities(str) {
+function decodeHtmlEntities(str: string) {
   return str
     .replace(/&#34;/g, '"')
     .replace(/&#39;/g, "'")
@@ -136,7 +158,7 @@ function decodeHtmlEntities(str) {
     .replace(/&amp;/g, "&");
 }
 
-module.exports = {
+export {
   reqBody,
   multiUserMode,
   queryParams,

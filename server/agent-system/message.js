@@ -1,4 +1,4 @@
-const { safeJsonParse } = require("../utils/http");
+const { safeJsonParse } = require("../utils/http/index.ts");
 const { WORKSPACE_FILE_MIME } = require("./attachments");
 
 function contentText(content) {

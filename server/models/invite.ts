@@ -1,6 +1,6 @@
 import uuidAPIKey from "uuid-apikey";
 import type { invites, Prisma } from "@prisma/client";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";

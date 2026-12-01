@@ -3,11 +3,11 @@ const {
   meetingWorkbook,
   meetingError,
 } = require("../contracts/meetingLists.mts");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
+} = require("../utils/middleware/multiUserProtected.ts");
 const catalog = require("../utils/threeGppCatalog");
 const { downloadMeetingList } = require("../utils/threeGppMeetingList");
 const {
@@ -16,7 +16,7 @@ const {
 } = require("../utils/threeGppBaselineSpec");
 const { createCatalog } = require("../utils/globalReferenceCatalog");
 const multer = require("multer");
-const { reqBody } = require("../utils/http");
+const { reqBody } = require("../utils/http/index.ts");
 const docAssistant = require("../utils/threeGppDocAssistant");
 
 const batchExcelUpload = multer({

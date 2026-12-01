@@ -1,5 +1,5 @@
 const { sourceIdentifier } = require("../../chats");
-const { safeJsonParse } = require("../../http");
+const { safeJsonParse } = require("../../http/index.ts");
 const { TokenManager } = require("../tiktoken");
 const { convertToPromptHistory } = require("./responses");
 

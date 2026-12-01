@@ -1,10 +1,10 @@
 const { User } = require("../../../models/user.ts");
 const { TemporaryAuthToken } = require("../../../models/temporaryAuthToken.ts");
-const { multiUserMode } = require("../../../utils/http");
+const { multiUserMode } = require("../../../utils/http/index.ts");
 const {
   simpleSSOEnabled,
-} = require("../../../utils/middleware/simpleSSOEnabled");
-const { validApiKey } = require("../../../utils/middleware/validApiKey");
+} = require("../../../utils/middleware/simpleSSOEnabled.ts");
+const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 
 function apiUserManagementEndpoints(app) {
   if (!app) return;

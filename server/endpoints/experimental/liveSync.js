@@ -2,16 +2,20 @@ const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
 const { Document } = require("../../models/documents.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
 const { SystemSettings } = require("../../models/systemSettings.ts");
-const { reqBody } = require("../../utils/http");
+const { reqBody } = require("../../utils/http/index.ts");
 const {
   featureFlagEnabled,
-} = require("../../utils/middleware/featureFlagEnabled");
+} = require("../../utils/middleware/featureFlagEnabled.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
-const { validWorkspaceSlug } = require("../../utils/middleware/validWorkspace");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+} = require("../../utils/middleware/multiUserProtected.ts");
+const {
+  validWorkspaceSlug,
+} = require("../../utils/middleware/validWorkspace.ts");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 
 function liveSyncEndpoints(app) {
   if (!app) return;

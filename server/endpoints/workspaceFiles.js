@@ -2,13 +2,13 @@ const fs = require("fs/promises");
 const path = require("path");
 const archiver = require("archiver");
 const { v4: uuidv4 } = require("uuid");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
-const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace");
-const { validApiKey } = require("../utils/middleware/validApiKey");
+} = require("../utils/middleware/multiUserProtected.ts");
+const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
+const { validApiKey } = require("../utils/middleware/validApiKey.ts");
 const filesystem = require("../services/workspaceFiles");
 const { handleWorkspaceFileUpload } = require("../utils/files/multer");
 const { Workspace } = require("../models/workspace.ts");

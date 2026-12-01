@@ -1,7 +1,7 @@
 import type { agent_run_artifacts } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { randomUUID as uuidv4 } from "node:crypto";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 import { createHash } from "node:crypto";
 
 type ArtifactInput = Pick<agent_run_artifacts, "title"> &

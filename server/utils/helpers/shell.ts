@@ -20,6 +20,4 @@ async function patchShellEnvironmentPath() {
   }
 }
 
-module.exports = {
-  patchShellEnvironmentPath,
-};
+export { patchShellEnvironmentPath };

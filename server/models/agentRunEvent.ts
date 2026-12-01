@@ -1,6 +1,6 @@
 import type { agent_run_events } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 import { agentRunEventBus } from "../agent-system/eventBus.js";
 import { withPrismaRetry } from "../utils/prismaRetry.ts";
 const appendQueues = new Map<string, Promise<unknown>>();

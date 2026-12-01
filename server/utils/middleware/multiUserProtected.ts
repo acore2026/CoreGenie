@@ -1,5 +1,6 @@
-const { SystemSettings } = require("../../models/systemSettings.ts");
-const { userFromSession } = require("../http");
+import type { Request, Response, NextFunction } from "express";
+import { SystemSettings } from "../../models/systemSettings.ts";
+import { userFromSession } from "../http/index.ts";
 const ROLES = {
   all: "<all>",
   admin: "admin",
@@ -13,7 +14,11 @@ const DEFAULT_ROLES = [ROLES.admin, ROLES.admin];
  * requesting user has the appropriate role to modify or call the URL.
  * @returns {function}
  */
-async function isSingleUserMode(_request, response, next) {
+async function isSingleUserMode(
+  _request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const multiUserMode = await SystemSettings.isMultiUserMode();
   if (multiUserMode) return response.sendStatus(401).end();
   next();
@@ -27,7 +32,7 @@ async function isSingleUserMode(_request, response, next) {
  * @returns {function}
  */
 function strictMultiUserRoleValid(allowedRoles = DEFAULT_ROLES) {
-  return async (request, response, next) => {
+  return async (request: Request, response: Response, next: NextFunction) => {
     // If the access-control is allowable for all - skip validations and continue;
     if (allowedRoles.includes(ROLES.all)) {
       next();
@@ -56,7 +61,7 @@ function strictMultiUserRoleValid(allowedRoles = DEFAULT_ROLES) {
  * @returns {function}
  */
 function flexUserRoleValid(allowedRoles = DEFAULT_ROLES) {
-  return async (request, response, next) => {
+  return async (request: Request, response: Response, next: NextFunction) => {
     // If the access-control is allowable for all - skip validations and continue;
     // It does not matter if multi-user or not.
     if (allowedRoles.includes(ROLES.all)) {
@@ -85,7 +90,11 @@ function flexUserRoleValid(allowedRoles = DEFAULT_ROLES) {
 
 // Middleware check on a public route if the instance is in a valid
 // multi-user set up.
-async function isMultiUserSetup(_request, response, next) {
+async function isMultiUserSetup(
+  _request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const multiUserMode = await SystemSettings.isMultiUserMode();
   if (!multiUserMode) {
     response.status(403).json({
@@ -98,7 +107,7 @@ async function isMultiUserSetup(_request, response, next) {
   return;
 }
 
-module.exports = {
+export {
   ROLES,
   isSingleUserMode,
   strictMultiUserRoleValid,

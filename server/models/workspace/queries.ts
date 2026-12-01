@@ -8,7 +8,7 @@ import {
 import { WorkspaceUser } from "../workspaceUsers.ts";
 import { User } from "../user.ts";
 import { Document } from "../documents.ts";
-import { ROLES } from "../../utils/middleware/multiUserProtected.js";
+import { ROLES } from "../../utils/middleware/multiUserProtected.ts";
 type Viewer = Pick<users, "id" | "role">;
 export const workspaceQueries = {
   getWithUser: async function (
@@ -68,10 +68,11 @@ export const workspaceQueries = {
   },
 
   getAccessibleWithUser: async function (
-    user: Viewer,
+    user: Viewer | null,
     clause: Prisma.workspacesWhereInput = {}
   ) {
     const workspace = await this.get(clause);
+    if (!workspace) return null;
     const viewerAccess = await this.accessForUser(user, workspace);
     if (!viewerAccess) return null;
     if (viewerAccess === "public_readonly") {

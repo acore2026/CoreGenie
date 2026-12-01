@@ -1,14 +1,14 @@
 const { EventLogs } = require("../models/eventLogs.ts");
 const { Invite } = require("../models/invite.ts");
 const { User } = require("../models/user.ts");
-const { reqBody, userFromSession } = require("../utils/http");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { reqBody, userFromSession } = require("../utils/http/index.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   simpleSSOLoginDisabledMiddleware,
-} = require("../utils/middleware/simpleSSOEnabled");
+} = require("../utils/middleware/simpleSSOEnabled.ts");
 const {
   publicRegistrationRateLimit,
-} = require("../utils/middleware/publicRegistrationRateLimit");
+} = require("../utils/middleware/publicRegistrationRateLimit.ts");
 
 function inviteEndpoints(app) {
   if (!app) return;

@@ -8,7 +8,7 @@ const {
   clientAbortedHandler,
 } = require("../../helpers/chat/responses");
 const { v4: uuidv4 } = require("uuid");
-const { toValidNumber } = require("../../http");
+const { toValidNumber } = require("../../http/index.ts");
 const { getAnythingLLMUserAgent } = require("../../../endpoints/utils");
 
 class GenericOpenAiLLM {

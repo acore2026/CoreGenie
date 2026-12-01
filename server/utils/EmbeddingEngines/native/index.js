@@ -2,7 +2,7 @@ const path = require("path");
 const fs = require("fs");
 const { toChunks, reportEmbeddingProgress } = require("../../helpers");
 const { v4 } = require("uuid");
-const { SUPPORTED_NATIVE_EMBEDDING_MODELS } = require("./constants");
+const { SUPPORTED_NATIVE_EMBEDDING_MODELS } = require("./constants.ts");
 
 const REQUIRED_MODEL_FILES = [
   ["config.json", 2],

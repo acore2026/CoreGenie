@@ -1,11 +1,11 @@
 /* eslint-env jest, node */
-jest.mock("../../utils/middleware/validatedRequest", () => ({
+jest.mock("../../utils/middleware/validatedRequest.ts", () => ({
   validatedRequest: jest.fn(),
 }));
 jest.mock("../../models/systemSettings.ts", () => ({
   SystemSettings: { isMultiUserMode: jest.fn() },
 }));
-jest.mock("../../utils/http", () => ({
+jest.mock("../../utils/http/index.ts", () => ({
   userFromSession: jest.fn(async (_, response) => response.locals.user),
   reqBody: (request) => request.body,
 }));
@@ -29,7 +29,7 @@ jest.mock("../../models/announcement.ts", () => {
 });
 const { Announcement } = require("../../models/announcement.ts");
 const { announcementEndpoints } = require("../../endpoints/announcements");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../../utils/middleware/validatedRequest.ts");
 const routes = {};
 announcementEndpoints(
   Object.fromEntries(

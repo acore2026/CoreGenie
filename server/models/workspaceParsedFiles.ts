@@ -5,7 +5,7 @@ import { errorMessage } from "../utils/errors/message.ts";
 import { EventLogs } from "./eventLogs.ts";
 import { Document } from "./documents.ts";
 import { documentsPath, directUploadsPath } from "../utils/files/index.js";
-import { safeJsonParse } from "../utils/http/index.js";
+import { safeJsonParse } from "../utils/http/index.ts";
 import fs from "node:fs";
 import path from "node:path";
 import type { workspaces } from "@prisma/client";

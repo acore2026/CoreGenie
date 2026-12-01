@@ -1,3 +1,9 @@
+import type { Request } from "express";
+type UserId = number | null | undefined;
+interface Locale {
+  timezone: string;
+  lang: string;
+}
 /**
  * UserMetaCache
  *
@@ -19,14 +25,14 @@ const DEFAULT_TIMEZONE = "UTC";
 const DEFAULT_LANG = "en";
 
 class _UserMetaCache {
-  #cache = new Map();
+  #cache = new Map<number | "primary", Locale>();
 
   /**
    * Validate that a string is a recognised IANA timezone identifier.
    * @param {string} tz
    * @returns {boolean}
    */
-  #isValidTimezone(tz) {
+  #isValidTimezone(tz: string) {
     if (!tz || typeof tz !== "string") return false;
     try {
       Intl.DateTimeFormat(undefined, { timeZone: tz });
@@ -41,7 +47,7 @@ class _UserMetaCache {
    * @param {number|null|undefined} userId
    * @returns {number|'primary'}
    */
-  #key(userId) {
+  #key(userId: UserId) {
     return userId ?? "primary";
   }
 
@@ -52,15 +58,15 @@ class _UserMetaCache {
    * @param {number|null} userId - Numeric user ID, or null for single-user mode.
    * @param {{ timezone?: string, lang?: string }} meta
    */
-  set(userId, { timezone, lang } = {}) {
+  set(userId: UserId, { timezone, lang }: Partial<Locale> = {}) {
     const key = this.#key(userId);
-    const current = this.#cache.get(key) || {};
+    const current = this.#cache.get(key);
     this.#cache.set(key, {
       timezone:
         timezone && this.#isValidTimezone(timezone)
           ? timezone
-          : current.timezone || DEFAULT_TIMEZONE,
-      lang: lang || current.lang || DEFAULT_LANG,
+          : current?.timezone || DEFAULT_TIMEZONE,
+      lang: lang || current?.lang || DEFAULT_LANG,
     });
   }
 
@@ -71,7 +77,7 @@ class _UserMetaCache {
    * @param {number|null} userId - Numeric user ID, or null for single-user mode.
    * @returns {{ timezone: string, lang: string }}
    */
-  get(userId) {
+  get(userId: UserId) {
     return (
       this.#cache.get(this.#key(userId)) || {
         timezone: DEFAULT_TIMEZONE,
@@ -87,7 +93,7 @@ class _UserMetaCache {
    * @param {import('express').Request} request
    * @param {number|null} userId - null for single-user mode (stored under 'primary')
    */
-  setFromRequest(request, userId = null) {
+  setFromRequest(request: Request, userId: UserId = null) {
     const timezone = request.header("X-Timezone");
     const lang = request.header("X-Language");
     if (timezone || lang) this.set(userId, { timezone, lang });
@@ -95,4 +101,4 @@ class _UserMetaCache {
 }
 
 const UserMetaCache = new _UserMetaCache();
-module.exports = { UserMetaCache };
+export { UserMetaCache };

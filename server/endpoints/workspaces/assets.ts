@@ -3,12 +3,16 @@ const fs = require("fs");
 const { normalizePath, isWithin } = require("../../utils/files");
 const { Workspace } = require("../../models/workspace.ts");
 const { handlePfpUpload } = require("../../utils/files/multer");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
-const { validWorkspaceSlug } = require("../../utils/middleware/validWorkspace");
+} = require("../../utils/middleware/multiUserProtected.ts");
+const {
+  validWorkspaceSlug,
+} = require("../../utils/middleware/validWorkspace.ts");
 const {
   determineWorkspacePfpFilepath,
   fetchPfp,

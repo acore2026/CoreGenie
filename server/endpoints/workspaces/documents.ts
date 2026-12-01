@@ -1,18 +1,26 @@
 const { z } = require("zod");
-const { reqBody, multiUserMode, userFromSession } = require("../../utils/http");
+const {
+  reqBody,
+  multiUserMode,
+  userFromSession,
+} = require("../../utils/http/index.ts");
 const { typedHandler } = require("../../utils/http/typedHandler.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { Document } = require("../../models/documents.ts");
 const { DocumentVectors } = require("../../models/vectors.ts");
 const { getVectorDbClass } = require("../../utils/helpers");
 const { handleFileUpload } = require("../../utils/files/multer");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
-const { validWorkspaceSlug } = require("../../utils/middleware/validWorkspace");
+const {
+  validWorkspaceSlug,
+} = require("../../utils/middleware/validWorkspace.ts");
 const { CollectorApi } = require("../../utils/collectorApi");
 const { purgeDocument } = require("../../utils/files/purgeDocument");
 

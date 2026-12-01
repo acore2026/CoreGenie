@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../utils/middleware/validatedRequest", () => ({ validatedRequest: jest.fn() }));
+jest.mock("../../utils/middleware/validatedRequest.ts", () => ({ validatedRequest: jest.fn() }));
 jest.mock("../../utils/files/multer", () => ({ handleGlobalKnowledgeUpload: jest.fn() }));
 jest.mock("../../models/globalDocuments.ts", () => ({ GlobalDocument: { all: jest.fn(), get: jest.fn(), addDocuments: jest.fn(), delete: jest.fn() } }));
 jest.mock("../../utils/prisma", () => ({ users: { findMany: jest.fn() } }));
@@ -14,7 +14,7 @@ jest.mock("../../utils/globalKnowledge", () => ({
 }));
 const { GlobalDocument } = require("../../models/globalDocuments.ts");
 const prisma = require("../../utils/prisma");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../../utils/middleware/validatedRequest.ts");
 const { globalKnowledgeEndpoints } = require("../../endpoints/globalKnowledge");
 const { getGlobalKnowledgeDownload, removeGlobalKnowledgeSource } = require("../../utils/globalKnowledge");
 const routes = {};

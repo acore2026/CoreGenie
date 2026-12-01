@@ -1,10 +1,10 @@
 const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
-const { reqBody, userFromSession } = require("../utils/http");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { reqBody, userFromSession } = require("../utils/http/index.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
+} = require("../utils/middleware/multiUserProtected.ts");
 
 function agentSkillWhitelistEndpoints(app) {
   if (!app) return;

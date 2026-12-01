@@ -1,6 +1,6 @@
 const { ChatOpenAI } = require("@langchain/openai");
 const { CompatibleChatCompletions } = require("./compatibleChatCompletions");
-const { toValidNumber } = require("../utils/http");
+const { toValidNumber } = require("../utils/http/index.ts");
 const { GenericOpenAiLLM } = require("../utils/AiProviders/genericOpenAi");
 
 const SUPPORTED_LLM_PROVIDERS = new Set(["openai", "generic-openai"]);

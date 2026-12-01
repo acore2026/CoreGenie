@@ -18,7 +18,7 @@ jest.mock("../../models/workspaceCreation.ts", () => ({
 jest.mock("../../models/eventLogs.ts", () => ({
   EventLogs: { logEvent: jest.fn() },
 }));
-jest.mock("../../utils/http", () => ({
+jest.mock("../../utils/http/index.ts", () => ({
   reqBody: (request) => request.body,
   userFromSession: async (_, response) => response.locals.user,
   multiUserMode: (response) => response.locals.multiUserMode,
@@ -30,13 +30,13 @@ jest.mock("../../utils/http", () => ({
     }
   },
 }));
-jest.mock("../../utils/middleware/validatedRequest", () => ({
+jest.mock("../../utils/middleware/validatedRequest.ts", () => ({
   validatedRequest: jest.fn(),
 }));
 const { Workspace } = require("../../models/workspace.ts");
 const { creationMembers } = require("../../models/workspaceCreation.ts");
 const { workspaceEndpoints } = require("../../endpoints/workspaces");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const { validatedRequest } = require("../../utils/middleware/validatedRequest.ts");
 const routes = {};
 workspaceEndpoints(
   new Proxy(

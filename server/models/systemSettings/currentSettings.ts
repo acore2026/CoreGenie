@@ -1,6 +1,6 @@
 import { NativeEmbedder } from "../../utils/EmbeddingEngines/native/index.js";
 import { getBaseLLMProviderModel } from "../../utils/helpers/index.js";
-import { DEFAULT_AGENT_CLARIFYING_QUESTIONS_ENABLED } from "../../utils/agents/skillDefaults.js";
+import { DEFAULT_AGENT_CLARIFYING_QUESTIONS_ENABLED } from "../../utils/agents/skillDefaults.ts";
 export async function currentSettings() {
   const { SystemSettings } = await import("../systemSettings.ts");
   const { hasVectorCachedFiles } = await import("../../utils/files/index.js");

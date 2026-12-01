@@ -1,4 +1,4 @@
-import { makeJWT } from "../utils/http/index.js";
+import { makeJWT } from "../utils/http/index.ts";
 import uuidAPIKey from "uuid-apikey";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";

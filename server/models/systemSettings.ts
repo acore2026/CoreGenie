@@ -1,4 +1,4 @@
-import "./systemSettings/environment.ts";
+import "../utils/boot/environment.ts";
 import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";

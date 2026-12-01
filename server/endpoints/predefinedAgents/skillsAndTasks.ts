@@ -3,11 +3,13 @@ const {
   PredefinedAgentSkill,
 } = require("../../models/predefinedAgentSkill.ts");
 const { PredefinedQuickTask } = require("../../models/predefinedQuickTask.ts");
-const { reqBody } = require("../../utils/http");
-const { validatedRequest } = require("../../utils/middleware/validatedRequest");
+const { reqBody } = require("../../utils/http/index.ts");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
-} = require("../../utils/middleware/multiUserProtected");
+} = require("../../utils/middleware/multiUserProtected.ts");
 const { publicSkill } = require("../agentSkills");
 const {
   EDIT_ROLES,

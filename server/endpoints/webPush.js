@@ -1,5 +1,5 @@
-const { reqBody } = require("../utils/http");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+const { reqBody } = require("../utils/http/index.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const { pushNotificationService } = require("../utils/PushNotifications");
 
 function webPushEndpoints(app) {

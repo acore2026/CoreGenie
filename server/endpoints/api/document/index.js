@@ -1,4 +1,4 @@
-const { validApiKey } = require("../../../utils/middleware/validApiKey");
+const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 const { handleAPIFileUpload } = require("../../../utils/files/multer");
 const {
   viewLocalFiles,
@@ -7,7 +7,7 @@ const {
   normalizePath,
   isWithin,
 } = require("../../../utils/files");
-const { reqBody, safeJsonParse } = require("../../../utils/http");
+const { reqBody, safeJsonParse } = require("../../../utils/http/index.ts");
 const { EventLogs } = require("../../../models/eventLogs.ts");
 const { CollectorApi } = require("../../../utils/collectorApi");
 const fs = require("fs");

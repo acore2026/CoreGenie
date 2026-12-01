@@ -6,8 +6,8 @@ const { Workspace } = require("../../../models/workspace.ts");
 const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
 const { WorkspaceUser } = require("../../../models/workspaceUsers.ts");
 const { canModifyAdmin } = require("../../../utils/helpers/admin");
-const { multiUserMode, reqBody } = require("../../../utils/http");
-const { validApiKey } = require("../../../utils/middleware/validApiKey");
+const { multiUserMode, reqBody } = require("../../../utils/http/index.ts");
+const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 
 function apiAdminEndpoints(app) {
   if (!app) return;

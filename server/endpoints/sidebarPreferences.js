@@ -1,5 +1,5 @@
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
-const { userFromSession, reqBody } = require("../utils/http");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
+const { userFromSession, reqBody } = require("../utils/http/index.ts");
 const { SidebarPreferences } = require("../models/sidebarPreferences.ts");
 const { GlobalWorkspaceGroups } = require("../models/globalWorkspaceGroups.ts");
 

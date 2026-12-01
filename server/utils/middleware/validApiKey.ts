@@ -1,7 +1,12 @@
-const { ApiKey } = require("../../models/apiKeys.ts");
-const { SystemSettings } = require("../../models/systemSettings.ts");
+import type { Request, Response, NextFunction } from "express";
+import { ApiKey } from "../../models/apiKeys.ts";
+import { SystemSettings } from "../../models/systemSettings.ts";
 
-async function validApiKey(request, response, next) {
+async function validApiKey(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const multiUserMode = await SystemSettings.isMultiUserMode();
   response.locals.multiUserMode = multiUserMode;
 
@@ -26,6 +31,4 @@ async function validApiKey(request, response, next) {
   next();
 }
 
-module.exports = {
-  validApiKey,
-};
+export { validApiKey };

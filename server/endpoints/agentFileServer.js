@@ -2,12 +2,12 @@ const {
   userFromSession,
   multiUserMode,
   safeJsonParse,
-} = require("../utils/http");
-const { validatedRequest } = require("../utils/middleware/validatedRequest");
+} = require("../utils/http/index.ts");
+const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,
   ROLES,
-} = require("../utils/middleware/multiUserProtected");
+} = require("../utils/middleware/multiUserProtected.ts");
 const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { Workspace } = require("../models/workspace.ts");
 const { ScheduledJobRun } = require("../models/scheduledJobRun.ts");
