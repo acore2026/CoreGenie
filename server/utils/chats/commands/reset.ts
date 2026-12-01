@@ -1,11 +1,11 @@
-const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
+import { WorkspaceChats } from "../../../models/workspaceChats.ts";
 
 async function resetMemory(
-  workspace,
-  _message,
-  msgUUID,
-  user = null,
-  thread = null
+  workspace: { id: number },
+  _message: string,
+  msgUUID: string,
+  user: { id: number } | null = null,
+  thread: { id: number } | null = null
 ) {
   // If thread is present we are wanting to reset this specific thread. Not the whole workspace.
   thread
@@ -15,11 +15,6 @@ async function resetMemory(
         thread.id
       )
     : await WorkspaceChats.markHistoryInvalid(workspace.id, user);
-
-  // If the workspace uses a model router, clear the sticky route and LLM
-  // classification cache so the router re-evaluates from scratch.
-  const { ModelRouterService } = require("../../router");
-  ModelRouterService.resetForWorkspace(workspace, user, thread);
 
   return {
     uuid: msgUUID,
@@ -32,6 +27,4 @@ async function resetMemory(
   };
 }
 
-module.exports = {
-  resetMemory,
-};
+export { resetMemory };

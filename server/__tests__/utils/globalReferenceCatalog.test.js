@@ -2,7 +2,7 @@ jest.mock("../../utils/prisma", () => ({}));
 const {
   createCatalog,
   referenceKey,
-} = require("../../utils/globalReferenceCatalog");
+} = require("../../utils/globalReferenceCatalog.ts");
 
 function fixture() {
   const rows = new Map();

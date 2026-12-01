@@ -1,10 +1,12 @@
-const { createHash, randomUUID } = require("crypto");
-const prisma = require("./prisma");
-const official = require("./threeGppCatalog");
+import { createHash, randomUUID } from "node:crypto";
+import type { global_reference_entries } from "@prisma/client";
+import { errorMessage } from "./errors/message.ts";
+import prisma from "./prisma/index.js";
+import * as official from "./threeGppCatalog.ts";
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 
-function referenceKey(group, meetingId) {
+function referenceKey(group: string, meetingId?: string | null) {
   if (
     !official.GROUPS.includes(group) ||
     (meetingId != null &&
@@ -16,9 +18,13 @@ function referenceKey(group, meetingId) {
     : `3gpp/meetings/${group}`;
 }
 
-function createCatalog(db = prisma, source = official, now = () => new Date()) {
+function createCatalog(
+  db: Pick<typeof prisma, "global_reference_entries"> = prisma,
+  source = official,
+  now = () => new Date()
+) {
   const table = db.global_reference_entries;
-  async function ensure(key) {
+  async function ensure(key: string) {
     return table.upsert({
       where: { key },
       create: { key, nextRefreshAt: now() },
@@ -26,7 +32,7 @@ function createCatalog(db = prisma, source = official, now = () => new Date()) {
     });
   }
 
-  async function read(group, meetingId) {
+  async function read(group: string, meetingId?: string | null) {
     const key = referenceKey(group, meetingId);
     if (meetingId) {
       const list = await table.findUnique({
@@ -34,7 +40,9 @@ function createCatalog(db = prisma, source = official, now = () => new Date()) {
       });
       if (
         !list?.payload ||
-        !JSON.parse(list.payload).meetings.some((item) => item.id === meetingId)
+        !(JSON.parse(list.payload).meetings as official.CatalogMeeting[]).some(
+          (item) => item.id === meetingId
+        )
       )
         throw new Error("该会议尚未进入共享目录，请先选择已同步的会议。");
     }
@@ -67,7 +75,9 @@ function createCatalog(db = prisma, source = official, now = () => new Date()) {
     };
   }
 
-  async function refresh(row) {
+  async function refresh(
+    row: Pick<global_reference_entries, "key" | "payload">
+  ): Promise<"retry" | "skipped" | "updated"> {
     const token = randomUUID();
     const started = now();
     const claim = await table.updateMany({
@@ -85,7 +95,13 @@ function createCatalog(db = prisma, source = official, now = () => new Date()) {
     if (!claim.count) return "skipped";
     const [, kind, group, meetingId] = row.key.split("/");
     try {
-      let data;
+      let data: {
+        meetings?: official.CatalogMeeting[];
+        items?: unknown[];
+        stale: boolean;
+        fetchedAt: string;
+        [key: string]: unknown;
+      };
       let interval = SIX_HOURS;
       if (kind === "meetings") data = await source.meetings(group);
       else {
@@ -94,7 +110,7 @@ function createCatalog(db = prisma, source = official, now = () => new Date()) {
         });
         const meeting =
           list?.payload &&
-          JSON.parse(list.payload).meetings.find(
+          (JSON.parse(list.payload).meetings as official.CatalogMeeting[]).find(
             (item) => item.id === meetingId
           );
         if (!meeting)
@@ -130,15 +146,15 @@ function createCatalog(db = prisma, source = official, now = () => new Date()) {
         },
       });
       if (!saved.count) return "skipped";
-      if (kind === "meetings") {
+      if (kind === "meetings" && data.meetings) {
         // Warm recent and upcoming published folders, not all historical agendas.
         const month = `${started.getUTCFullYear()}-${String(started.getUTCMonth() + 1).padStart(2, "0")}`;
         const dated = data.meetings.filter((item) => item.date);
         const recent = dated
-          .filter((item) => item.date.slice(0, 7) <= month)
+          .filter((item) => (item.date ?? "").slice(0, 7) <= month)
           .slice(-2);
         const upcoming = dated
-          .filter((item) => item.date.slice(0, 7) > month)
+          .filter((item) => (item.date ?? "").slice(0, 7) > month)
           .slice(0, 2);
         const selected =
           recent.length || upcoming.length
@@ -152,7 +168,7 @@ function createCatalog(db = prisma, source = official, now = () => new Date()) {
       await table.updateMany({
         where: { key: row.key, leaseToken: token },
         data: {
-          lastError: String(error.message).slice(0, 1000),
+          lastError: String(errorMessage(error)).slice(0, 1000),
           nextRefreshAt: new Date(now().getTime() + 15 * 60 * 1000),
           leaseToken: null,
           leaseUntil: null,
@@ -180,4 +196,4 @@ function createCatalog(db = prisma, source = official, now = () => new Date()) {
   return { read, sync, refresh };
 }
 
-module.exports = { createCatalog, referenceKey };
+export { createCatalog, referenceKey };

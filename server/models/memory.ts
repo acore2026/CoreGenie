@@ -22,7 +22,7 @@ const Memory = {
    */
   forUserWorkspace: async function (
     userId: number | null,
-    workspaceId: number
+    workspaceId: number | null
   ) {
     try {
       const memories = await prisma.memories.findMany({

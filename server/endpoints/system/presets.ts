@@ -5,7 +5,7 @@ const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
 const {
   SystemPromptVariables,
 } = require("../../models/systemPromptVariables.ts");
-const { VALID_COMMANDS } = require("../../utils/chats");
+const { VALID_COMMANDS } = require("../../utils/chats/index.ts");
 const {
   validatedRequest,
 } = require("../../utils/middleware/validatedRequest.ts");

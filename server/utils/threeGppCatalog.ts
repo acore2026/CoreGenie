@@ -1,4 +1,39 @@
-const { load } = require("cheerio");
+import { load } from "cheerio";
+import { errorMessage } from "./errors/message.ts";
+type Snapshot<T> = T & { fetchedAt: string; stale: boolean; warning?: string };
+interface Link {
+  name: string;
+  url: string;
+  text: string;
+}
+interface Heading {
+  value: string;
+  label: string;
+  source: string;
+  title: string;
+}
+interface KiReference {
+  value: string;
+  label: string;
+  source: string;
+  agendaItem: string;
+  isKeyIssue: boolean;
+  referenceTdoc: string;
+  referenceTitle: string;
+}
+export interface AgendaDocument {
+  document: string;
+  title: string;
+  agenda: string;
+  source: string;
+  status: string;
+  type: string;
+  purpose: string;
+  release: string;
+  workItem: string;
+  comments: string;
+  referenceUrl: string;
+}
 
 const GROUPS = [
   "SA",
@@ -23,14 +58,20 @@ const GROUPS = [
 const ORIGIN = "https://www.3gpp.org";
 const TTL = 60 * 60 * 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
-const cache = new Map();
-const pending = new Map();
-const clean = (value) =>
+const cache = new Map<
+  string,
+  { value?: Snapshot<object>; expires: number; error?: string }
+>();
+const pending = new Map<string, Promise<Snapshot<object>>>();
+const clean = (value: unknown) =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim();
 
-function officialUrl(value, base = `${ORIGIN}/ftp/`) {
+function officialUrl(
+  value: string | URL,
+  base: string | URL = `${ORIGIN}/ftp/`
+) {
   const url = new URL(value, base);
   if (
     url.origin !== ORIGIN ||
@@ -44,10 +85,10 @@ function officialUrl(value, base = `${ORIGIN}/ftp/`) {
 }
 
 async function readOfficialBuffer(
-  value,
+  value: string | URL,
   redirects = 0,
   signal = AbortSignal.timeout(60000)
-) {
+): Promise<Buffer> {
   const url = officialUrl(value);
   const response = await fetch(url, {
     redirect: "manual",
@@ -60,10 +101,11 @@ async function readOfficialBuffer(
   });
   if ([301, 302, 303, 307, 308].includes(response.status)) {
     await response.body?.cancel();
-    if (redirects >= 3 || !response.headers.get("location"))
+    const location = response.headers.get("location");
+    if (redirects >= 3 || !location)
       throw new Error("官方资料地址重定向过多。");
     return readOfficialBuffer(
-      officialUrl(response.headers.get("location"), url).href,
+      officialUrl(location, url).href,
       redirects + 1,
       signal
     );
@@ -78,6 +120,7 @@ async function readOfficialBuffer(
   }
   let size = 0;
   const chunks = [];
+  if (!response.body) throw new Error("官方资料缺少响应内容。");
   for await (const chunk of response.body) {
     size += chunk.length;
     if (size > MAX_BYTES) throw new Error("官方目录或清单超过读取大小限制。");
@@ -86,7 +129,11 @@ async function readOfficialBuffer(
   return Buffer.concat(chunks);
 }
 
-async function readOfficial(value, redirects = 0, signal) {
+async function readOfficial(
+  value: string | URL,
+  redirects = 0,
+  signal?: AbortSignal
+) {
   const buffer = await readOfficialBuffer(value, redirects, signal);
   const charset = buffer
     .subarray(0, 4096)
@@ -105,13 +152,17 @@ async function readOfficial(value, redirects = 0, signal) {
   return html;
 }
 
-async function cached(key, loader) {
+async function cached<T extends object>(
+  key: string,
+  loader: () => Promise<T>
+): Promise<Snapshot<T>> {
   const prior = cache.get(key);
   if (prior && prior.expires > Date.now()) {
     if (prior.error) throw new Error(prior.error);
-    return prior.value;
+    if (prior.value) return prior.value as Snapshot<T>;
   }
-  if (pending.has(key)) return pending.get(key);
+  const inflight = pending.get(key);
+  if (inflight) return inflight as Promise<Snapshot<T>>;
   if (pending.size >= 12) throw new Error("正在读取其他会议资料，请稍后重试。");
   const promise = (async () => {
     try {
@@ -125,30 +176,37 @@ async function cached(key, loader) {
     } catch (error) {
       if (prior?.value) {
         const value = {
-          ...prior.value,
+          ...(prior.value as Snapshot<T>),
           stale: true,
           warning: "官方资料暂时无法刷新，当前显示上次读取的内容。",
         };
         cache.set(key, { value, expires: Date.now() + 30000 });
         return value;
       }
-      cache.set(key, { error: error.message, expires: Date.now() + 30000 });
+      cache.set(key, {
+        error: errorMessage(error),
+        expires: Date.now() + 30000,
+      });
       throw error;
     } finally {
       pending.delete(key);
-      while (cache.size > 128) cache.delete(cache.keys().next().value);
+      while (cache.size > 128) {
+        const first = cache.keys().next();
+        if (first.done) break;
+        cache.delete(first.value);
+      }
     }
   })();
   pending.set(key, promise);
   return promise;
 }
 
-function links(html, base) {
+function links(html: string, base: string) {
   const $ = load(html);
-  const result = new Map();
+  const result = new Map<string, Link>();
   $("a[href]").each((_, el) => {
     try {
-      const url = officialUrl($(el).attr("href"), base);
+      const url = officialUrl($(el).attr("href") ?? "", base);
       url.search = "";
       const parent = new URL(base).pathname.replace(/\/$/, "") + "/";
       if (!url.pathname.toLowerCase().startsWith(parent.toLowerCase())) return;
@@ -168,7 +226,7 @@ function links(html, base) {
   return [...result.values()];
 }
 
-function parseMeetings(html, base, group) {
+function parseMeetings(html: string, base: string, group: string) {
   const prefix = group
     .replace(/^SA/, "S")
     .replace(/^RAN/, "R")
@@ -207,10 +265,11 @@ function parseMeetings(html, base, group) {
     .sort((a, b) => a.number - b.number || a.suffix.localeCompare(b.suffix));
 }
 
-async function meetings(group) {
+async function meetings(group: string) {
   if (!GROUPS.includes(group)) throw new Error("请选择有效的工作组。");
   return cached(`meetings:${group}`, async () => {
-    const family = group.match(/^(SA|RAN|CT)/)[1];
+    const family = group.match(/^(SA|RAN|CT)/)?.[1];
+    if (!family) throw new Error("请选择有效的工作组。");
     const base = `${ORIGIN}/ftp/tsg_${family.toLowerCase()}/`;
     const number = group.slice(family.length);
     const pattern = number
@@ -233,12 +292,12 @@ async function meetings(group) {
   });
 }
 
-function parseAgenda(html, source) {
+function parseAgenda(html: string, source: string) {
   const $ = load(html);
   $("script, style").remove();
-  const entries = new Map();
-  const kiReferences = new Map();
-  const add = (number, title) => {
+  const entries = new Map<string, Heading>();
+  const kiReferences = new Map<string, KiReference>();
+  const add = (number: string, title: string) => {
     title = clean(title);
     if (
       !/^\d+(?:\.\d+)*\.?$/.test(number) ||
@@ -309,19 +368,18 @@ function parseAgenda(html, source) {
       isKeyIssue: /\b(?:KI\s*#?\s*\d+|Key\s+Issues?\b)/i.test(item.title),
     };
   });
-  return [...kiReferences.values()]
-    .map((item) => ({
-      ...item,
-      description: `${entries.get(item.agendaItem)?.title || item.agendaItem} / ${item.referenceTdoc}：${item.referenceTitle}（并非 KI 正式定义）`,
-    }))
-    .concat(headings);
+  const suggestions = [...kiReferences.values()].map((item) => ({
+    ...item,
+    description: `${entries.get(item.agendaItem)?.title || item.agendaItem} / ${item.referenceTdoc}：${item.referenceTitle}（并非 KI 正式定义）`,
+  }));
+  return [...suggestions, ...headings];
 }
 
 // Unlike the compact KI picker, downloads need every TDoc, not one example
 // title per KI/agenda pair. Keep official metadata and revisions intact.
-function parseAgendaDocuments(html, source) {
+function parseAgendaDocuments(html: string, source: string) {
   const $ = load(html);
-  const documents = new Map();
+  const documents = new Map<string, AgendaDocument>();
   $("tr").each((_, row) => {
     const cells = $(row)
       .children("td,th")
@@ -351,14 +409,20 @@ function parseAgendaDocuments(html, source) {
   return [...documents.values()];
 }
 
+export type CatalogMeeting = ReturnType<typeof parseMeetings>[number];
 async function agenda(
-  group,
-  meetingId,
+  group: string,
+  meetingId: string,
   {
     meeting: snapshotMeeting,
     includeDocuments = false,
     fresh = false,
     signal,
+  }: {
+    meeting?: CatalogMeeting;
+    includeDocuments?: boolean;
+    fresh?: boolean;
+    signal?: AbortSignal;
   } = {}
 ) {
   const meeting =
@@ -419,7 +483,7 @@ async function agenda(
   return picker;
 }
 
-module.exports = {
+export {
   GROUPS,
   meetings,
   agenda,

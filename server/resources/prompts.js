@@ -1,4 +1,4 @@
-const { composeSystemPrompt } = require("../utils/systemPrompt");
+const { composeSystemPrompt } = require("../utils/systemPrompt.ts");
 const { skillCatalogPrompt } = require("../agent-skills/registry");
 
 async function composeAgentPrompt({

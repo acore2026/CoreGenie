@@ -11,7 +11,7 @@ const {
   extractConferenceNumber,
   classifyDocId,
   extractTdocIdsFromText,
-} = require("./threeGppClassifier");
+} = require("./threeGppClassifier.ts");
 const {
   PUBLIC_FTP_BASE,
   getSourceStatus,

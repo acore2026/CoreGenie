@@ -8,7 +8,7 @@ const {
   matchSpecFilename,
   extractConferenceNumber,
   extractTdocIdsFromText,
-} = require("../../utils/threeGppClassifier");
+} = require("../../utils/threeGppClassifier.ts");
 const assistant = require("../../utils/threeGppDocAssistant");
 const sources = require("../../utils/threeGppSources");
 
@@ -28,11 +28,14 @@ test.each([
   ["RFC 2697", "rfc", "rfc2697"],
   ["draft-mp-agntcy-ads-00", "ietf-draft", "draft-mp-agntcy-ads-00"],
   ["SWS-2450010", "workshop", "SWS-2450010"],
-])("%s routes to the expected document", (q, kind, normalizedId, version = undefined) => {
-  const result = classifyDocId(q);
-  expect(result).toMatchObject({ kind, normalizedId });
-  if (version) expect(result.parsedSpec.requestedVersion).toBe(version);
-});
+])(
+  "%s routes to the expected document",
+  (q, kind, normalizedId, version = undefined) => {
+    const result = classifyDocId(q);
+    expect(result).toMatchObject({ kind, normalizedId });
+    if (version) expect(result.parsedSpec.requestedVersion).toBe(version);
+  }
+);
 
 test("matches the exact spec and extracts the meeting number from an LI directory", () => {
   expect(
@@ -158,8 +161,16 @@ test("Excel import preserves revisions and removes duplicate IDs", async () => {
 });
 
 test("pasted filenames and prose keep first occurrence order and separate TDoc revisions", () => {
-  expect(extractTdocIdsFromText(
-    "请先看 RP243021、s22403692.zip，附件 S2-2403692。\n" +
-    "S3i-240296 / S2-2403692R02 / s22403692r02 / SWS-230001，忽略 XS2-2403692 和 S2-123456789。"
-  )).toEqual(["RP-243021", "S2-2403692", "S3i240296", "S2-2403692r02", "SWS-230001"]);
+  expect(
+    extractTdocIdsFromText(
+      "请先看 RP243021、s22403692.zip，附件 S2-2403692。\n" +
+        "S3i-240296 / S2-2403692R02 / s22403692r02 / SWS-230001，忽略 XS2-2403692 和 S2-123456789。"
+    )
+  ).toEqual([
+    "RP-243021",
+    "S2-2403692",
+    "S3i240296",
+    "S2-2403692r02",
+    "SWS-230001",
+  ]);
 });

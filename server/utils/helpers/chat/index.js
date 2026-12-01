@@ -1,4 +1,4 @@
-const { sourceIdentifier } = require("../../chats");
+const { sourceIdentifier } = require("../../chats/index.ts");
 const { safeJsonParse } = require("../../http/index.ts");
 const { TokenManager } = require("../tiktoken.ts");
 const { convertToPromptHistory } = require("./responses.ts");

@@ -1,7 +1,11 @@
-const catalog = require("./threeGppCatalog");
+import * as catalog from "./threeGppCatalog.ts";
 
 // Resolve only an exact meeting and its official list; never accept a client URL.
-async function downloadMeetingList(group, meetingId, signal) {
+async function downloadMeetingList(
+  group: string,
+  meetingId: string,
+  signal?: AbortSignal
+) {
   const data = await catalog.meetings(group);
   const meeting = data.meetings.find((item) => item.id === meetingId);
   if (!meeting) throw new Error("meeting_not_found");
@@ -29,4 +33,4 @@ async function downloadMeetingList(group, meetingId, signal) {
     content: bytes.toString("base64"),
   };
 }
-module.exports = { downloadMeetingList };
+export { downloadMeetingList };

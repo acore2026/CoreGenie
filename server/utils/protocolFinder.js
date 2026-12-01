@@ -10,7 +10,7 @@ const {
   parseSpecNumber,
   matchSpecFilename,
   RELEASE_LADDER,
-} = require("./threeGppClassifier");
+} = require("./threeGppClassifier.ts");
 const {
   PUBLIC_FTP_BASE,
   getActiveSources,

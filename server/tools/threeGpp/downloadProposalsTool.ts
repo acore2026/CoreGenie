@@ -6,7 +6,7 @@ const { resolveAvailableSkill } = require("../../agent-skills/registry");
 const filesystem = require("../../services/workspaceFiles");
 const sandbox = require("../../services/sandbox");
 const { sandboxToolResult } = require("../sandboxResult");
-const threeGppCatalog = require("../../utils/threeGppCatalog");
+const threeGppCatalog = require("../../utils/threeGppCatalog.ts");
 const threeGppDocuments = require("../../utils/threeGppDocuments");
 const {
   selectMeeting,

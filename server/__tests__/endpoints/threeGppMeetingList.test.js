@@ -5,19 +5,21 @@ jest.mock("../../utils/middleware/multiUserProtected.ts", () => ({
   ROLES: { all: "all" },
   flexUserRoleValid: jest.fn(() => "role-middleware"),
 }));
-jest.mock("../../utils/threeGppCatalog", () => ({
+jest.mock("../../utils/threeGppCatalog.ts", () => ({
   GROUPS: ["CT4", "SA2"],
   meetings: jest.fn(),
 }));
-jest.mock("../../utils/globalReferenceCatalog", () => ({
+jest.mock("../../utils/globalReferenceCatalog.ts", () => ({
   createCatalog: jest.fn(),
 }));
-jest.mock("../../utils/threeGppMeetingList", () => ({
+jest.mock("../../utils/threeGppMeetingList.ts", () => ({
   downloadMeetingList: jest.fn(),
 }));
-const { validatedRequest } = require("../../utils/middleware/validatedRequest.ts");
-const catalog = require("../../utils/threeGppCatalog");
-const { downloadMeetingList } = require("../../utils/threeGppMeetingList");
+const {
+  validatedRequest,
+} = require("../../utils/middleware/validatedRequest.ts");
+const catalog = require("../../utils/threeGppCatalog.ts");
+const { downloadMeetingList } = require("../../utils/threeGppMeetingList.ts");
 const { threeGppCatalogEndpoints } = require("../../endpoints/threeGppCatalog");
 const routes = {};
 threeGppCatalogEndpoints({

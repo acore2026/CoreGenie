@@ -2,7 +2,7 @@ const {
   parseMeetings,
   parseAgenda,
   officialUrl,
-} = require("../../utils/threeGppCatalog");
+} = require("../../utils/threeGppCatalog.ts");
 
 test.each([
   ["CT4", "TSGCT4_125_Prague"],

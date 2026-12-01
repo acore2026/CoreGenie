@@ -88,7 +88,7 @@ function validateWizard(wizard) {
     if (["meeting", "agenda"].includes(field.type)) {
       const group = seen.get(field.groupField);
       if (group?.type !== "single") fail();
-      const groups = require("./threeGppCatalog").GROUPS;
+      const groups = require("./threeGppCatalog.ts").GROUPS;
       if (group.options.some((option) => !groups.includes(option.value)))
         fail();
       if (

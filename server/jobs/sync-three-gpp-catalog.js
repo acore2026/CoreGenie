@@ -1,4 +1,4 @@
-const { createCatalog } = require("../utils/globalReferenceCatalog");
+const { createCatalog } = require("../utils/globalReferenceCatalog.ts");
 const prisma = require("../utils/prisma");
 const { log, conclude } = require("./helpers");
 

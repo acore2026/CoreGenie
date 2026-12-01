@@ -1,6 +1,6 @@
 const ExcelJS = require("exceljs");
 const AdmZip = require("adm-zip");
-const catalog = require("./threeGppCatalog");
+const catalog = require("./threeGppCatalog.ts");
 
 const clean = (value) =>
   String(value || "")

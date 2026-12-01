@@ -1,15 +1,18 @@
-const { v4: uuidv4 } = require("uuid");
-const { WorkspaceChats } = require("../../models/workspaceChats.ts");
-const { resetMemory } = require("./commands/reset");
-const { convertToPromptHistory } = require("../helpers/chat/responses.ts");
-const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
-const { composeSystemPrompt } = require("../systemPrompt");
+import { randomUUID as uuidv4 } from "node:crypto";
+import { WorkspaceChats } from "../../models/workspaceChats.ts";
+import { resetMemory } from "./commands/reset.ts";
+import { convertToPromptHistory } from "../helpers/chat/responses.ts";
+import { SlashCommandPresets } from "../../models/slashCommandsPresets.ts";
+import { composeSystemPrompt } from "../systemPrompt.ts";
 
 const VALID_COMMANDS = {
   "/reset": resetMemory,
 };
 
-async function grepCommand(message, _user = null) {
+async function grepCommand(
+  message: string,
+  _user: { id: number } | null = null
+) {
   const globalPresets = await SlashCommandPresets.getGlobalPresets();
   const availableCommands = Object.keys(VALID_COMMANDS);
 
@@ -41,7 +44,7 @@ async function grepCommand(message, _user = null) {
  * @notice This function is used for API calls and is not user-scoped. THIS FUNCTION DOES NOT SUPPORT PRESET COMMANDS.
  * @returns {Promise<string>}
  */
-async function grepAllSlashCommands(message) {
+async function grepAllSlashCommands(message: string) {
   const allPresets = await SlashCommandPresets.getGlobalPresets();
 
   // Replace all preset commands with their corresponding prompts
@@ -64,6 +67,12 @@ async function recentChatHistory({
   thread = null,
   messageLimit = 20,
   apiSessionId = null,
+}: {
+  user?: { id: number } | null;
+  workspace: { id: number };
+  thread?: { id: number } | null;
+  messageLimit?: number;
+  apiSessionId?: string | null;
 }) {
   const rawHistory = (
     await WorkspaceChats.where(
@@ -89,9 +98,17 @@ async function recentChatHistory({
  * @param {{prompt?: string, rawHistory?: object[], basePrompt?: string}} [opts] - prompt layers and memory reranking context
  * @returns {Promise<string>}
  */
-async function chatPrompt(workspace, user = null, opts = {}) {
-  const { SystemSettings } = require("../../models/systemSettings.ts");
-  const { promptWithMemories } = require("../memories");
+async function chatPrompt(
+  workspace: { id: number } | null,
+  user: { id: number; systemPrompt?: string | null } | null = null,
+  opts: {
+    basePrompt?: string;
+    prompt?: string;
+    rawHistory?: { prompt?: string }[];
+  } = {}
+) {
+  const { SystemSettings } = await import("../../models/systemSettings.ts");
+  const { promptWithMemories } = await import("../memories/index.ts");
   const basePrompt = opts.basePrompt ?? SystemSettings.saneDefaultSystemPrompt;
   const systemPrompt = await composeSystemPrompt({
     basePrompt,
@@ -101,7 +118,7 @@ async function chatPrompt(workspace, user = null, opts = {}) {
   return promptWithMemories({
     systemPrompt,
     userId: user?.id ?? null,
-    workspaceId: workspace?.id,
+    workspaceId: workspace?.id ?? null,
     prompt: opts.prompt ?? "",
     rawHistory: opts.rawHistory ?? [],
   });
@@ -112,12 +129,14 @@ async function chatPrompt(workspace, user = null, opts = {}) {
 // Eg: You pin a csv, if we RAG + full-text that you will get the same data
 // points both in the full-text and possibly from RAG - result in bad results
 // even if the LLM was not even going to hallucinate.
-function sourceIdentifier(sourceDocument) {
+function sourceIdentifier(
+  sourceDocument: { title?: string; published?: string } | null
+) {
   if (!sourceDocument?.title || !sourceDocument?.published) return uuidv4();
   return `title:${sourceDocument.title}-timestamp:${sourceDocument.published}`;
 }
 
-module.exports = {
+export {
   sourceIdentifier,
   recentChatHistory,
   chatPrompt,

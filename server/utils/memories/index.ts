@@ -1,3 +1,11 @@
+import type { memories } from "@prisma/client";
+import { errorMessage } from "../errors/message.ts";
+type History = { prompt?: string }[];
+type OnRecall = (event: {
+  globalCount: number;
+  workspaceCount: number;
+  count: number;
+}) => void;
 /**
  * Memory Injection
  *
@@ -11,8 +19,8 @@
  * a markdown section, and appends it to the system prompt. Returns the
  * original prompt unchanged when memories are disabled or the user has none.
  */
-const { Memory } = require("../../models/memory.ts");
-const { SystemSettings } = require("../../models/systemSettings.ts");
+import { Memory } from "../../models/memory.ts";
+import { SystemSettings } from "../../models/systemSettings.ts";
 
 /**
  * Fetches and formats relevant memories for injection into the system prompt.
@@ -25,11 +33,11 @@ const { SystemSettings } = require("../../models/systemSettings.ts");
  * @returns {Promise<string>} Formatted memory section or empty string
  */
 async function getMemoriesForPrompt(
-  userId,
-  workspaceId,
-  prompt,
-  rawHistory,
-  onRecall = null
+  userId: number | null,
+  workspaceId: number | null,
+  prompt: string,
+  rawHistory: History,
+  onRecall: OnRecall | null = null
 ) {
   try {
     const enabled = await SystemSettings.memoriesEnabled();
@@ -65,7 +73,7 @@ async function getMemoriesForPrompt(
 
     return formatMemories(globalMemories, selectedWorkspace);
   } catch (error) {
-    console.error("[Memory Injection] Error:", error.message);
+    console.error("[Memory Injection] Error:", errorMessage(error));
     return "";
   }
 }
@@ -78,11 +86,14 @@ async function getMemoriesForPrompt(
  * @param {object[]} rawHistory
  * @returns {Promise<object[]>}
  */
-async function rerankMemories(memories, prompt, rawHistory) {
+async function rerankMemories(
+  memories: memories[],
+  prompt: string,
+  rawHistory: History
+) {
   try {
-    const {
-      NativeEmbeddingReranker,
-    } = require("../EmbeddingRerankers/native/index.js");
+    const { NativeEmbeddingReranker } =
+      await import("../EmbeddingRerankers/native/index.js");
     const reranker = new NativeEmbeddingReranker();
 
     const recentMessages = (rawHistory || [])
@@ -101,7 +112,7 @@ async function rerankMemories(memories, prompt, rawHistory) {
   } catch (error) {
     console.error(
       "[Memory Injection] Reranker failed, falling back to recent:",
-      error.message
+      errorMessage(error)
     );
     return memories.slice(0, Memory.MAX_INJECTED_WORKSPACE_LIMIT);
   }
@@ -113,7 +124,10 @@ async function rerankMemories(memories, prompt, rawHistory) {
  * @param {object[]} workspaceMemories
  * @returns {string}
  */
-function formatMemories(globalMemories, workspaceMemories) {
+function formatMemories(
+  globalMemories: memories[],
+  workspaceMemories: memories[]
+) {
   const lines = [];
   for (const m of globalMemories) lines.push(`- ${m.content}`);
   for (const m of workspaceMemories) lines.push(`- ${m.content}`);
@@ -139,6 +153,13 @@ async function promptWithMemories({
   prompt = "",
   rawHistory = [],
   onRecall = null,
+}: {
+  systemPrompt: string;
+  userId: number | null;
+  workspaceId: number | null;
+  prompt?: string;
+  rawHistory?: History;
+  onRecall?: OnRecall | null;
 }) {
   const memoriesContext = await getMemoriesForPrompt(
     userId,
@@ -152,4 +173,4 @@ async function promptWithMemories({
     : systemPrompt;
 }
 
-module.exports = { promptWithMemories };
+export { promptWithMemories };

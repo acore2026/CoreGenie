@@ -1,5 +1,5 @@
 const ExcelJS = require("exceljs");
-const catalog = require("../../utils/threeGppCatalog");
+const catalog = require("../../utils/threeGppCatalog.ts");
 const {
   meetingDocuments,
   parseTdocList,

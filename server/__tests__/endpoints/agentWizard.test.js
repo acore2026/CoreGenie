@@ -142,7 +142,7 @@ test("catalog fields require a supported group and earlier meeting dependency", 
 
 test("KI options match the pinned official reports, never synthesized directions", () => {
   const catalog = require("../../../agent-config/references/3gpp-official-ki.json");
-  const { GROUPS } = require("../../utils/threeGppCatalog");
+  const { GROUPS } = require("../../utils/threeGppCatalog.ts");
   expect(catalog.studies.map((s) => s.entries.length)).toEqual([
     24, 34, 12, 7, 3, 45,
   ]);

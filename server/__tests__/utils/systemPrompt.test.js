@@ -14,8 +14,10 @@ jest.mock("../../models/systemPromptVariables.ts", () => ({
 }));
 
 const { SystemSettings } = require("../../models/systemSettings.ts");
-const { SystemPromptVariables } = require("../../models/systemPromptVariables.ts");
-const { composeSystemPrompt } = require("../../utils/systemPrompt");
+const {
+  SystemPromptVariables,
+} = require("../../models/systemPromptVariables.ts");
+const { composeSystemPrompt } = require("../../utils/systemPrompt.ts");
 const {
   deleteWorkspaceFilesystemRoot,
   MAX_WORKSPACE_AGENT_BYTES,

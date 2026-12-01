@@ -1,11 +1,11 @@
-jest.mock("../../utils/threeGppCatalog", () => ({
+jest.mock("../../utils/threeGppCatalog.ts", () => ({
   meetings: jest.fn(),
   readOfficial: jest.fn(),
   readOfficialBuffer: jest.fn(),
   links: jest.fn(),
 }));
-const catalog = require("../../utils/threeGppCatalog");
-const { downloadMeetingList } = require("../../utils/threeGppMeetingList");
+const catalog = require("../../utils/threeGppCatalog.ts");
+const { downloadMeetingList } = require("../../utils/threeGppMeetingList.ts");
 const root = "https://www.3gpp.org/ftp/tsg_sa/WG2_Arch/SA2_176/";
 const list = `${root}Docs/TDoc_List_Meeting_SA2%23176.xlsx`;
 beforeEach(() => {

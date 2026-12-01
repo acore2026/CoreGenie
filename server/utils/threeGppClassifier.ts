@@ -1,13 +1,13 @@
-const {
+import {
   decodeThreeCharVersion,
   encodeDottedVersion,
   parseSpecNumber,
   recognizeDocument,
   extractTdocIdsFromText,
   groupFromPrefix,
-} = require("../contracts/documentIds.ts");
+} from "../contracts/documentIds.ts";
 
-const WG_PATHS = Object.freeze({
+const WG_PATHS: Record<string, string> = Object.freeze({
   SA: "tsg_sa/TSG_SA",
   SA1: "tsg_sa/WG1_Serv",
   SA2: "tsg_sa/WG2_Arch",
@@ -36,14 +36,14 @@ const ALL_WG_KEYS = Object.freeze(Object.keys(WG_PATHS));
 
 const RELEASE_LADDER = Object.freeze([22, 21, 20, 19, 18, 17, 16, 15]);
 
-function invalid(publicMessage, status = 400) {
+function invalid(publicMessage: string, status = 400) {
   return Object.assign(new Error(publicMessage), { publicMessage, status });
 }
 
 /**
  * Resolve WG key and 3GPP FTP sub-path from a normalized TDoc ID or WG name.
  */
-function resolveWgRoute(input) {
+function resolveWgRoute(input: string) {
   const raw = String(input || "").trim();
   if (!raw) return null;
 
@@ -71,11 +71,11 @@ function resolveWgRoute(input) {
   const m = raw.match(/^([SCR])([1-6])(?:-|\d)/i);
   if (!m) return null;
   const wgKey = groupFromPrefix(m[1].toUpperCase() + m[2]);
-  if (!WG_PATHS[wgKey]) return null;
+  if (!wgKey || !WG_PATHS[wgKey]) return null;
   return { wgKey, wgPath: WG_PATHS[wgKey] };
 }
 
-function tdocPrefixFromWgKey(wgKey) {
+function tdocPrefixFromWgKey(wgKey: string) {
   if (wgKey === "SA3LI") return "S3i";
   if (wgKey === "SA") return "SP";
   if (wgKey === "CT") return "CP";
@@ -87,7 +87,7 @@ function tdocPrefixFromWgKey(wgKey) {
  * Extract conference number from a 3GPP meeting directory name using
  * WG-specific patterns (issue #4 F5).
  */
-function extractConferenceNumber(folderName, docPrefix = "") {
+function extractConferenceNumber(folderName: string, docPrefix = "") {
   const name = String(folderName || "").trim();
   if (!name) return null;
   const prefix = String(docPrefix || "").trim();
@@ -115,19 +115,23 @@ function extractConferenceNumber(folderName, docPrefix = "") {
 /**
  * Normalize a TDoc identifier according to issue #4 F1 rules.
  */
-function classifyDocId(rawInput) {
+function classifyDocId(rawInput: unknown) {
   if (typeof rawInput !== "string" || rawInput.length > 160) {
     throw invalid("请输入规范号、TDoc 编号、RFC 或 IETF Draft 名称。");
   }
   const doc = recognizeDocument(rawInput);
-  if (doc?.kind === "tdoc") return { ...doc, wgPath: WG_PATHS[doc.wgKey] };
+  if (doc?.kind === "tdoc")
+    return { ...doc, wgPath: doc.wgKey ? WG_PATHS[doc.wgKey] : undefined };
   if (doc) return doc;
   throw invalid(
     "无法识别这个编号。请检查输入，例如 23.501、S2-2500105 或 RFC 2697。"
   );
 }
 
-function matchSpecFilename(files, spec) {
+function matchSpecFilename(
+  files: string[],
+  spec: { compactId: string; ver?: string | null }
+) {
   const base = spec.compactId.toLowerCase() + "-";
   return (
     files
@@ -145,7 +149,7 @@ function matchSpecFilename(files, spec) {
   );
 }
 
-module.exports = {
+export {
   WG_PATHS,
   ALL_WG_KEYS,
   RELEASE_LADDER,

@@ -6,7 +6,7 @@ const {
 const {
   parseAgendaDocuments,
   parseAgenda,
-} = require("../../utils/threeGppCatalog");
+} = require("../../utils/threeGppCatalog.ts");
 
 test("uses the TDoc Spec column when titles omit it and preserves revisions", () => {
   const base = { agenda: "20.6.2", spec: "23.801-01", source: "Huawei" };

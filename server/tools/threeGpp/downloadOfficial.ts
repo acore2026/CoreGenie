@@ -2,7 +2,7 @@ const AdmZip = require("adm-zip");
 const crypto = require("crypto");
 const fs = require("fs/promises");
 const path = require("path");
-const threeGppCatalog = require("../../utils/threeGppCatalog");
+const threeGppCatalog = require("../../utils/threeGppCatalog.ts");
 const {
   DIRECTORY_BY_GROUP,
   MAX_TDOC_ARCHIVE_BYTES,

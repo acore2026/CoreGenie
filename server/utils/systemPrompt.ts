@@ -1,9 +1,7 @@
 const GLOBAL_SYSTEM_PROMPT_LABEL = "global_system_prompt";
-const {
-  loadWorkspaceAgentInstructions,
-} = require("./workspaceAgentInstructions.ts");
+import { loadWorkspaceAgentInstructions } from "./workspaceAgentInstructions.ts";
 
-function promptText(value) {
+function promptText(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
@@ -17,13 +15,16 @@ async function composeSystemPrompt({
   basePrompt,
   user = null,
   workspace = null,
+}: {
+  basePrompt: string;
+  user?: { id: number; systemPrompt?: string | null } | null;
+  workspace?: { id: number } | null;
 }) {
   // Load lazily because SystemSettings resolves provider helpers during boot,
   // while providers also call this composer.
-  const { SystemSettings } = require("../models/systemSettings.ts");
-  const {
-    SystemPromptVariables,
-  } = require("../models/systemPromptVariables.ts");
+  const { SystemSettings } = await import("../models/systemSettings.ts");
+  const { SystemPromptVariables } =
+    await import("../models/systemPromptVariables.ts");
   const globalPrompt = promptText(
     await SystemSettings.getValueOrFallback(
       { label: GLOBAL_SYSTEM_PROMPT_LABEL },
@@ -66,7 +67,4 @@ async function composeSystemPrompt({
   );
 }
 
-module.exports = {
-  GLOBAL_SYSTEM_PROMPT_LABEL,
-  composeSystemPrompt,
-};
+export { GLOBAL_SYSTEM_PROMPT_LABEL, composeSystemPrompt };

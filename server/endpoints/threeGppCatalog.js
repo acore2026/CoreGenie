@@ -8,13 +8,13 @@ const {
   flexUserRoleValid,
   ROLES,
 } = require("../utils/middleware/multiUserProtected.ts");
-const catalog = require("../utils/threeGppCatalog");
-const { downloadMeetingList } = require("../utils/threeGppMeetingList");
+const catalog = require("../utils/threeGppCatalog.ts");
+const { downloadMeetingList } = require("../utils/threeGppMeetingList.ts");
 const {
   listOfficialBaselineVersions,
   downloadOfficialBaselineDocx,
 } = require("../utils/threeGppBaselineSpec");
-const { createCatalog } = require("../utils/globalReferenceCatalog");
+const { createCatalog } = require("../utils/globalReferenceCatalog.ts");
 const multer = require("multer");
 const { reqBody } = require("../utils/http/index.ts");
 const docAssistant = require("../utils/threeGppDocAssistant");

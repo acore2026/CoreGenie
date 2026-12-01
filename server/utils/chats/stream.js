@@ -15,7 +15,7 @@ const {
   chatPrompt,
   recentChatHistory,
   sourceIdentifier,
-} = require("./index");
+} = require("./index.ts");
 
 const VALID_CHAT_MODE = ["automatic", "chat", "query"];
 
