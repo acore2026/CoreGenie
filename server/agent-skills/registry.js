@@ -168,6 +168,12 @@ function visibleSkillText(text, skill, visible = null) {
   return content;
 }
 
+/**
+ * @param {object} agent
+ * @param {{id:number} | null} workspace
+ * @param {object[] | null} providedSkills
+ * @param {{visibleToolIds?:string[]|null;enforceAllowedTools?:boolean;userId?:number|null}} options
+ */
 async function skillCatalogPrompt(
   agent,
   workspace,

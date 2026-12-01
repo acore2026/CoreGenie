@@ -1,5 +1,7 @@
-const { composeSystemPrompt } = require("../utils/systemPrompt.ts");
-const { skillCatalogPrompt } = require("../agent-skills/registry");
+import type { resolveAgent } from "./agents.ts";
+type Agent = NonNullable<Awaited<ReturnType<typeof resolveAgent>>>;
+import { composeSystemPrompt } from "../utils/systemPrompt.ts";
+import { skillCatalogPrompt } from "../agent-skills/registry.js";
 
 async function composeAgentPrompt({
   agent,
@@ -9,6 +11,12 @@ async function composeAgentPrompt({
   includeSkillCatalog = true,
   visibleToolIds = null,
   enforceSkillToolRestrictions = false,
+}: Omit<Parameters<typeof composeSystemPrompt>[0], "basePrompt"> & {
+  agent: Agent;
+  runtimePrompt?: string | null;
+  includeSkillCatalog?: boolean;
+  visibleToolIds?: string[] | null;
+  enforceSkillToolRestrictions?: boolean;
 }) {
   const catalog = includeSkillCatalog
     ? await skillCatalogPrompt(agent, workspace, null, {
@@ -36,4 +44,4 @@ async function composeAgentPrompt({
     .join("\n\n");
 }
 
-module.exports = { composeAgentPrompt };
+export { composeAgentPrompt };

@@ -46,7 +46,7 @@ async function summarizeThreadTitle({
   prompt: string;
   response?: string;
 }) {
-  const { createLightweightChatModel } = await import("../resources/models.js");
+  const { createLightweightChatModel } = await import("../resources/models.ts");
   const exchange = [
     `User: ${String(prompt).slice(0, 2_000)}`,
     response ? `Assistant: ${String(response).slice(0, 2_000)}` : null,

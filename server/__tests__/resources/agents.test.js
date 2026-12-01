@@ -6,7 +6,7 @@ jest.mock("../../models/predefinedAgent.ts", () => ({
 }));
 
 const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
-const { agentListForPrompt } = require("../../resources/agents");
+const { agentListForPrompt } = require("../../resources/agents.ts");
 
 describe("Agent delegation roster", () => {
   it("includes every enabled Agent even when it is hidden from user rosters", async () => {

@@ -1,5 +1,5 @@
-const { composeAgentPrompt } = require("../resources/prompts");
-const { selectedProvider } = require("../resources/models");
+const { composeAgentPrompt } = require("../resources/prompts.ts");
+const { selectedProvider } = require("../resources/models.ts");
 const {
   DEFAULT_RUNTIME_KEY,
   normalizeRuntimeConfig,

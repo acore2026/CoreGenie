@@ -1,6 +1,6 @@
 const { tool } = require("@langchain/core/tools");
 const { z } = require("zod");
-const { createChatModel } = require("../../../resources/models");
+const { createChatModel } = require("../../../resources/models.ts");
 const {
   legacySelectionAllows,
   normalizeToolId,

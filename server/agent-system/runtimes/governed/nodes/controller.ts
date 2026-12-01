@@ -1,7 +1,7 @@
 const { interrupt } = require("@langchain/langgraph");
 const { AgentRunTask } = require("../../../../models/agentRunTask.ts");
-const { agentListForPrompt } = require("../../../../resources/agents");
-const { createChatModel } = require("../../../../resources/models");
+const { agentListForPrompt } = require("../../../../resources/agents.ts");
+const { createChatModel } = require("../../../../resources/models.ts");
 const {
   legacySelectionAllows,
   normalizeToolId,

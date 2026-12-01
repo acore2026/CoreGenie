@@ -4,7 +4,7 @@ const { ModelCapability } = require("../../../../models/modelCapability.ts");
 const {
   createChatModel,
   selectedProvider,
-} = require("../../../../resources/models");
+} = require("../../../../resources/models.ts");
 const { retrieveWorkspaceContext } = require("../../../../tools/rag");
 const {
   contentText,

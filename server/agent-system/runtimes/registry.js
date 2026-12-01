@@ -1,5 +1,5 @@
 const { z } = require("zod");
-const { ResourceRegistry } = require("../../resources/registry");
+const { ResourceRegistry } = require("../../resources/registry.ts");
 
 const DEFAULT_RUNTIME_KEY = "governed-agent";
 const LEGACY_DEFAULT_RUNTIME_KEY = "default-react";

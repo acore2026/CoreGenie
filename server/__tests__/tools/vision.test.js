@@ -27,14 +27,14 @@ jest.mock("../../models/modelCapability.ts", () => ({
     get: jest.fn(),
   },
 }));
-jest.mock("../../resources/models", () => ({
+jest.mock("../../resources/models.ts", () => ({
   selectedProvider: jest.fn(() => "generic-openai"),
   createChatModel: jest.fn(),
 }));
 
 const fs = require("fs/promises");
 const { ModelCapability } = require("../../models/modelCapability.ts");
-const { createChatModel } = require("../../resources/models");
+const { createChatModel } = require("../../resources/models.ts");
 const { inspectImage } = require("../../tools/vision");
 
 function context() {

@@ -1,7 +1,8 @@
-const { PredefinedAgent } = require("../models/predefinedAgent.ts");
+import { PredefinedAgent } from "../models/predefinedAgent.ts";
 
-async function resolveAgent(agentId = null) {
-  await require("../agent-skills/seed").seedBuiltinSkills();
+async function resolveAgent(agentId: number | null = null) {
+  const { seedBuiltinSkills } = await import("../agent-skills/seed.js");
+  await seedBuiltinSkills();
   if (agentId) {
     const selected = await PredefinedAgent.get(agentId, {
       enabledOnly: true,
@@ -19,15 +20,19 @@ async function resolveAgent(agentId = null) {
     if (selected) return selected;
   }
 
-  const agents = await PredefinedAgent.all({ enabledOnly: true });
+  const agents = (await PredefinedAgent.all({ enabledOnly: true })).filter(
+    (agent) => agent !== null
+  );
   const builtin = agents.find((agent) => agent.isBuiltinDefault) || agents[0];
   return builtin
     ? PredefinedAgent.get(builtin.id, { enabledOnly: true, withSkills: true })
     : null;
 }
 
-async function agentListForPrompt(currentAgentId = null) {
-  const agents = await PredefinedAgent.all({ enabledOnly: true });
+async function agentListForPrompt(currentAgentId: number | null = null) {
+  const agents = (await PredefinedAgent.all({ enabledOnly: true })).filter(
+    (agent) => agent !== null
+  );
   return agents
     .filter((agent) => agent.id !== currentAgentId)
     .map(({ id, name, description, tools }) => ({
@@ -38,4 +43,4 @@ async function agentListForPrompt(currentAgentId = null) {
     }));
 }
 
-module.exports = { resolveAgent, agentListForPrompt };
+export { resolveAgent, agentListForPrompt };

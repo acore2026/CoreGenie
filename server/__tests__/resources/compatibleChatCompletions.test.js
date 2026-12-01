@@ -4,7 +4,7 @@ const { createAgent, tool } = require("langchain");
 const { z } = require("zod");
 const {
   CompatibleChatCompletions,
-} = require("../../resources/compatibleChatCompletions");
+} = require("../../resources/compatibleChatCompletions.ts");
 const {
   reasoningOnlyFallbackMiddleware,
 } = require("../../agent-system/modelMiddleware");

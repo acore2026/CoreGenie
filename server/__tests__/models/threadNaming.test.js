@@ -9,7 +9,7 @@ jest.mock("../../utils/prisma/index.ts", () => ({
 jest.mock("../../models/workspaceChats.ts", () => ({
   WorkspaceChats: { get: jest.fn() },
 }));
-jest.mock("../../resources/models", () => ({
+jest.mock("../../resources/models.ts", () => ({
   createLightweightChatModel: jest.fn(async () => ({ invoke: mockInvoke })),
 }));
 jest.mock("../../utils/helpers/index.ts", () => ({
@@ -17,7 +17,7 @@ jest.mock("../../utils/helpers/index.ts", () => ({
 }));
 const { WorkspaceThread } = require("../../models/workspaceThread.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
-const { createLightweightChatModel } = require("../../resources/models");
+const { createLightweightChatModel } = require("../../resources/models.ts");
 
 let row;
 const opts = () => ({

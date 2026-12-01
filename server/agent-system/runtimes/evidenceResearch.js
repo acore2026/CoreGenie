@@ -10,7 +10,7 @@ const {
   StateGraph,
   interrupt,
 } = require("@langchain/langgraph");
-const { createChatModel } = require("../../resources/models");
+const { createChatModel } = require("../../resources/models.ts");
 const { buildAgentGraph } = require("../graph");
 const { contentText, finalText, userContent } = require("../message");
 const { getCustomCheckpointer } = require("../checkpointer");

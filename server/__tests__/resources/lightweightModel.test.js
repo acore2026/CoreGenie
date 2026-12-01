@@ -13,7 +13,7 @@ const { SystemSettings } = require("../../models/systemSettings.ts");
 const {
   createChatModel,
   createLightweightChatModel,
-} = require("../../resources/models");
+} = require("../../resources/models.ts");
 beforeEach(() => {
   jest.clearAllMocks();
   SystemSettings.getValueOrFallback.mockImplementation(async ({ label }) =>

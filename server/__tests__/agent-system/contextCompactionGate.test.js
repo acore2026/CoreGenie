@@ -3,14 +3,14 @@ jest.mock("langchain", () => ({
   modelCallLimitMiddleware: jest.fn(() => ({ name: "limits" })),
   humanInTheLoopMiddleware: jest.fn(),
 }));
-jest.mock("../../resources/models", () => ({
+jest.mock("../../resources/models.ts", () => ({
   createChatModel: jest.fn(() => ({ id: "model" })),
   selectedProvider: jest.fn(() => "openai"),
 }));
-jest.mock("../../resources/prompts", () => ({
+jest.mock("../../resources/prompts.ts", () => ({
   composeAgentPrompt: jest.fn(async () => "system instructions"),
 }));
-jest.mock("../../resources/agents", () => ({
+jest.mock("../../resources/agents.ts", () => ({
   agentListForPrompt: jest.fn(async () => []),
 }));
 jest.mock("../../tools", () => ({
@@ -41,7 +41,7 @@ const { buildAgentGraph } = require("../../agent-system/graph");
 const {
   contextCompactionMiddleware,
 } = require("../../agent-system/contextCompaction");
-const { createChatModel } = require("../../resources/models");
+const { createChatModel } = require("../../resources/models.ts");
 beforeEach(() => jest.clearAllMocks());
 
 it.each([

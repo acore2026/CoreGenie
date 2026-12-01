@@ -3,9 +3,9 @@ const {
   modelCallLimitMiddleware,
   humanInTheLoopMiddleware,
 } = require("langchain");
-const { createChatModel, selectedProvider } = require("../resources/models");
-const { composeAgentPrompt } = require("../resources/prompts");
-const { agentListForPrompt } = require("../resources/agents");
+const { createChatModel, selectedProvider } = require("../resources/models.ts");
+const { composeAgentPrompt } = require("../resources/prompts.ts");
+const { agentListForPrompt } = require("../resources/agents.ts");
 const { toolsForAgent, visibleToolDescriptorsForAgent } = require("../tools");
 const { AgentToolContext } = require("../tools/context");
 const { getCheckpointer } = require("./checkpointer");

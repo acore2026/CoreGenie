@@ -19,7 +19,7 @@ jest.mock("../../models/agentRunEvent.ts", () => ({
 jest.mock("../../agent-system/supervisor", () => ({
   agentRunSupervisor: { enqueue: (...args) => mockEnqueue(...args) },
 }));
-jest.mock("../../resources/agents", () => ({
+jest.mock("../../resources/agents.ts", () => ({
   resolveAgent: jest.fn().mockResolvedValue({ id: 6 }),
 }));
 jest.mock("../../agent-system/runtimeSnapshot", () => ({
@@ -41,7 +41,7 @@ jest.mock("../../models/systemSettings.ts", () => ({
 }));
 
 const { submitAgentRun } = require("../../agent-system/service");
-const { resolveAgent } = require("../../resources/agents");
+const { resolveAgent } = require("../../resources/agents.ts");
 const { SystemSettings } = require("../../models/systemSettings.ts");
 const { acceptThreadSubmission } = require("../../models/threadLifecycle.ts");
 

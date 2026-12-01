@@ -1,20 +1,22 @@
-class ResourceRegistry {
-  #items = new Map();
+class ResourceRegistry<T extends { id: string }> {
+  readonly kind: string;
+  #items = new Map<string, Readonly<T>>();
 
-  constructor(kind) {
+  constructor(kind: string) {
     this.kind = kind;
   }
 
-  register(resource, { replace = false } = {}) {
+  register(resource: T, { replace = false } = {}) {
     const id = String(resource?.id || "").trim();
     if (!id) throw new Error(`${this.kind} resource requires a stable id.`);
     if (this.#items.has(id) && !replace)
       throw new Error(`${this.kind} resource "${id}" is already registered.`);
-    this.#items.set(id, Object.freeze({ ...resource, id }));
-    return this.#items.get(id);
+    const item = Object.freeze({ ...resource, id });
+    this.#items.set(id, item);
+    return item;
   }
 
-  get(id) {
+  get(id: unknown) {
     return this.#items.get(String(id)) || null;
   }
 
@@ -27,4 +29,4 @@ class ResourceRegistry {
   }
 }
 
-module.exports = { ResourceRegistry };
+export { ResourceRegistry };

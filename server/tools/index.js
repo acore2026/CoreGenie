@@ -1,4 +1,4 @@
-const { ResourceRegistry } = require("../resources/registry");
+const { ResourceRegistry } = require("../resources/registry.ts");
 const { toLangChainTool } = require("./descriptor");
 const sandbox = require("./sandbox");
 const filesystem = require("./filesystem");
@@ -14,6 +14,7 @@ const threeGpp = require("./threeGpp");
 const schedule = require("./schedule");
 const { readCatalog } = require("./referenceCatalog");
 
+/** @type {ResourceRegistry<ReturnType<typeof import("./descriptor.js").defineTool>>} */
 const toolRegistry = new ResourceRegistry("tool");
 for (const descriptor of [
   ...Object.values(sandbox),

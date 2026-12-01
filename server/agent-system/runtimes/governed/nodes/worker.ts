@@ -4,7 +4,7 @@ const { AgentRunEvidence } = require("../../../../models/agentRunEvidence.ts");
 const {
   AgentToolExecution,
 } = require("../../../../models/agentToolExecution.ts");
-const { resolveAgent } = require("../../../../resources/agents");
+const { resolveAgent } = require("../../../../resources/agents.ts");
 const { buildAgentGraph } = require("../../../graph");
 const {
   executionLimitsDisabled,
