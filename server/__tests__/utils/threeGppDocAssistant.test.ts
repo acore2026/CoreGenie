@@ -150,6 +150,130 @@ describe("mounted mirror", () => {
       assistant.lookupDocument({ q: document, signal: AbortSignal.abort() })
     ).rejects.toMatchObject({ name: "AbortError" });
   });
+
+  test("resolves numbered agenda/report TDocs from Docs/TDoc_List and scans Inbox/ChairNotes", async () => {
+    const ct1Rel = "tsg_ct/WG1_mm-cc-sm_ex-CN1/TSGC1_164_Calgary";
+    await fs.mkdir(path.join(root, ct1Rel, "Agenda"), { recursive: true });
+    await fs.mkdir(path.join(root, ct1Rel, "Docs"), { recursive: true });
+    await fs.mkdir(path.join(root, ct1Rel, "Report"), { recursive: true });
+    await fs.mkdir(path.join(root, ct1Rel, "Inbox", "ChairNotes"), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(root, ct1Rel, "Agenda", "agenda.csv"),
+      '"1","Opening of the meeting"\n'
+    );
+
+    const dummyZip = new AdmZip();
+    dummyZip.addFile("agenda.docx", Buffer.from("PK"));
+    for (const id of [
+      "C1-266000",
+      "C1-266005",
+      "C1-266009",
+      "C1-266011",
+    ]) {
+      await fs.writeFile(
+        path.join(root, ct1Rel, "Docs", `${id}.zip`),
+        dummyZip.toBuffer()
+      );
+    }
+    await fs.writeFile(
+      path.join(root, ct1Rel, "Inbox", "ChairNotes", "ChairNotes_Lena.doc"),
+      Buffer.from("notes")
+    );
+
+    const book = new ExcelJS.Workbook();
+    book.addWorksheet("TDoc_List").addRows([
+      ["TDoc", "Title", "Source", "Type", "For"],
+      [
+        "C1-266000",
+        "3GPP TSG CT1#164 - agenda for Tdoc allocation",
+        "CT1 chair",
+        "agenda",
+        "Information",
+      ],
+      [
+        "C1-266005",
+        "3GPP TSG CT1#164 - agenda at end of meeting",
+        "CT1 chair",
+        "agenda",
+        "Information",
+      ],
+      [
+        "C1-266009",
+        "Draft CT1#163 meeting report for approval",
+        "MCC",
+        "report",
+        "Approval",
+      ],
+      [
+        "C1-266011",
+        "Final CT1#163 meeting report",
+        "MCC",
+        "report",
+        "Approval",
+      ],
+    ]);
+    await fs.writeFile(
+      path.join(root, ct1Rel, "Docs", "TDoc_List_Meeting_CT1#164.xlsx"),
+      Buffer.from(await book.xlsx.writeBuffer())
+    );
+    sources.clearDirCacheForTest();
+
+    const ct1 = await assistant.resolveAgendaAndNotes({
+      group: "CT1",
+      meeting: "164",
+    });
+    expect(ct1.agenda.map((f) => f.name)).toEqual([
+      "C1-266005.zip",
+      "C1-266000.zip",
+      "agenda.csv",
+    ]);
+    expect(ct1.agenda[0]).toMatchObject({
+      tdoc: "C1-266005",
+      title: "3GPP TSG CT1#164 - agenda at end of meeting",
+    });
+    expect(ct1.chairNotes.map((f) => f.name)).toEqual(["ChairNotes_Lena.doc"]);
+    expect(ct1.reports.map((f) => f.name)).toEqual([
+      "C1-266011.zip",
+      "C1-266009.zip",
+    ]);
+
+    // Also verify SA2 Session Plan inside Agenda/ and INBOX/Chair_Notes/
+    const sa2Rel = "tsg_sa/WG2_Arch/TSGS2_175_Dalian_2026-05";
+    await fs.mkdir(path.join(root, sa2Rel, "Agenda"), { recursive: true });
+    await fs.mkdir(path.join(root, sa2Rel, "INBOX", "Chair_Notes"), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(root, sa2Rel, "Agenda", "agenda.csv"),
+      '"1","Opening"\n'
+    );
+    await fs.writeFile(
+      path.join(
+        root,
+        sa2Rel,
+        "Agenda",
+        "S2-2603539_SA2-175-Session Plan -r12.zip"
+      ),
+      dummyZip.toBuffer()
+    );
+    await fs.writeFile(
+      path.join(root, sa2Rel, "INBOX", "Chair_Notes", "ChairNotes_Andy.doc"),
+      Buffer.from("notes")
+    );
+    sources.clearDirCacheForTest();
+
+    const sa2 = await assistant.resolveAgendaAndNotes({
+      group: "SA2",
+      meeting: "175",
+    });
+    expect(sa2.agenda.map((f) => f.name)).toEqual([
+      "S2-2603539_SA2-175-Session Plan -r12.zip",
+      "agenda.csv",
+    ]);
+    expect(sa2.chairNotes.map((f) => f.name)).toEqual(["ChairNotes_Andy.doc"]);
+  });
 });
 
 test("Excel import preserves revisions and removes duplicate IDs", async () => {

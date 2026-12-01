@@ -174,18 +174,49 @@ export function FileActions({
   );
 }
 
-export function AgendaFile({ file }: { file: AgendaFileItem }) {
+export function AgendaFile({
+  file,
+  meetingFolder = "",
+  onViewTdoc,
+}: {
+  file: AgendaFileItem;
+  meetingFolder?: string;
+  onViewTdoc?: (id: string, meeting: string) => void;
+}) {
+  const heading = file.title
+    ? file.tdoc
+      ? `${file.tdoc} · ${file.title}`
+      : file.title
+    : file.name;
   return (
-    <li className="space-y-2 py-2">
-      <p className="break-all">{file.name}</p>
-      <FileActions
-        name={file.name}
-        url={file.url}
-        mirrored={file.mirrored}
-        convertible={file.convertible}
-        status={file.status}
-        pdfPath={file.pdfPath}
-      />
+    <li className="space-y-2 py-2.5">
+      <div>
+        <p className="break-words font-medium">{heading}</p>
+        {file.title && (
+          <p className="mt-0.5 break-all text-xs text-theme-text-secondary">
+            {[file.name, file.date, file.size].filter(Boolean).join(" · ")}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {file.tdoc && onViewTdoc && (
+          <button
+            type="button"
+            className={controlClass}
+            onClick={() => onViewTdoc(file.tdoc!, meetingFolder)}
+          >
+            {tr("view")}
+          </button>
+        )}
+        <FileActions
+          name={file.name}
+          url={file.url}
+          mirrored={file.mirrored}
+          convertible={file.convertible}
+          status={file.status}
+          pdfPath={file.pdfPath}
+        />
+      </div>
     </li>
   );
 }

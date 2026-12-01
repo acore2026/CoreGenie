@@ -419,7 +419,12 @@ export default function DocumentLists({
                   <h3 className="text-sm font-medium">{tr(key)}</h3>
                   <ul className="divide-y divide-theme-sidebar-border">
                     {list.map((f) => (
-                      <AgendaFile key={f.url} file={f} />
+                      <AgendaFile
+                        key={f.url}
+                        file={f}
+                        meetingFolder={agenda.meetingFolder}
+                        onViewTdoc={onViewTdoc}
+                      />
                     ))}
                   </ul>
                 </div>

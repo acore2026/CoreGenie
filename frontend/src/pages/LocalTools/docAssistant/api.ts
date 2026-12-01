@@ -130,6 +130,8 @@ export interface MeetingItem {
 export interface AgendaFileItem {
   mirrored?: boolean;
   name: string;
+  tdoc?: string;
+  title?: string;
   url: string;
   relPath: string;
   date?: string;
