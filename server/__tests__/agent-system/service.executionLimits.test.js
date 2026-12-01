@@ -22,7 +22,7 @@ jest.mock("../../agent-system/supervisor", () => ({
 jest.mock("../../resources/agents.ts", () => ({
   resolveAgent: jest.fn().mockResolvedValue({ id: 6 }),
 }));
-jest.mock("../../agent-system/runtimeSnapshot", () => ({
+jest.mock("../../agent-system/runtimeSnapshot.ts", () => ({
   createRuntimeSnapshot: jest.fn().mockResolvedValue({
     runtimeKey: "governed-agent",
     runtimeVersion: 1,
@@ -40,7 +40,7 @@ jest.mock("../../models/systemSettings.ts", () => ({
   },
 }));
 
-const { submitAgentRun } = require("../../agent-system/service");
+const { submitAgentRun } = require("../../agent-system/service.ts");
 const { resolveAgent } = require("../../resources/agents.ts");
 const { SystemSettings } = require("../../models/systemSettings.ts");
 const { acceptThreadSubmission } = require("../../models/threadLifecycle.ts");

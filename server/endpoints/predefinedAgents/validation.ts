@@ -7,7 +7,7 @@ const { MCPCompatibilityLayer } = require("../../utils/MCP/index.ts");
 const {
   DEFAULT_RUNTIME_KEY,
   normalizeRuntimeConfig,
-} = require("../../agent-system/runtimes/registry");
+} = require("../../agent-system/runtimes/registry.ts");
 
 const EDIT_ROLES = [ROLES.admin];
 const MAX_NAME = 80;

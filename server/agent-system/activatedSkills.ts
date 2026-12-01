@@ -1,9 +1,22 @@
-const {
-  resolveActivatedSkillSnapshot,
-} = require("../agent-skills/registry.ts");
-const { runtimeInstructions } = require("../tools/skills");
+type ResolvedSkill = NonNullable<
+  Awaited<ReturnType<typeof resolveActivatedSkillSnapshot>>
+>;
+export interface ActivatedSkill {
+  name: string;
+  id?: number | null;
+  scope?: string;
+  revision?: string | null;
+  key?: string;
+  skillRoot?: string;
+  description?: string;
+  allowedTools?: string;
+  instructions?: string;
+  files?: { path: string; size?: number; text?: boolean }[];
+}
+import { resolveActivatedSkillSnapshot } from "../agent-skills/registry.ts";
+import { runtimeInstructions } from "../tools/skills.js";
 
-function activatedSkillSnapshot(skill = {}) {
+function activatedSkillSnapshot(skill: ActivatedSkill) {
   return {
     id: skill.id ?? null,
     key: skill.key || `${skill.scope || "global"}:${skill.name}`,
@@ -22,7 +35,10 @@ function activatedSkillSnapshot(skill = {}) {
   };
 }
 
-function mergeActivatedSkills(current = [], updates = []) {
+function mergeActivatedSkills<T extends { name: string }>(
+  current: T[] = [],
+  updates: T[] = []
+) {
   const merged = new Map(current.map((skill) => [skill.name, skill]));
   for (const skill of updates || []) {
     if (skill?.name) merged.set(skill.name, skill);
@@ -30,7 +46,10 @@ function mergeActivatedSkills(current = [], updates = []) {
   return [...merged.values()];
 }
 
-function activatedSkillsPrompt(skills = [], visibleToolIds = null) {
+function activatedSkillsPrompt(
+  skills: ActivatedSkill[] = [],
+  visibleToolIds: string[] | null = null
+) {
   if (!skills.length) return "";
   const blocks = skills.map((skill) => {
     const files = (skill.files || []).map((file) => file.path).filter(Boolean);
@@ -47,20 +66,23 @@ ${blocks.join("\n")}
 These Skills were activated before planning. Follow their instructions, but do not activate them again.`;
 }
 
-function skillRevisionChangedError(skill) {
+function skillRevisionChangedError(skill: { name: string }) {
   const error = new Error(
     `Skill "${skill.name}" changed after it was activated. Start a new run so planning and execution use the same revision.`
   );
-  error.code = "ACTIVATED_SKILL_REVISION_CHANGED";
-  error.retryable = false;
-  return error;
+  return Object.assign(error, {
+    code: "ACTIVATED_SKILL_REVISION_CHANGED",
+    retryable: false,
+  });
 }
 
 async function restoreActivatedSkills(
-  skills = [],
-  workspace,
-  target,
-  userId = null
+  skills: ActivatedSkill[] = [],
+  workspace: { id: number } | null,
+  target:
+    | Map<string, ResolvedSkill>
+    | { activatedSkills?: Map<string, ResolvedSkill> },
+  userId: number | null = null
 ) {
   const scope =
     target instanceof Map
@@ -69,7 +91,7 @@ async function restoreActivatedSkills(
   const restored = [];
   for (const snapshot of skills || []) {
     const current = await resolveActivatedSkillSnapshot(
-      snapshot,
+      { ...snapshot, scope: snapshot.scope || "global" },
       workspace,
       userId
     );
@@ -81,7 +103,7 @@ async function restoreActivatedSkills(
   return restored;
 }
 
-module.exports = {
+export {
   activatedSkillSnapshot,
   activatedSkillsPrompt,
   mergeActivatedSkills,

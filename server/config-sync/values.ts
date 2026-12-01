@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AgentWizardConfig } from "@coregenie/contracts/predefinedAgents";
 import { validateWizard } from "../utils/agentWizard.ts";
-import { normalizeRuntimeConfig } from "../agent-system/runtimes/registry.js";
+import { normalizeRuntimeConfig } from "../agent-system/runtimes/registry.ts";
 const refs = z.array(
   z.string().refine((item) => Boolean(item.trim()), "名称不能为空。")
 );

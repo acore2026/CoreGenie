@@ -19,7 +19,7 @@ import {
   isWithin,
   sanitizeFileName,
 } from "../files/index.ts";
-import { runAgentToCompletion } from "../../agent-system/service.js";
+import { runAgentToCompletion } from "../../agent-system/service.ts";
 
 type ChatOptions = Pick<
   AgentSubmission,

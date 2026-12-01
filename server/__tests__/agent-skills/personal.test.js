@@ -34,7 +34,7 @@ const {
 const {
   activatedSkillSnapshot,
   restoreActivatedSkills,
-} = require("../../agent-system/activatedSkills");
+} = require("../../agent-system/activatedSkills.ts");
 const { personalSkillEndpoints } = require("../../endpoints/personalSkills");
 
 const markdown = (name = "meeting-review", body = "先阅读资料，再输出结论。") =>

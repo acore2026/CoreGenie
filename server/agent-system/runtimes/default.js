@@ -7,7 +7,7 @@ const { consumeGraphStream } = require("./stream");
 const {
   activatedSkillsPrompt,
   restoreActivatedSkills,
-} = require("../activatedSkills");
+} = require("../activatedSkills.ts");
 const { recursionLimitFor } = require("../executionLimits.ts");
 
 async function executeSegment({

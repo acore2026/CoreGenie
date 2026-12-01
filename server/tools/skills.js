@@ -58,6 +58,7 @@ function runtimeSkillBody(skill, visibleToolIds = null) {
   );
 }
 
+/** @param {object} skill @param {string[]|null} visibleToolIds */
 function runtimeInstructions(skill, visibleToolIds = null) {
   const skillRoot = `skill://${skill.name}`;
   return `Runtime environment note: this activated package's exact skill root is \`${skillRoot}\`. Always pass \`cwd=${skillRoot}\` when running its bundled scripts. All \`skill://\` roots in the package instructions below have been normalized to this exact value. When calling \`read_skill_resource\`, copy the exact resource path (including its directory and extension) from the activated package's \`files\` list; do not guess alternate paths.\n\n${runtimeSkillBody(skill, visibleToolIds)}`;

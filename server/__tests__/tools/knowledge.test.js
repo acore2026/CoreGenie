@@ -316,7 +316,7 @@ describe("knowledge.publish", () => {
   it("cannot skip required coverage after runtime config normalization", async () => {
     const {
       normalizeRuntimeConfig,
-    } = require("../../agent-system/runtimes/registry");
+    } = require("../../agent-system/runtimes/registry.ts");
     const result = await publishReport.execute(args, {
       ...context(),
       run: {

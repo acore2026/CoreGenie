@@ -8,7 +8,7 @@ const {
 } = require("../../../tools");
 const { AgentToolContext } = require("../../../tools/context");
 const { toLangChainTool } = require("../../../tools/descriptor");
-const { activatedSkillSnapshot } = require("../../activatedSkills");
+const { activatedSkillSnapshot } = require("../../activatedSkills.ts");
 const {
   allowedToolIds: skillAllowedToolIds,
 } = require("../../../agent-skills/registry.ts");

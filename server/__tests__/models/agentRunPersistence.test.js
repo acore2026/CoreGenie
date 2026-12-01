@@ -16,7 +16,7 @@ jest.mock("../../utils/prisma/index.ts", () => ({
     { get: (_target, key) => (key === "__esModule" ? false : mockPrisma[key]) }
   ),
 }));
-jest.mock("../../agent-system/runtimes/registry", () => ({
+jest.mock("../../agent-system/runtimes/registry.ts", () => ({
   requireRuntime: jest.fn(),
 }));
 const { AgentRun } = require("../../models/agentRun.ts");
@@ -25,7 +25,7 @@ const {
   executeAgentRunSegment,
   persistFailedAgentRun,
 } = require("../../agent-system/executor");
-const { requireRuntime } = require("../../agent-system/runtimes/registry");
+const { requireRuntime } = require("../../agent-system/runtimes/registry.ts");
 const {
   recoverCancelledChat,
 } = require("../../scripts/agent-runs/recover-cancelled-chat");

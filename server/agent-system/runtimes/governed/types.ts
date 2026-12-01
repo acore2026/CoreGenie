@@ -1,7 +1,7 @@
 const { z } = require("zod");
 const { Annotation } = require("@langchain/langgraph");
 const { agentMaxConcurrency } = require("../../concurrency.ts");
-const { mergeActivatedSkills } = require("../../activatedSkills");
+const { mergeActivatedSkills } = require("../../activatedSkills.ts");
 const { evidenceSchema } = require("../evidenceResearch");
 
 export interface GovernedDefaults {

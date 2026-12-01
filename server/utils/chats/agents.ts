@@ -4,7 +4,7 @@ import { writeResponseChunk } from "../helpers/chat/responses.ts";
 import { Workspace } from "../../models/workspace.ts";
 import { PredefinedAgent } from "../../models/predefinedAgent.ts";
 
-import { submitAgentRun } from "../../agent-system/service.js";
+import { submitAgentRun } from "../../agent-system/service.ts";
 import { AgentSkillWhitelist } from "../../models/agentSkillWhitelist.ts";
 import { normalizeAgentAttachments } from "../../agent-system/attachments.ts";
 

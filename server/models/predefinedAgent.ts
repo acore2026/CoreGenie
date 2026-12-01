@@ -1,6 +1,7 @@
 import type { Prisma, predefined_agents } from "@prisma/client";
 import prisma from "../utils/prisma/index.ts";
 import { DisplayOrder, sortItems } from "./displayOrder.ts";
+import { parseJsonObject } from "../utils/http/jsonObject.ts";
 import { safeJsonParse } from "../utils/http/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { PredefinedAgentSkill } from "./predefinedAgentSkill.ts";
@@ -10,7 +11,7 @@ import {
   type Bindings,
 } from "./predefinedQuickTask.ts";
 import { SystemSettings } from "./systemSettings.ts";
-import { DEFAULT_RUNTIME_KEY } from "../agent-system/runtimes/registry.js";
+import { DEFAULT_RUNTIME_KEY } from "../agent-system/runtimes/registry.ts";
 import { enabled, synchronizeWrites } from "../config-sync/index.ts";
 
 type AgentInput = Partial<
@@ -44,7 +45,7 @@ function normalizeAgent(agent: predefined_agents | null) {
     examplePrompts: safeJsonParse(agent.examplePrompts, []),
     wizard: safeJsonParse(agent.wizard, null),
     runtimeKey: agent.runtimeKey || DEFAULT_RUNTIME_KEY,
-    runtimeConfig: safeJsonParse(agent.runtimeConfig, {}),
+    runtimeConfig: parseJsonObject(agent.runtimeConfig),
     skillIds,
     quickTaskIds,
     iconUrl: agent.iconFilename

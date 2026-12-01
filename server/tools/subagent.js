@@ -5,7 +5,9 @@ const { defineTool, toLangChainTool } = require("./descriptor");
 const { resolveAgent } = require("../resources/agents.ts");
 const { childRunnableConfig } = require("../agent-system/observability");
 const { invokeAgentRuntime } = require("../agent-system/runtimes/invoke");
-const { activatedSkillSnapshot } = require("../agent-system/activatedSkills");
+const {
+  activatedSkillSnapshot,
+} = require("../agent-system/activatedSkills.ts");
 
 function inheritedSkillSnapshots(context) {
   return context.activatedSkills().map(activatedSkillSnapshot);

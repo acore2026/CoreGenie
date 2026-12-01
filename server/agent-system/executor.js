@@ -16,7 +16,7 @@ const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
 const { resolveAgent } = require("../resources/agents.ts");
 const { normalizedHistory } = require("./message.ts");
 const { withAgentTrace } = require("./observability");
-const { requireRuntime } = require("./runtimes/registry");
+const { requireRuntime } = require("./runtimes/registry.ts");
 const { consumeGraphStream } = require("./runtimes/stream");
 const { deleteCheckpointThread } = require("./checkpointer.ts");
 const {
@@ -121,7 +121,7 @@ async function executeAgentRunSegment(initialRun, signal, runnableConfig = {}) {
     : null;
   const agent = snapshottedAgent(run) || (await resolveAgent(run.agent_id));
   if (!agent) throw new Error("No enabled Agent is configured.");
-  const { definition, runtime } = requireRuntime(
+  const { definition, runtime } = await requireRuntime(
     run.runtimeKey || "default-react",
     run.runtimeVersion || 1
   );

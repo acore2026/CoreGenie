@@ -1,3 +1,4 @@
+import { record } from "../agent-system/message.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import { z } from "zod";
 import { log, conclude } from "./helpers/index.ts";
@@ -8,7 +9,7 @@ import {
 import { ScheduledJob } from "../models/scheduledJob.ts";
 import { ScheduledJobRun } from "../models/scheduledJobRun.ts";
 import { Workspace } from "../models/workspace.ts";
-import { runAgentToCompletion } from "../agent-system/service.js";
+import { runAgentToCompletion } from "../agent-system/service.ts";
 
 /** Status of the scheduled job run @type {'success' | 'failed' | 'timed_out' | 'not_found' | 'killed' | undefined} */
 let status:
@@ -98,16 +99,24 @@ process.on("message", async (payload) => {
       throw error;
     });
     const duration = Date.now() - startTime;
-    const thoughts = result.events
-      .filter((event) => event.type === "activity.updated")
-      .map((event) => event.payload.summary);
-    const toolCalls = result.events
-      .filter((event) => event.type === "tool.completed")
-      .map((event) => ({
-        toolName: event.payload.toolId,
-        result: event.payload.result,
-        timestamp: new Date(event.createdAt).getTime(),
-      }));
+    const thoughts = result.events.flatMap((event) =>
+      event.type === "activity.updated" &&
+      record(event.payload) &&
+      typeof event.payload.summary === "string"
+        ? [event.payload.summary]
+        : []
+    );
+    const toolCalls = result.events.flatMap((event) =>
+      event.type === "tool.completed" && record(event.payload)
+        ? [
+            {
+              toolName: event.payload.toolId,
+              result: event.payload.result,
+              timestamp: new Date(event.createdAt).getTime(),
+            },
+          ]
+        : []
+    );
 
     status = "success";
     await ScheduledJobRun.complete(runId, {

@@ -1,7 +1,7 @@
 /* eslint-env jest, node */
 const mockRunAgentToCompletion = jest.fn();
 
-jest.mock("../../../agent-system/service", () => ({
+jest.mock("../../../agent-system/service.ts", () => ({
   runAgentToCompletion: (...args) => mockRunAgentToCompletion(...args),
 }));
 

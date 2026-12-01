@@ -17,7 +17,7 @@ const {
   activatedSkillsPrompt,
   mergeActivatedSkills,
   restoreActivatedSkills,
-} = require("../../agent-system/activatedSkills");
+} = require("../../agent-system/activatedSkills.ts");
 
 describe("activated Skill run context", () => {
   const skill = {

@@ -1,5 +1,5 @@
-const { z } = require("zod");
-const { ResourceRegistry } = require("../../resources/registry.ts");
+import { z } from "zod";
+import { ResourceRegistry } from "../../resources/registry.ts";
 
 const DEFAULT_RUNTIME_KEY = "governed-agent";
 const LEGACY_DEFAULT_RUNTIME_KEY = "default-react";
@@ -23,7 +23,26 @@ const roleModelSchema = z
   })
   .strip();
 
-const runtimeRegistry = new ResourceRegistry("Agent runtime");
+const loadLegacy = () => import("./default.js");
+const loadGoverned = async () => (await import("./governed.js")).default;
+const loadResearch = () => import("./evidenceResearch.js");
+type RuntimeModule = Awaited<
+  ReturnType<typeof loadLegacy | typeof loadGoverned | typeof loadResearch>
+>;
+interface RuntimeDefinition {
+  id: string;
+  version: number;
+  label: string;
+  description: string;
+  experimental: boolean;
+  hidden: boolean;
+  modelRoles: string[];
+  configSchema: z.ZodType<Record<string, unknown>>;
+  load: () => Promise<RuntimeModule>;
+}
+const runtimeRegistry = new ResourceRegistry<RuntimeDefinition>(
+  "Agent runtime"
+);
 
 runtimeRegistry.register({
   id: LEGACY_DEFAULT_RUNTIME_KEY,
@@ -42,7 +61,7 @@ runtimeRegistry.register({
       visionModel: z.string().trim().min(1).nullable().optional(),
     })
     .strip(),
-  load: () => require("./default"),
+  load: loadLegacy,
 });
 
 runtimeRegistry.register({
@@ -55,7 +74,7 @@ runtimeRegistry.register({
   hidden: false,
   modelRoles: ["controller", "worker", "reviewer", "vision"],
   configSchema: roleModelSchema,
-  load: () => require("./governed"),
+  load: loadGoverned,
 });
 
 runtimeRegistry.register({
@@ -67,27 +86,28 @@ runtimeRegistry.register({
   hidden: false,
   modelRoles: ["planner", "worker", "reviewer"],
   configSchema: roleModelSchema,
-  load: () => require("./evidenceResearch"),
+  load: loadResearch,
 });
 
 function runtimeDefinition(key = DEFAULT_RUNTIME_KEY) {
-  return (
+  const definition =
     runtimeRegistry.get(key || DEFAULT_RUNTIME_KEY) ||
-    runtimeRegistry.get(DEFAULT_RUNTIME_KEY)
-  );
+    runtimeRegistry.get(DEFAULT_RUNTIME_KEY);
+  if (!definition) throw new Error("Default runtime is not installed.");
+  return definition;
 }
 
-function requireRuntime(key, version = null) {
+function requireRuntime(key: string, version: number | null = null) {
   const definition = runtimeRegistry.get(key);
   if (!definition) throw new Error(`Agent runtime "${key}" is not installed.`);
   if (version !== null && Number(version) !== definition.version)
     throw new Error(
       `Agent runtime "${key}" version ${version} is unavailable.`
     );
-  return { definition, runtime: definition.load() };
+  return definition.load().then((runtime) => ({ definition, runtime }));
 }
 
-function normalizeRuntimeConfig(key, value = {}) {
+function normalizeRuntimeConfig(key: string, value: unknown = {}) {
   const definition = runtimeRegistry.get(key);
   if (!definition) throw new Error(`Unknown Agent runtime "${key}".`);
   const parsed = definition.configSchema.safeParse(value || {});
@@ -112,7 +132,7 @@ function runtimeOptions() {
     }));
 }
 
-module.exports = {
+export {
   DEFAULT_RUNTIME_KEY,
   LEGACY_DEFAULT_RUNTIME_KEY,
   EVIDENCE_RESEARCH_RUNTIME_KEY,

@@ -27,7 +27,7 @@ const {
 const { agentRunEventBus } = require("../agent-system/eventBus.ts");
 const { agentRunSupervisor } = require("../agent-system/supervisor");
 const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
-const { submitAgentRun } = require("../agent-system/service");
+const { submitAgentRun } = require("../agent-system/service.ts");
 const { agentTraceId } = require("../agent-system/observability");
 const { isTransientPrismaError } = require("../utils/prismaRetry.ts");
 const {

@@ -19,7 +19,7 @@ const {
 } = require("../../utils/middleware/multiUserProtected.ts");
 const { handleAgentIconUpload } = require("../../utils/files/multer.ts");
 const { ModelCapability } = require("../../models/modelCapability.ts");
-const { runtimeOptions } = require("../../agent-system/runtimes/registry");
+const { runtimeOptions } = require("../../agent-system/runtimes/registry.ts");
 const { publicSkill } = require("../agentSkills");
 const {
   EDIT_ROLES,

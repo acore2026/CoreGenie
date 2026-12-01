@@ -2,7 +2,7 @@ const { AgentRunTask } = require("../../../../models/agentRunTask.ts");
 const { AgentRunEvidence } = require("../../../../models/agentRunEvidence.ts");
 const { agentListForPrompt } = require("../../../../resources/agents.ts");
 const { createChatModel } = require("../../../../resources/models.ts");
-const { activatedSkillsPrompt } = require("../../../activatedSkills");
+const { activatedSkillsPrompt } = require("../../../activatedSkills.ts");
 const { contentText } = require("../../../message.ts");
 const {
   childRunnableConfig,

@@ -13,7 +13,7 @@ const {
 const {
   activatedSkillsPrompt,
   restoreActivatedSkills,
-} = require("../../../activatedSkills");
+} = require("../../../activatedSkills.ts");
 const { getCheckpointer } = require("../../../checkpointer.ts");
 const { finalText } = require("../../../message.ts");
 const { childRunnableConfig } = require("../../../observability");

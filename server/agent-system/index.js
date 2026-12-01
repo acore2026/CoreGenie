@@ -3,6 +3,6 @@ module.exports = {
   ...require("./executor"),
   ...require("./supervisor"),
   ...require("./eventBus.ts"),
-  ...require("./service"),
-  ...require("./runtimes/registry"),
+  ...require("./service.ts"),
+  ...require("./runtimes/registry.ts"),
 };

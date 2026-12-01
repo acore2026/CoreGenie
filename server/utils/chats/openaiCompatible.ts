@@ -5,7 +5,7 @@ import {
   type AgentSubmission,
 } from "../../agent-system/submission.ts";
 
-import { runAgentToCompletion } from "../../agent-system/service.js";
+import { runAgentToCompletion } from "../../agent-system/service.ts";
 
 type ChatOptions = Pick<
   AgentSubmission,

@@ -12,7 +12,7 @@ const {
   activatedSkillSnapshot,
   activatedSkillsPrompt,
   restoreActivatedSkills,
-} = require("../../../activatedSkills");
+} = require("../../../activatedSkills.ts");
 const {
   allowedToolIds: skillAllowedToolIds,
   availableSkills,

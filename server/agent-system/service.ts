@@ -1,27 +1,29 @@
-const { AgentRun } = require("../models/agentRun.ts");
-const { AgentRunEvent } = require("../models/agentRunEvent.ts");
-const { agentRunSupervisor } = require("./supervisor");
-const { resolveAgent } = require("../resources/agents.ts");
-const { createRuntimeSnapshot } = require("./runtimeSnapshot");
-const { agentMaxConcurrency } = require("./concurrency.ts");
-const { SystemSettings } = require("../models/systemSettings.ts");
-const { acceptThreadSubmission } = require("../models/threadLifecycle.ts");
+import type { AgentSubmission, FollowOptions, RunEvent } from "./submission.ts";
+import { record } from "./message.ts";
+import { AgentRun } from "../models/agentRun.ts";
+import { AgentRunEvent } from "../models/agentRunEvent.ts";
+import { agentRunSupervisor } from "./supervisor.js";
+import { resolveAgent } from "../resources/agents.ts";
+import { createRuntimeSnapshot } from "./runtimeSnapshot.ts";
+import { agentMaxConcurrency } from "./concurrency.ts";
+import { SystemSettings } from "../models/systemSettings.ts";
+import { acceptThreadSubmission } from "../models/threadLifecycle.ts";
 
 const DEFAULT_TIMEOUT_MS = 24 * 60 * 60 * 1_000;
 const DEFAULT_AGENT_RUN_MS = 4 * 60 * 60 * 1_000;
 
-function delay(milliseconds, signal = null) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, milliseconds);
-    if (!signal) return;
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(signal.reason || new Error("Agent run aborted."));
-      },
-      { once: true }
-    );
+function delay(milliseconds: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    function abort() {
+      clearTimeout(timer);
+      reject(signal?.reason || new Error("Agent run aborted."));
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, milliseconds);
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
   });
 }
 
@@ -36,7 +38,7 @@ async function submitAgentRun({
   prompt,
   attachments = [],
   configuration = {},
-}) {
+}: AgentSubmission) {
   if (!workspace?.id) throw new Error("A workspace is required.");
   if (!String(prompt || "").trim()) throw new Error("A prompt is required.");
   const active = await AgentRun.activeForConversation({
@@ -48,9 +50,7 @@ async function submitAgentRun({
     const error = new Error(
       "This conversation already has an active Agent run."
     );
-    error.code = "AGENT_RUN_ACTIVE";
-    error.run = active;
-    throw error;
+    throw Object.assign(error, { code: "AGENT_RUN_ACTIVE", run: active });
   }
   const approvalMode = "always_allow";
   const agent = await resolveAgent(agentId);
@@ -78,7 +78,7 @@ async function submitAgentRun({
     user,
     configuration,
   });
-  await acceptThreadSubmission(thread?.id);
+  await acceptThreadSubmission(thread?.id ?? null);
   const run = await AgentRun.create({
     workspaceId: workspace.id,
     threadId: thread?.id || null,
@@ -141,13 +141,13 @@ async function submitAgentRun({
 }
 
 async function followAgentRun(
-  runId,
+  runId: string,
   {
     after = 0,
-    onEvent = null,
-    signal = null,
+    onEvent,
+    signal,
     timeoutMs = DEFAULT_TIMEOUT_MS,
-  } = {}
+  }: FollowOptions = {}
 ) {
   let cursor = Number(after) || 0;
   const startedAt = Date.now();
@@ -174,9 +174,12 @@ async function followAgentRun(
  * @param {import("./submission.ts").AgentSubmission} options
  * @param {import("./submission.ts").FollowOptions} followOptions
  */
-async function runAgentToCompletion(options, followOptions = {}) {
+async function runAgentToCompletion(
+  options: AgentSubmission,
+  followOptions: FollowOptions = {}
+) {
   const run = await submitAgentRun(options);
-  const events = [];
+  const events: RunEvent[] = [];
   const terminal = await followAgentRun(run.id, {
     ...followOptions,
     onEvent: async (event) => {
@@ -194,16 +197,17 @@ async function runAgentToCompletion(options, followOptions = {}) {
   const completed = events
     .filter((event) => ["run.completed", "run.partial"].includes(event.type))
     .at(-1);
+  const payload = record(completed?.payload) ? completed.payload : {};
   return {
     run: terminal,
     events,
     textResponse: terminal.finalResponse || "",
-    sources: completed?.payload?.sources || [],
-    chatId: completed?.payload?.chatId || null,
+    sources: Array.isArray(payload.sources) ? payload.sources : [],
+    chatId: typeof payload.chatId === "number" ? payload.chatId : null,
   };
 }
 
-module.exports = {
+export {
   DEFAULT_TIMEOUT_MS,
   submitAgentRun,
   followAgentRun,

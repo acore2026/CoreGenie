@@ -1,14 +1,31 @@
-const { composeAgentPrompt } = require("../resources/prompts.ts");
-const { selectedProvider } = require("../resources/models.ts");
-const {
+import type { AgentSubmission } from "./submission.ts";
+import type { resolveAgent } from "../resources/agents.ts";
+type Agent = NonNullable<Awaited<ReturnType<typeof resolveAgent>>>;
+type SkillRef = {
+  id: number;
+  name: string;
+  description: string;
+  revision: string;
+};
+type SnapshotAgent = Agent & { skills?: SkillRef[] };
+type SnapshotOptions = Pick<
+  AgentSubmission,
+  "workspace" | "user" | "configuration"
+> & { agent: SnapshotAgent };
+import { composeAgentPrompt } from "../resources/prompts.ts";
+import { selectedProvider } from "../resources/models.ts";
+import {
   DEFAULT_RUNTIME_KEY,
   normalizeRuntimeConfig,
   runtimeDefinition,
-} = require("./runtimes/registry");
+} from "./runtimes/registry.ts";
 
-function selectedModel(workspace, configuration = {}) {
+function selectedModel(
+  workspace: AgentSubmission["workspace"],
+  configuration: Record<string, unknown> = {}
+) {
   return (
-    configuration.model ||
+    (typeof configuration.model === "string" ? configuration.model : null) ||
     workspace?.agentModel ||
     workspace?.chatModel ||
     (selectedProvider(workspace) === "openai"
@@ -18,7 +35,7 @@ function selectedModel(workspace, configuration = {}) {
   );
 }
 
-function agentSnapshot(agent) {
+function agentSnapshot(agent: SnapshotAgent) {
   return {
     id: agent.id,
     name: agent.name,
@@ -50,7 +67,7 @@ async function createRuntimeSnapshot({
   workspace,
   user = null,
   configuration = {},
-}) {
+}: SnapshotOptions) {
   const key = agent.runtimeKey || DEFAULT_RUNTIME_KEY;
   const definition = runtimeDefinition(key);
   const runtimeConfig = normalizeRuntimeConfig(key, agent.runtimeConfig || {});
@@ -84,7 +101,10 @@ async function createRuntimeSnapshot({
         agent,
         user,
         workspace,
-        runtimePrompt: configuration.systemPrompt || null,
+        runtimePrompt:
+          typeof configuration.systemPrompt === "string"
+            ? configuration.systemPrompt
+            : null,
         includeSkillCatalog: false,
       }),
       createdAt: new Date().toISOString(),
@@ -92,4 +112,4 @@ async function createRuntimeSnapshot({
   };
 }
 
-module.exports = { agentSnapshot, createRuntimeSnapshot, selectedModel };
+export { agentSnapshot, createRuntimeSnapshot, selectedModel };

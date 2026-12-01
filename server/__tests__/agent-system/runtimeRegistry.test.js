@@ -6,11 +6,15 @@ const {
   normalizeRuntimeConfig,
   requireRuntime,
   runtimeOptions,
-} = require("../../agent-system/runtimes/registry");
+} = require("../../agent-system/runtimes/registry.ts");
 
 describe("Agent runtime registry", () => {
   it("keeps original-file uploads available to ReAct document skills", () => {
-    expect(normalizeRuntimeConfig(LEGACY_DEFAULT_RUNTIME_KEY, { attachmentMode: "workspace_file" })).toEqual({ attachmentMode: "workspace_file" });
+    expect(
+      normalizeRuntimeConfig(LEGACY_DEFAULT_RUNTIME_KEY, {
+        attachmentMode: "workspace_file",
+      })
+    ).toEqual({ attachmentMode: "workspace_file" });
   });
   it("exposes every selectable Agent runtime", () => {
     expect(runtimeOptions()).toEqual([
@@ -112,14 +116,18 @@ describe("Agent runtime registry", () => {
     ).toMatchObject({ publicationRequiresCoverage: true });
   });
 
-  it("never silently changes a snapshotted runtime version", () => {
+  it("never silently changes a snapshotted runtime version", async () => {
     expect(() => requireRuntime(DEFAULT_RUNTIME_KEY, 999)).toThrow(
       /version 999 is unavailable/
     );
     expect(() => requireRuntime("missing-runtime", 1)).toThrow(/not installed/);
-    expect(requireRuntime(LEGACY_DEFAULT_RUNTIME_KEY, 1).runtime).toBeTruthy();
     expect(
-      requireRuntime(EVIDENCE_RESEARCH_RUNTIME_KEY, 1).runtime
+      (await requireRuntime(LEGACY_DEFAULT_RUNTIME_KEY, 1)).runtime
+        .executeSegment
+    ).toEqual(expect.any(Function));
+    expect(
+      (await requireRuntime(EVIDENCE_RESEARCH_RUNTIME_KEY, 1)).runtime
+        .executeSegment
     ).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
-const { createRuntimeSnapshot } = require("../runtimeSnapshot");
-const { requireRuntime } = require("./registry");
-const { restoreActivatedSkills } = require("../activatedSkills");
+const { createRuntimeSnapshot } = require("../runtimeSnapshot.ts");
+const { requireRuntime } = require("./registry.ts");
+const { restoreActivatedSkills } = require("../activatedSkills.ts");
 const { AgentRun } = require("../../models/agentRun.ts");
 
 async function invokeAgentRuntime({
@@ -77,7 +77,7 @@ async function invokeAgentRuntime({
     runtimeKey: effectiveRuntimeKey,
     runtimeVersion: 1,
   };
-  const { runtime } = requireRuntime(run.runtimeKey, run.runtimeVersion);
+  const { runtime } = await requireRuntime(run.runtimeKey, run.runtimeVersion);
   const activatedSkillScope = new Map();
   await restoreActivatedSkills(
     inheritedSkills,
