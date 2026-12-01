@@ -10,7 +10,7 @@ const skills = require("./skills");
 const vision = require("./vision");
 const knowledge = require("./knowledge");
 const globalKnowledge = require("./globalKnowledge");
-const threeGpp = require("./threeGpp");
+const threeGpp = require("./threeGpp/index.ts");
 const schedule = require("./schedule");
 const { readCatalog } = require("./referenceCatalog");
 

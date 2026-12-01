@@ -2,7 +2,7 @@ const {
   selectMeeting,
   selectKiDocuments,
   requestedSpec,
-} = require("../../tools/threeGppSelection");
+} = require("../../tools/threeGppSelection.ts");
 const {
   parseAgendaDocuments,
   parseAgenda,
@@ -131,7 +131,7 @@ test("does not confuse nested KI or spec prefixes", () => {
   expect(requestedSpec(undefined, "TR 23.801-01 and TR 23.801-04")).toBeNull();
 });
 
-const { selectAgendaDocuments } = require("../../tools/threeGppSelection");
+const { selectAgendaDocuments } = require("../../tools/threeGppSelection.ts");
 describe("official agenda and work item scopes", () => {
   const agenda = {
     items: [

@@ -1,15 +1,15 @@
-const AdmZip = require("adm-zip");
-const crypto = require("crypto");
-const fs = require("fs/promises");
-const path = require("path");
-const threeGppCatalog = require("../../utils/threeGppCatalog.ts");
-const {
+import AdmZip from "adm-zip";
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import * as threeGppCatalog from "../../utils/threeGppCatalog.ts";
+import {
   DIRECTORY_BY_GROUP,
   MAX_TDOC_ARCHIVE_BYTES,
   existingFile,
   fetchOfficial,
   meetingFoldersForYear,
-} = require("./shared.ts");
+} from "./shared.ts";
 
 type ParsedTdoc = import("./shared.ts").ParsedTdoc;
 
@@ -251,7 +251,4 @@ async function copyConvertedDeliverable(
   };
 }
 
-module.exports = {
-  downloadOfficialTdoc,
-  copyConvertedDeliverable,
-};
+export { downloadOfficialTdoc, copyConvertedDeliverable };

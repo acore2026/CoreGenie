@@ -1,23 +1,20 @@
-const { z } = require("zod");
-const fs = require("fs/promises");
-const path = require("path");
-const { defineTool } = require("../descriptor");
-const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
-const { resolveAvailableSkill } = require("../../agent-skills/registry.ts");
-const {
-  workspaceFileRelativePath,
-} = require("../../agent-system/attachments.ts");
-const filesystem =
-  require("../../services/workspaceFiles/manager.ts").filesystem;
-const sandbox = require("../../services/sandbox/index.ts").sandbox;
-const { sandboxToolResult } = require("../sandboxResult");
-const {
+import { z } from "zod";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { defineTool } from "../definition.ts";
+import { AgentRunArtifact } from "../../models/agentRunArtifact.ts";
+import { resolveAvailableSkill } from "../../agent-skills/registry.ts";
+import { workspaceFileRelativePath } from "../../agent-system/attachments.ts";
+import { filesystem } from "../../services/workspaceFiles/manager.ts";
+import { sandbox } from "../../services/sandbox/index.ts";
+import { sandboxToolResult } from "../sandboxResult.js";
+import {
   ensureConversionSkill,
   existingFile,
   parseTdoc,
   shellQuote,
-} = require("./shared.ts");
-const { downloadOfficialTdoc } = require("./downloadOfficial.ts");
+} from "./shared.ts";
+import { downloadOfficialTdoc } from "./downloadOfficial.ts";
 
 const convertMarkdown = defineTool({
   id: "3gpp.convert-markdown",
@@ -39,18 +36,13 @@ const convertMarkdown = defineTool({
           "The exact uploaded DOCX path from <workspace_files>, such as /workspace/uploads/<id>/<file>.docx."
         ),
     })
-    .superRefine(
-      (
-        value: { tdoc?: string; input_path?: string },
-        issue: { addIssue: (arg: Record<string, any>) => void }
-      ) => {
-        if (Boolean(value.tdoc) === Boolean(value.input_path))
-          issue.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "Provide exactly one of tdoc or input_path.",
-          });
-      }
-    ),
+    .superRefine((value, issue) => {
+      if (Boolean(value.tdoc) === Boolean(value.input_path))
+        issue.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Provide exactly one of tdoc or input_path.",
+        });
+    }),
   action: true,
   effect: "write",
   idempotency: "none",
@@ -96,14 +88,15 @@ const convertMarkdown = defineTool({
       if (!official || !official.ok) return official;
       sourceRelative = official.docxRelative;
     } else {
-      sourceRelative = workspaceFileRelativePath(input_path);
-      if (!sourceRelative)
+      const relative = workspaceFileRelativePath(input_path);
+      if (!relative)
         return {
           ok: false,
           code: "INVALID_UPLOAD_PATH",
           summary: "上传文件路径无效，请重新上传 DOCX。",
           retryable: false,
         };
+      sourceRelative = relative;
       const source = await manager.validatePath(sourceRelative);
       const stats = await existingFile(source);
       if (!stats)
@@ -236,9 +229,9 @@ const convertMarkdown = defineTool({
       },
       retryable: false,
       evidenceIds: [],
-      artifactIds: [artifact.id],
+      artifactIds: artifact ? [artifact.id] : [],
     };
   },
 });
 
-module.exports = { convertMarkdown };
+export { convertMarkdown };

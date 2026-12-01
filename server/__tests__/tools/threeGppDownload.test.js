@@ -14,7 +14,7 @@ const {
   downloadProposals,
   downloadOfficialTdoc,
   parseTdoc,
-} = require("../../tools/threeGpp");
+} = require("../../tools/threeGpp/index.ts");
 let root, manager, context;
 const meeting = {
   id: "TSGS2_175_Dalian_2026-05",

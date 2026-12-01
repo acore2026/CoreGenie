@@ -1,6 +1,6 @@
-const { load } = require("cheerio");
-const fs = require("fs/promises");
-const { setTimeout: pause } = require("timers/promises");
+import { load } from "cheerio";
+import fs from "node:fs/promises";
+import { setTimeout as pause } from "node:timers/promises";
 
 const USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0";
@@ -90,7 +90,7 @@ function meetingFoldersForYear(
   );
   const folders = new Set<string>();
   const $ = load(String(html || ""));
-  $("a[href]").each((_: unknown, element: unknown) => {
+  $("a[href]").each((_, element) => {
     for (const value of [$(element).attr("href"), $(element).text()]) {
       const folder = decodeFolder(value)
         .replace(/[?#].*$/, "")
@@ -257,7 +257,7 @@ function meetingFolders(
   const pattern = meetingFolderPattern(group, meetingNumber);
   const values = new Set<string>();
   const $ = load(String(html || ""));
-  $("a[href]").each((_: unknown, element: unknown) => {
+  $("a[href]").each((_, element) => {
     const href = String($(element).attr("href") || "");
     const text = String($(element).text() || "");
     for (const candidate of [href, text]) {
@@ -286,9 +286,9 @@ function officialPdfLinks(html: unknown, baseUrl: string): string[] {
   const base = new URL(baseUrl);
   const links = new Set<string>();
   const $ = load(String(html || ""));
-  $("a[href]").each((_: unknown, element: unknown) => {
+  $("a[href]").each((_, element) => {
     try {
-      const target = new URL($(element).attr("href"), base);
+      const target = new URL($(element).attr("href") || "", base);
       if (
         target.origin === base.origin &&
         target.pathname.startsWith(base.pathname) &&
@@ -300,7 +300,7 @@ function officialPdfLinks(html: unknown, baseUrl: string): string[] {
   return [...links];
 }
 
-module.exports = {
+export {
   USER_AGENT,
   MAX_TDOC_ARCHIVE_BYTES,
   DIRECTORY_BY_GROUP,

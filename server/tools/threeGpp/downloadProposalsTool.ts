@@ -1,21 +1,20 @@
-const { z } = require("zod");
-const fs = require("fs/promises");
-const path = require("path");
-const { defineTool } = require("../descriptor");
-const { resolveAvailableSkill } = require("../../agent-skills/registry.ts");
-const filesystem =
-  require("../../services/workspaceFiles/manager.ts").filesystem;
-const sandbox = require("../../services/sandbox/index.ts").sandbox;
-const { sandboxToolResult } = require("../sandboxResult");
-const threeGppCatalog = require("../../utils/threeGppCatalog.ts");
-const threeGppDocuments = require("../../utils/threeGppDocuments.ts");
-const {
+import { z } from "zod";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { defineTool } from "../definition.ts";
+import { resolveAvailableSkill } from "../../agent-skills/registry.ts";
+import { filesystem } from "../../services/workspaceFiles/manager.ts";
+import { sandbox } from "../../services/sandbox/index.ts";
+import { sandboxToolResult } from "../sandboxResult.js";
+import * as threeGppCatalog from "../../utils/threeGppCatalog.ts";
+import * as threeGppDocuments from "../../utils/threeGppDocuments.ts";
+import {
   selectMeeting,
   selectKiDocuments,
   selectAgendaDocuments,
   requestedSpec,
-} = require("../threeGppSelection");
-const {
+} from "../threeGppSelection.ts";
+import {
   DIRECTORY_BY_GROUP,
   ensureConversionSkill,
   existingFile,
@@ -23,11 +22,11 @@ const {
   parseTdoc,
   safeWorkspaceSegment,
   shellQuote,
-} = require("./shared.ts");
-const {
+} from "./shared.ts";
+import {
   copyConvertedDeliverable,
   downloadOfficialTdoc,
-} = require("./downloadOfficial.ts");
+} from "./downloadOfficial.ts";
 
 const downloadProposals = defineTool({
   id: "3gpp.download",
@@ -182,7 +181,7 @@ const downloadProposals = defineTool({
               agenda_item,
               work_item
             );
-        if (selection.code) {
+        if (selection.documents === undefined) {
           failures.push({
             ki: requestedKi,
             code: selection.code,
@@ -285,6 +284,7 @@ const downloadProposals = defineTool({
           const metadata = downloadable.find(
             (document: { document: string }) => document.document === tdoc
           );
+          if (!metadata) throw new Error(`Missing TDoc metadata: ${tdoc}`);
           const fileMetadata = {
             status: metadata.status,
             withdrawn: /^withdrawn$/i.test(metadata.status),
@@ -324,8 +324,10 @@ const downloadProposals = defineTool({
               });
               continue;
             }
+            const parsedTdoc = parseTdoc(tdoc);
+            if (!parsedTdoc) throw new Error(`Invalid TDoc: ${tdoc}`);
             const downloaded = await downloadOfficialTdoc(
-              parseTdoc(tdoc),
+              parsedTdoc,
               context,
               manager,
               {
@@ -538,4 +540,4 @@ const downloadProposals = defineTool({
   },
 });
 
-module.exports = { downloadProposals };
+export { downloadProposals };

@@ -4,7 +4,7 @@ const { AgentToolExecution } = require("../models/agentToolExecution.ts");
 const { isGraphBubbleUp } = require("@langchain/langgraph");
 const crypto = require("crypto");
 
-const DEFAULT_RESULT_BYTES = 32 * 1024;
+const { defineTool } = require("./definition.ts");
 
 function stableValue(value) {
   if (Array.isArray(value)) return value.map(stableValue);
@@ -55,55 +55,6 @@ function activitySummary(descriptor, args) {
   return `${descriptor.description}${detail ? `: ${detail}` : ""}`
     .replace(/\s+/g, " ")
     .slice(0, 180);
-}
-
-function defineTool({
-  id,
-  name = id,
-  description,
-  schema,
-  execute,
-  action = true,
-  effect = action ? "write" : "read",
-  idempotency = action ? "none" : "safe",
-  retry = null,
-  maxResultBytes = DEFAULT_RESULT_BYTES,
-  concurrencyKey = null,
-  capabilities = [],
-  activity = null,
-  failureScope = null,
-  failureFamily = null,
-  maxFailureFamilyAttempts = 2,
-}) {
-  if (!id || !description || !schema || typeof execute !== "function")
-    throw new Error(
-      "Tool descriptors require id, description, schema, and execute."
-    );
-  if (!["read", "write", "destructive"].includes(effect))
-    throw new Error(`Invalid effect for tool "${id}".`);
-  if (!["safe", "keyed", "none"].includes(idempotency))
-    throw new Error(`Invalid idempotency for tool "${id}".`);
-  return Object.freeze({
-    id,
-    name,
-    description,
-    schema,
-    execute,
-    action,
-    effect,
-    idempotency,
-    retry: retry || { maxAttempts: effect === "read" ? 2 : 1 },
-    maxResultBytes,
-    concurrencyKey,
-    capabilities,
-    activity,
-    failureScope,
-    failureFamily,
-    maxFailureFamilyAttempts: Math.max(
-      1,
-      Number(maxFailureFamilyAttempts) || 2
-    ),
-  });
 }
 
 async function recordSkippedExecution({

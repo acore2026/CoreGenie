@@ -1,17 +1,17 @@
-const { z } = require("zod");
-const fs = require("fs/promises");
-const os = require("os");
-const path = require("path");
-const { execFile } = require("child_process");
-const { promisify } = require("util");
-const { defineTool } = require("../descriptor");
-const {
+import { z } from "zod";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { defineTool } from "../definition.ts";
+import {
   DIRECTORY_BY_GROUP,
   latestMeeting,
   meetingFolders,
   officialPdfLinks,
   primaryMeetingFolderPattern,
-} = require("./shared.ts");
+} from "./shared.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -154,12 +154,10 @@ const resolveMeeting = defineTool({
       ? latestMeeting(listing, normalizedGroup)
       : null;
     const resolvedMeetingNumber = latestResult?.meetingNumber || meeting_number;
-    const folders: string[] = meetingFolders(
-      listing,
-      normalizedGroup,
-      resolvedMeetingNumber
-    );
-    if (!folders.length) {
+    const folders: string[] = resolvedMeetingNumber
+      ? meetingFolders(listing, normalizedGroup, resolvedMeetingNumber)
+      : [];
+    if (!resolvedMeetingNumber || !folders.length) {
       return {
         ok: false,
         code: "MEETING_NOT_FOUND",
@@ -205,4 +203,4 @@ const resolveMeeting = defineTool({
   },
 });
 
-module.exports = { resolveMeeting };
+export { resolveMeeting };

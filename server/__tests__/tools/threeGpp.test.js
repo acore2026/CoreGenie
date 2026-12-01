@@ -13,11 +13,11 @@ const {
   officialPdfLinks,
   parseTdoc,
   resolveMeeting,
-} = require("../../tools/threeGpp");
+} = require("../../tools/threeGpp/index.ts");
 
 describe("3GPP Markdown conversion Skill", () => {
   it("does not confuse nested KI numbers or silently discard meeting suffixes", () => {
-    const { agendaItemsForKi, meetingNumberFromInput } = require("../../tools/threeGpp");
+    const { agendaItemsForKi, meetingNumberFromInput } = require("../../tools/threeGpp/index.ts");
     const items = ["KI#1", "KI#1.1", "KI#11", "KI#1x1"].map((label) => ({ label }));
     expect(agendaItemsForKi(items, "KI1")).toEqual([items[0]]);
     expect(agendaItemsForKi(items, "KI1.1")).toEqual([items[1]]);
@@ -25,7 +25,7 @@ describe("3GPP Markdown conversion Skill", () => {
   });
 
   it("moves image links without corrupting prose or remote URLs", async () => {
-    const { copyConvertedDeliverable } = require("../../tools/threeGpp");
+    const { copyConvertedDeliverable } = require("../../tools/threeGpp/index.ts");
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "3gpp-assets-test-"));
     try {
       await fs.mkdir(path.join(root, "tmp/assets"), { recursive: true });

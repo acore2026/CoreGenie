@@ -4,7 +4,7 @@ const {
   meetingDocuments,
   parseTdocList,
 } = require("../../utils/threeGppDocuments.ts");
-const { selectKiDocuments } = require("../../tools/threeGppSelection");
+const { selectKiDocuments } = require("../../tools/threeGppSelection.ts");
 
 const meeting = {
   id: "TSGS2_177_Prague_2026-10",

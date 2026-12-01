@@ -1,4 +1,17 @@
-function selectMeeting(meetings, group, input) {
+import type {
+  CatalogMeeting,
+  AgendaDocument,
+} from "../utils/threeGppCatalog.ts";
+type Doc = AgendaDocument & { downloadUrl?: string | null; spec?: string };
+interface Agenda {
+  items?: { title?: string; value: string }[];
+  documents?: Doc[];
+}
+function selectMeeting(
+  meetings: CatalogMeeting[],
+  group: string,
+  input: unknown
+) {
   const value = String(input).trim();
   const exact = meetings.filter((m) =>
     [m.id, m.source, m.source.replace(/\/$/, ""), m.label].includes(value)
@@ -16,7 +29,12 @@ function selectMeeting(meetings, group, input) {
   return regular.length ? regular : candidates;
 }
 
-function selectKiDocuments(agenda, ki, spec, agendaItem) {
+function selectKiDocuments(
+  agenda: Agenda,
+  ki: unknown,
+  spec?: string | null,
+  agendaItem?: string | null
+) {
   const number = String(ki).match(/^KI\s*#?\s*(\d+(?:\.\d+)*)$/i)?.[1];
   if (!number)
     return { code: "INVALID_KI", error: "KI 必须写成 KI2 或 KI#2。" };
@@ -25,7 +43,7 @@ function selectKiDocuments(agenda, ki, spec, agendaItem) {
     "i"
   );
   const documents = agenda.documents || [];
-  const documentSpecs = (document) =>
+  const documentSpecs = (document: Doc): string[] =>
     (document.spec || document.title).match(/\b\d{2}\.\d{3}(?:-\d{2})?\b/g) ||
     [];
   let seeds = documents.filter(
@@ -74,10 +92,15 @@ function selectKiDocuments(agenda, ki, spec, agendaItem) {
 }
 
 // CT study topics use official agenda/WI scopes, not synthetic KI numbers.
-function selectAgendaDocuments(agenda, spec, agendaItem, workItem) {
+function selectAgendaDocuments(
+  agenda: Agenda,
+  spec?: string | null,
+  agendaItem?: string | null,
+  workItem?: string | null
+) {
   const documents = agenda.documents || [];
   const items = agenda.items || [];
-  const within = (value, root) =>
+  const within = (value: unknown, root: unknown) =>
     value === root || String(value || "").startsWith(root + ".");
   let section = agendaItem;
   if (workItem) {
@@ -147,7 +170,7 @@ function selectAgendaDocuments(agenda, spec, agendaItem, workItem) {
     };
   const inScope = documents.filter((d) => within(d.agenda, section));
   const selected = inScope.filter((d) => {
-    const specs =
+    const specs: string[] =
       (d.spec || d.title || "").match(/\b\d{2}\.\d{3}(?:-\d{2})?\b/g) || [];
     return !spec || !specs.length || specs.includes(spec);
   });
@@ -164,8 +187,9 @@ function selectAgendaDocuments(agenda, spec, agendaItem, workItem) {
   };
 }
 
-function requestedSpec(explicit, prompt) {
-  if (explicit) return explicit.replace(/^(?:TR|TS)\s*/i, "").trim();
+function requestedSpec(explicit: unknown, prompt: unknown) {
+  if (typeof explicit === "string" && explicit)
+    return explicit.replace(/^(?:TR|TS)\s*/i, "").trim();
   const specs = [
     ...new Set(
       [
@@ -177,7 +201,7 @@ function requestedSpec(explicit, prompt) {
   ];
   return specs.length === 1 ? specs[0] : null;
 }
-module.exports = {
+export {
   selectMeeting,
   selectKiDocuments,
   selectAgendaDocuments,
