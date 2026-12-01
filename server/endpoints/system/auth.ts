@@ -22,9 +22,9 @@ const {
   recoverAccount,
   resetPassword,
   generateRecoveryCodes,
-} = require("../../utils/PasswordRecovery");
+} = require("../../utils/PasswordRecovery/index.ts");
 const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
-const { EncryptionManager } = require("../../utils/EncryptionManager");
+const { EncryptionManager } = require("../../utils/EncryptionManager/index.ts");
 const {
   simpleSSOEnabled,
   simpleSSOLoginDisabled,

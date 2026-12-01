@@ -1,10 +1,11 @@
-const { SystemSettings } = require("../../models/systemSettings.ts");
+import { errorMessage } from "../errors/message.ts";
+import { SystemSettings } from "../../models/systemSettings.ts";
 
 /**
  * Mark the onboarding as completed for legacy users prior to this change where onboarding is now a flag in the DB.
  * This is a legacy patch to ensure that existing users are not redirected to the onboarding page who have been using the app for a while.
  */
-async function markOnboarded() {
+export async function markOnboarded() {
   try {
     const onboardingStatus = await SystemSettings.isOnboardingComplete();
     if (onboardingStatus === true) return;
@@ -23,7 +24,7 @@ async function markOnboarded() {
   } catch (e) {
     console.error(
       "\x1b[31m[ONBOARDING PATCH]\x1b[0m Error marking onboarding as complete",
-      e.message,
+      errorMessage(e),
       e
     );
     return false;
@@ -48,5 +49,3 @@ async function isLegacyOnboarded() {
   if ((await SystemSettings.isMultiUserMode()) === true) return true;
   return false;
 }
-
-module.exports = markOnboarded;

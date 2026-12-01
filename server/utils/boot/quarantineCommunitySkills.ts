@@ -1,9 +1,10 @@
-const fs = require("fs");
-const path = require("path");
+import fs from "node:fs";
+import path from "node:path";
 
-function quarantineCommunitySkills() {
-  const storage =
-    process.env.STORAGE_DIR || path.resolve(__dirname, "../../storage");
+import { serverRoot } from "../paths.mts";
+
+export function quarantineCommunitySkills() {
+  const storage = process.env.STORAGE_DIR || path.join(serverRoot, "storage");
   const source = path.join(storage, "plugins", "agent-skills");
   if (!fs.existsSync(source)) return null;
   const entries = fs.readdirSync(source);
@@ -21,5 +22,3 @@ function quarantineCommunitySkills() {
   );
   return destination;
 }
-
-module.exports = quarantineCommunitySkills;

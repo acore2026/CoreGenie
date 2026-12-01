@@ -2,10 +2,10 @@ process.env.NODE_ENV === "development"
   ? require("dotenv").config({ path: `.env.${process.env.NODE_ENV}` })
   : require("dotenv").config();
 
-require("./utils/logger")();
+require("./utils/logger/index.ts").setLogger();
 require("./utils/boot/patchSdkTimeouts")();
 require("./agent-system/observability").initializeLangfuse();
-require("./utils/boot/quarantineCommunitySkills")();
+require("./utils/boot/quarantineCommunitySkills.ts").quarantineCommunitySkills();
 const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
@@ -20,7 +20,7 @@ const { inviteEndpoints } = require("./endpoints/invite");
 const { utilEndpoints } = require("./endpoints/utils");
 const { developerEndpoints } = require("./endpoints/api");
 const { extensionEndpoints } = require("./endpoints/extensions");
-const { bootHTTP, bootSSL } = require("./utils/boot");
+const { bootHTTP, bootSSL } = require("./utils/boot/index.ts");
 const { workspaceThreadEndpoints } = require("./endpoints/workspaceThreads");
 const { documentEndpoints } = require("./endpoints/document");
 const { agentRunEndpoints } = require("./endpoints/agentRuns");
@@ -121,7 +121,7 @@ require("./agent-system/supervisor")
   );
 
 if (process.env.NODE_ENV !== "development") {
-  const { MetaGenerator } = require("./utils/boot/MetaGenerator");
+  const { MetaGenerator } = require("./utils/boot/MetaGenerator.ts");
   const IndexPage = new MetaGenerator();
 
   app.use(

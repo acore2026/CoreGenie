@@ -1,11 +1,12 @@
-const crypto = require("crypto");
-const fs = require("fs");
-const path = require("path");
+import { serverRoot } from "../paths.mts";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 const keyPath =
   process.env.NODE_ENV === "development"
-    ? path.resolve(__dirname, `../../storage/comkey`)
+    ? path.join(serverRoot, "storage", "comkey")
     : path.resolve(
-        process.env.STORAGE_DIR ?? path.resolve(__dirname, `../../storage`),
+        process.env.STORAGE_DIR ?? path.join(serverRoot, "storage"),
         `comkey`
       );
 
@@ -29,7 +30,7 @@ class CommunicationKey {
     if (generate) this.#generate();
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[CommunicationKey]\x1b[0m ${text}`, ...args);
   }
 
@@ -83,4 +84,4 @@ class CommunicationKey {
   }
 }
 
-module.exports = { CommunicationKey };
+export { CommunicationKey };

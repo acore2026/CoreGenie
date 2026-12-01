@@ -1,4 +1,4 @@
-const { EncryptionManager } = require("../EncryptionManager");
+const { EncryptionManager } = require("../EncryptionManager/index.ts");
 
 let cachedCollector = null;
 function loadCollector() {

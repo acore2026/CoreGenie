@@ -1,17 +1,20 @@
-const crypto = require("crypto");
-const { dumpENV } = require("../helpers/updateENV");
+import crypto from "node:crypto";
+import { dumpENV } from "../helpers/updateENV.js";
 
 // Class that is used to arbitrarily encrypt/decrypt string data via a persistent passphrase/salt that
 // is either user defined or is created and saved to the ENV on creation.
 class EncryptionManager {
-  #keyENV = "SIG_KEY";
-  #saltENV = "SIG_SALT";
-  #encryptionKey;
-  #encryptionSalt;
+  readonly key: Buffer;
+  readonly xPayload: string;
+  readonly algorithm: string;
+  readonly separator: string;
 
-  constructor({ key = null, salt = null } = {}) {
-    this.#loadOrCreateKeySalt(key, salt);
-    this.key = crypto.scryptSync(this.#encryptionKey, this.#encryptionSalt, 32);
+  constructor({
+    key = null,
+    salt = null,
+  }: { key?: string | null; salt?: string | null } = {}) {
+    const pair = this.#loadOrCreateKeySalt(key, salt);
+    this.key = crypto.scryptSync(pair.key, pair.salt, 32);
     this.algorithm = "aes-256-cbc";
     this.separator = ":";
 
@@ -21,34 +24,30 @@ class EncryptionManager {
     this.xPayload = this.key.toString("base64");
   }
 
-  log(text, ...args) {
+  log(text: unknown, ...args: unknown[]) {
     console.log(`\x1b[36m[EncryptionManager]\x1b[0m ${text}`, ...args);
   }
 
-  #loadOrCreateKeySalt(_key = null, _salt = null) {
-    if (!!_key && !!_salt) {
+  #loadOrCreateKeySalt(key: string | null, salt: string | null) {
+    if (key && salt) {
       this.log(
         "Pre-assigned key & salt for encrypting arbitrary data was used."
       );
-      this.#encryptionKey = _key;
-      this.#encryptionSalt = _salt;
-      return;
+      return { key, salt };
     }
 
-    if (!process.env[this.#keyENV] || !process.env[this.#saltENV]) {
+    if (!process.env.SIG_KEY || !process.env.SIG_SALT) {
       this.log("Self-assigning key & salt for encrypting arbitrary data.");
-      process.env[this.#keyENV] = crypto.randomBytes(32).toString("hex");
-      process.env[this.#saltENV] = crypto.randomBytes(32).toString("hex");
+      process.env.SIG_KEY = crypto.randomBytes(32).toString("hex");
+      process.env.SIG_SALT = crypto.randomBytes(32).toString("hex");
       dumpENV();
     } else
       this.log("Loaded existing key & salt for encrypting arbitrary data.");
 
-    this.#encryptionKey = process.env[this.#keyENV];
-    this.#encryptionSalt = process.env[this.#saltENV];
-    return;
+    return { key: process.env.SIG_KEY, salt: process.env.SIG_SALT };
   }
 
-  encrypt(plainTextString = null) {
+  encrypt(plainTextString: string | null = null) {
     try {
       if (!plainTextString)
         throw new Error("Empty string is not valid for this method.");
@@ -65,7 +64,7 @@ class EncryptionManager {
     }
   }
 
-  decrypt(encryptedString) {
+  decrypt(encryptedString: string) {
     try {
       const [encrypted, iv] = encryptedString.split(this.separator);
       if (!iv) throw new Error("IV not found");
@@ -82,4 +81,4 @@ class EncryptionManager {
   }
 }
 
-module.exports = { EncryptionManager };
+export { EncryptionManager };

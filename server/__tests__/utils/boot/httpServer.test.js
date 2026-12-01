@@ -2,7 +2,7 @@ const {
   HEADERS_TIMEOUT_MS,
   KEEP_ALIVE_TIMEOUT_MS,
   configureHTTPServer,
-} = require("../../../utils/boot/httpServer");
+} = require("../../../utils/boot/httpServer.ts");
 
 describe("HTTP server configuration", () => {
   it("uses a long keep-alive timeout with a higher headers timeout", () => {

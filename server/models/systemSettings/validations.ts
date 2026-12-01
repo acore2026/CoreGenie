@@ -1,6 +1,6 @@
 import { errorMessage } from "../../utils/errors/message.ts";
 import { isValidUrl, safeJsonParse } from "../../utils/http/index.ts";
-import { MetaGenerator } from "../../utils/boot/MetaGenerator.js";
+import { MetaGenerator } from "../../utils/boot/MetaGenerator.ts";
 import { purgeEntireVectorCache } from "../../utils/files/index.ts";
 import { mergeConnections } from "./sqlConnections.ts";
 export const validations: Record<string, (value: unknown) => unknown> = {

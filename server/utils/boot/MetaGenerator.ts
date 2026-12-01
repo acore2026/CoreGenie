@@ -1,34 +1,23 @@
-/**
- * @typedef MetaTagDefinition
- * @property {('link'|'meta')} tag - the type of meta tag element
- * @property {{string:string}|null} props - the inner key/values of a meta tag
- * @property {string|null} content - Text content to be injected between tags. If null self-closing.
- */
+import type { Response } from "express";
+import { errorMessage } from "../errors/message.ts";
 
-/**
- * This class serves the default index.html page that is not present when built in production.
- * and therefore this class should not be called when in development mode since it is unused.
- * All this class does is basically emulate SSR for the meta-tag generation of the root index page.
- * Since we are an SPA, we can just render the primary page and the known entrypoints for the index.{js,css}
- * we can always start at the right place and dynamically load in lazy-loaded as we typically normally would
- * and we dont have any of the overhead that would normally come with having the rewrite the whole app in next or something.
- * Lastly, this class is singleton, so once instantiate the same reference is shared for as long as the server is alive.
- * the main function is `.generate()` which will return the index HTML. These settings are stored in the #customConfig
- * static property and will not be reloaded until the page is loaded AND #customConfig is explicitly null. So anytime a setting
- * for meta-props is updated you should get this singleton class and call `.clearConfig` so the next page load will show the new props.
- */
+interface MetaTag {
+  tag: "title" | "link" | "meta";
+  props: Record<string, string> | null;
+  content?: string | null;
+}
+
+// Cache page metadata until updated settings explicitly invalidate it.
 const DEFAULT_PRODUCT_NAME = "CoreGenie";
 const DEFAULT_META_TITLE = "CoreGenie | 智能 Agent 工作台";
 const DEFAULT_FAVICON = "/coregenie-mark.svg";
 
-class MetaGenerator {
+export class MetaGenerator {
   name = "MetaGenerator";
 
-  /** @type {MetaGenerator|null} */
-  static _instance = null;
+  static _instance: MetaGenerator | null = null;
 
-  /** @type {MetaTagDefinition[]|null} */
-  #customConfig = null;
+  #customConfig: MetaTag[] | null = null;
 
   #defaultManifest = {
     name: DEFAULT_PRODUCT_NAME,
@@ -50,11 +39,11 @@ class MetaGenerator {
     MetaGenerator._instance = this;
   }
 
-  #log(text, ...args) {
+  #log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[${this.name}]\x1b[0m ${text}`, ...args);
   }
 
-  #defaultMeta() {
+  #defaultMeta(): MetaTag[] {
     return [
       {
         tag: "link",
@@ -150,9 +139,9 @@ class MetaGenerator {
    * @param {MetaTagDefinition[]} tagArray
    * @returns {string}
    */
-  #assembleMeta() {
+  #assembleMeta(tags: MetaTag[]) {
     const output = [];
-    for (const tag of this.#customConfig) {
+    for (const tag of tags) {
       let htmlString;
       htmlString = `<${tag.tag} `;
 
@@ -171,7 +160,7 @@ class MetaGenerator {
     return output.join("\n");
   }
 
-  #validUrl(faviconUrl = null) {
+  #validUrl(faviconUrl: string | null = null) {
     if (faviconUrl === null) return DEFAULT_FAVICON;
     try {
       const url = new URL(faviconUrl);
@@ -181,9 +170,9 @@ class MetaGenerator {
     }
   }
 
-  async #fetchConfg() {
+  async #fetchConfig() {
     this.#log(`fetching custom meta tag settings...`);
-    const { SystemSettings } = require("../../models/systemSettings.ts");
+    const { SystemSettings } = await import("../../models/systemSettings.ts");
     const customTitle = await SystemSettings.getValueOrFallback(
       { label: "meta_page_title" },
       null
@@ -198,7 +187,7 @@ class MetaGenerator {
       this.#customConfig = this.#defaultMeta();
     } else {
       // When custom settings exist, include all default meta tags but override specific ones
-      this.#customConfig = this.#defaultMeta().map((tag) => {
+      this.#customConfig = this.#defaultMeta().map((tag): MetaTag => {
         // Override favicon link
         if (tag.tag === "link" && tag.props?.rel === "icon") {
           return {
@@ -278,8 +267,8 @@ class MetaGenerator {
    * @param {import('express').Response} response
    * @param {number} code
    */
-  async generate(response, code = 200) {
-    if (this.#customConfig === null) await this.#fetchConfg();
+  async generate(response: Response, code = 200) {
+    const tags = this.#customConfig ?? (await this.#fetchConfig());
     response.setHeader("Cache-Control", "no-store");
     response.status(code).send(`
        <!DOCTYPE html>
@@ -287,7 +276,7 @@ class MetaGenerator {
           <head>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            ${this.#assembleMeta()}
+            ${this.#assembleMeta(tags)}
             <script type="module" crossorigin src="/index.js"></script>
             <link rel="stylesheet" href="/index.css">
           </head>
@@ -302,9 +291,9 @@ class MetaGenerator {
    * @param {import('express').Response} response
    * @param {number} code
    */
-  async generateManifest(response) {
+  async generateManifest(response: Response) {
     try {
-      const { SystemSettings } = require("../../models/systemSettings.ts");
+      const { SystemSettings } = await import("../../models/systemSettings.ts");
       const manifestName = await SystemSettings.getValueOrFallback(
         { label: "meta_page_title" },
         DEFAULT_PRODUCT_NAME
@@ -341,7 +330,7 @@ class MetaGenerator {
 
       response.type("application/json").status(200).send(manifest).end();
     } catch (error) {
-      this.#log(`error generating manifest: ${error.message}`, error);
+      this.#log(`error generating manifest: ${errorMessage(error)}`, error);
       response
         .type("application/json")
         .status(200)
@@ -350,5 +339,3 @@ class MetaGenerator {
     }
   }
 }
-
-module.exports.MetaGenerator = MetaGenerator;

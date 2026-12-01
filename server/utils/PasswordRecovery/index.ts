@@ -1,12 +1,12 @@
-const bcrypt = require("bcryptjs");
-const { v4, validate } = require("uuid");
-const { User } = require("../../models/user.ts");
-const {
+import bcrypt from "bcryptjs";
+import { v4, validate } from "uuid";
+import { User } from "../../models/user.ts";
+import {
   RecoveryCode,
   PasswordResetToken,
-} = require("../../models/passwordRecovery.ts");
+} from "../../models/passwordRecovery.ts";
 
-async function generateRecoveryCodes(userId) {
+async function generateRecoveryCodes(userId: number) {
   const newRecoveryCodes = [];
   const plainTextCodes = [];
   for (let i = 0; i < 4; i++) {
@@ -30,7 +30,7 @@ async function generateRecoveryCodes(userId) {
   return plainTextCodes;
 }
 
-async function recoverAccount(username = "", recoveryCodes = []) {
+async function recoverAccount(username = "", recoveryCodes: unknown[] = []) {
   const user = await User.get({ username: String(username) });
   if (!user) return { success: false, error: "Invalid recovery codes." };
 
@@ -64,11 +64,15 @@ async function recoverAccount(username = "", recoveryCodes = []) {
   const { passwordResetToken, error } = await PasswordResetToken.create(
     user.id
   );
-  if (!!error) return { success: false, error };
+  if (!passwordResetToken) return { success: false, error };
   return { success: true, resetToken: passwordResetToken.token };
 }
 
-async function resetPassword(token, _newPassword = "", confirmPassword = "") {
+async function resetPassword(
+  token: string,
+  _newPassword = "",
+  confirmPassword = ""
+) {
   const newPassword = String(_newPassword).trim(); // No spaces in passwords
   if (!newPassword) throw new Error("Invalid password.");
   if (newPassword !== String(confirmPassword))
@@ -81,7 +85,7 @@ async function resetPassword(token, _newPassword = "", confirmPassword = "") {
     return { success: false, message: "Invalid reset token" };
   }
 
-  // JOI password rules will be enforced inside .update.
+  // User.update validates the new password.
   const { error } = await User.update(resetToken.user_id, {
     password: newPassword,
   });
@@ -100,8 +104,4 @@ async function resetPassword(token, _newPassword = "", confirmPassword = "") {
   return { success: true, message: "Password reset successful" };
 }
 
-module.exports = {
-  recoverAccount,
-  resetPassword,
-  generateRecoveryCodes,
-};
+export { recoverAccount, resetPassword, generateRecoveryCodes };

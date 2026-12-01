@@ -1,8 +1,8 @@
-const winston = require("winston");
+import winston from "winston";
 
 class Logger {
-  logger = console;
-  static _instance;
+  logger: Console | winston.Logger = console;
+  static _instance?: Logger;
   constructor() {
     if (Logger._instance) return Logger._instance;
     this.logger =
@@ -28,7 +28,7 @@ class Logger {
       ],
     });
 
-    function formatArgs(args) {
+    function formatArgs(args: unknown[]) {
       return args
         .map((arg) => {
           if (arg instanceof Error) {
@@ -60,7 +60,6 @@ class Logger {
  * This is a singleton method and will not create multiple loggers.
  * @returns {winston.Logger | console} - instantiated logger interface.
  */
-function setLogger() {
+export function setLogger() {
   return new Logger().logger;
 }
-module.exports = setLogger;

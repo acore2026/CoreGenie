@@ -3,7 +3,7 @@ const Graceful = require("@ladjs/graceful");
 const Bree = require("@mintplex-labs/bree");
 const later = require("@breejs/later");
 const PQueue = require("p-queue").default;
-const setLogger = require("../logger");
+const { setLogger } = require("../logger/index.ts");
 const { safeJsonParse } = require("../http/index.ts");
 
 // Use UTC time for cron interpretation. This ensures consistent behavior

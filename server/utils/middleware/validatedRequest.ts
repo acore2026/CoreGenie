@@ -4,7 +4,7 @@ import { validOAuthSession } from "../idaas/sessions.ts";
 import { oauthOnly } from "../idaas/config.ts";
 import { SystemSettings } from "../../models/systemSettings.ts";
 import { User } from "../../models/user.ts";
-import { EncryptionManager } from "../EncryptionManager/index.js";
+import { EncryptionManager } from "../EncryptionManager/index.ts";
 import { decodeJWT } from "../http/index.ts";
 import { UserMetaCache } from "../userLocale.ts";
 const EncryptionMgr = new EncryptionManager();
