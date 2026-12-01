@@ -12,7 +12,7 @@ import {
   resolveProviderConnector,
 } from "../helpers/index.ts";
 import { writeResponseChunk } from "../helpers/chat/responses.ts";
-import { retrieveSharedVectorContext } from "../../tools/rag.js";
+import { retrieveSharedVectorContext } from "../../tools/rag.ts";
 import { GLOBAL_KNOWLEDGE_NAMESPACE } from "../globalKnowledge.ts";
 import { grepAgents } from "./agents.ts";
 import {

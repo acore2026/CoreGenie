@@ -1,7 +1,7 @@
 const { Command } = require("@langchain/langgraph");
 const { buildAgentGraph } = require("../graph");
 const { finalText, userContent } = require("../message.ts");
-const { retrieveWorkspaceContext } = require("../../tools/rag");
+const { retrieveWorkspaceContext } = require("../../tools/rag.ts");
 const { withRetrieverTrace } = require("../observability");
 const { consumeGraphStream } = require("./stream");
 const {

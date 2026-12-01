@@ -6,7 +6,7 @@ jest.mock("../../services/sandbox/index.ts", () => ({
 }));
 
 const sandboxClient = require("../../services/sandbox/index.ts").sandbox;
-const { bash } = require("../../tools/sandbox");
+const { bash } = require("../../tools/sandbox.ts");
 
 describe("sandbox descriptor broker failures", () => {
   beforeEach(() => jest.clearAllMocks());

@@ -319,7 +319,7 @@ test("sandbox execution carries the authorized author and denies revoked shared 
     emit: jest.fn(),
   };
   try {
-    const { python } = require("../../tools/sandbox");
+    const { python } = require("../../tools/sandbox.ts");
     const args = {
       code: "print('ok')",
       timeout_seconds: 10,

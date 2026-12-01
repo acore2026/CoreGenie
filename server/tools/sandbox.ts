@@ -1,18 +1,17 @@
-const { z } = require("zod");
-const { defineTool } = require("./descriptor.ts");
-const sandbox = require("../services/sandbox/index.ts").sandbox;
-const {
+import type { AgentToolContext } from "./context.ts";
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import { sandbox } from "../services/sandbox/index.ts";
+import {
   sandboxBrokerErrorResult,
   sandboxToolResult,
-} = require("./sandboxResult.ts");
-const {
-  resolveActivatedSkillSnapshot,
-} = require("../agent-skills/registry.ts");
+} from "./sandboxResult.ts";
+import { resolveActivatedSkillSnapshot } from "../agent-skills/registry.ts";
 
 const DEFAULT_TIMEOUT_SECONDS = 900;
 const MAX_TIMEOUT_SECONDS = 7200;
 
-async function resolveSkillMount(cwd, context) {
+async function resolveSkillMount(cwd: string, context: AgentToolContext) {
   if (cwd === "/workspace") return { skill: null, result: null };
   const match = String(cwd || "").match(/^skill:\/\/([a-z0-9-]+)$/);
   if (!match)
@@ -77,13 +76,15 @@ async function resolveSkillMount(cwd, context) {
       name: skill.name,
       scope: skill.scope,
       revision: skill.revision,
-      ...(skill.scope === "personal" ? { ownerId: skill.ownerId } : {}),
+      ...(skill.scope === "personal" && "ownerId" in skill
+        ? { ownerId: skill.ownerId }
+        : {}),
     },
     result: null,
   };
 }
 
-function sandboxDescriptor(language) {
+function sandboxDescriptor(language: "bash" | "python") {
   return defineTool({
     id: language,
     name: language,
@@ -132,7 +133,5 @@ function sandboxDescriptor(language) {
   });
 }
 
-module.exports = {
-  bash: sandboxDescriptor("bash"),
-  python: sandboxDescriptor("python"),
-};
+export const bash = sandboxDescriptor("bash");
+export const python = sandboxDescriptor("python");

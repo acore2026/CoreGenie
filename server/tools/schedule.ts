@@ -1,9 +1,9 @@
-const { z } = require("zod");
-const { defineTool } = require("./descriptor.ts");
-const { ScheduledJob } = require("../models/scheduledJob.ts");
-const { PredefinedAgent } = require("../models/predefinedAgent.ts");
-const { BackgroundService } = require("../utils/BackgroundWorkers/index.ts");
-const { validateScheduleConfig } = require("../utils/scheduleRules.ts");
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import { ScheduledJob } from "../models/scheduledJob.ts";
+import { PredefinedAgent } from "../models/predefinedAgent.ts";
+import { BackgroundService } from "../utils/BackgroundWorkers/index.ts";
+import { validateScheduleConfig } from "../utils/scheduleRules.ts";
 
 const scheduleConfigSchema = z.object({
   type: z.enum(["once", "recurring"]),
@@ -18,12 +18,16 @@ const scheduleConfigSchema = z.object({
   day: z.union([z.number().int().min(1).max(31), z.literal("last")]).optional(),
 });
 
-async function selectedAgent(agentId, agentName, fallbackAgent) {
+async function selectedAgent(
+  agentId: number | undefined,
+  agentName: string | undefined,
+  fallbackAgent: { id: number } | null
+) {
   if (agentId) return await PredefinedAgent.get(agentId, { enabledOnly: true });
   if (agentName) {
     const normalized = String(agentName).trim().toLocaleLowerCase();
     return (await PredefinedAgent.all({ enabledOnly: true })).find(
-      (agent) => agent.name.toLocaleLowerCase() === normalized
+      (agent) => agent?.name.toLocaleLowerCase() === normalized
     );
   }
   return fallbackAgent?.id
@@ -60,7 +64,7 @@ const createScheduledJob = defineTool({
         retryable: false,
       };
     const schedule = validateScheduleConfig(args.scheduleConfig);
-    if (schedule.error)
+    if (!schedule.config)
       return {
         ok: false,
         code: "INVALID_SCHEDULE",
@@ -140,4 +144,4 @@ const createScheduledJob = defineTool({
   },
 });
 
-module.exports = { createScheduledJob, selectedAgent };
+export { createScheduledJob, selectedAgent };

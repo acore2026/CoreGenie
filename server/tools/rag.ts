@@ -1,13 +1,35 @@
-const { z } = require("zod");
-const { defineTool } = require("./descriptor.ts");
-const {
+import type { workspaces } from "@prisma/client";
+import type {
+  Metadata,
+  SimilarityRequest,
+} from "../utils/vectorDbProviders/base.ts";
+interface RetrievalOptions {
+  workspace: workspaces;
+  user?: { id: number } | null;
+  thread?: { id: number } | null;
+  query: string;
+  LLMConnector?: SimilarityRequest["LLMConnector"];
+  filterIdentifiers?: string[];
+  topN?: number;
+  similarityThreshold?: number | null;
+}
+interface Entry {
+  text: string;
+  source: Partial<Metadata> & { ragScope?: string };
+}
+import { z } from "zod";
+import { defineTool } from "./definition.ts";
+import {
   getVectorDbClass,
   resolveProviderConnector,
-} = require("../utils/helpers/index.ts");
-const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles.ts");
-const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../utils/globalKnowledge.ts");
+} from "../utils/helpers/index.ts";
+import { WorkspaceParsedFiles } from "../models/workspaceParsedFiles.ts";
+import { GLOBAL_KNOWLEDGE_NAMESPACE } from "../utils/globalKnowledge.ts";
 
-function scopedEntries(result, scope) {
+function scopedEntries(
+  result: { contextTexts: string[]; sources: Metadata[] },
+  scope: string
+): Entry[] {
   return (result?.contextTexts || []).map((text, index) => ({
     text,
     source: result.sources?.[index]
@@ -16,7 +38,11 @@ function scopedEntries(result, scope) {
   }));
 }
 
-function mergeVectorEntries(workspaceEntries, globalEntries, limit) {
+function mergeVectorEntries(
+  workspaceEntries: Entry[],
+  globalEntries: Entry[],
+  limit: number
+) {
   const merged = [];
   const seen = new Set();
   const queues = [workspaceEntries, globalEntries];
@@ -34,13 +60,18 @@ function mergeVectorEntries(workspaceEntries, globalEntries, limit) {
   return merged;
 }
 
-async function searchNamespace(VectorDb, namespace, options, scope) {
+async function searchNamespace(
+  VectorDb: ReturnType<typeof getVectorDbClass>,
+  namespace: string,
+  options: SimilarityRequest,
+  scope: string
+) {
   if (!(await VectorDb.hasNamespace(namespace))) return [];
   const result = await VectorDb.performSimilaritySearch({
     namespace,
     ...options,
   });
-  if (result?.message) throw new Error(result.message);
+  if (result?.message) throw new Error(String(result.message));
   return scopedEntries(result, scope);
 }
 
@@ -49,23 +80,19 @@ async function searchNamespace(VectorDb, namespace, options, scope) {
  */
 async function retrieveSharedVectorContext({
   workspace,
-  user,
-  thread,
   query,
   LLMConnector = null,
   filterIdentifiers = [],
   topN = workspace.topN || 4,
   similarityThreshold = workspace.similarityThreshold,
-}) {
+}: RetrievalOptions) {
   const VectorDb = getVectorDbClass();
   const connector =
-    LLMConnector ||
-    (await resolveProviderConnector({ workspace, prompt: query, user, thread }))
-      .connector;
+    LLMConnector || (await resolveProviderConnector({ workspace })).connector;
   const common = {
     input: query,
     LLMConnector: connector,
-    similarityThreshold,
+    similarityThreshold: similarityThreshold ?? undefined,
     topN,
     rerank: workspace.vectorSearchMode === "rerank",
   };
@@ -81,7 +108,12 @@ async function retrieveSharedVectorContext({
   return mergeVectorEntries(workspaceEntries, globalEntries, topN);
 }
 
-async function retrieveWorkspaceContext({ workspace, user, thread, query }) {
+async function retrieveWorkspaceContext({
+  workspace,
+  user,
+  thread,
+  query,
+}: RetrievalOptions) {
   const parsed = await WorkspaceParsedFiles.getContextFiles(
     workspace,
     thread || null,
@@ -123,7 +155,7 @@ const knowledgeSearch = defineTool({
   },
 });
 
-module.exports = {
+export {
   mergeVectorEntries,
   retrieveSharedVectorContext,
   retrieveWorkspaceContext,

@@ -1,12 +1,15 @@
-const fs = require("fs/promises");
-const path = require("path");
-const { z } = require("zod");
-const { imageSize } = require("image-size");
-const { defineTool } = require("./descriptor.ts");
-const filesystem = require("../services/workspaceFiles/manager.ts").filesystem;
-const { ModelCapability } = require("../models/modelCapability.ts");
-const { createChatModel, selectedProvider } = require("../resources/models.ts");
-const { contentText, userContent } = require("../agent-system/message.ts");
+import { record } from "../agent-system/message.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+import type { AgentToolContext } from "./context.ts";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod";
+import { imageSize } from "image-size";
+import { defineTool } from "./definition.ts";
+import { filesystem } from "../services/workspaceFiles/manager.ts";
+import { ModelCapability } from "../models/modelCapability.ts";
+import { createChatModel, selectedProvider } from "../resources/models.ts";
+import { contentText, userContent } from "../agent-system/message.ts";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MIN_IMAGE_DIMENSION = 11;
@@ -18,10 +21,15 @@ const SUPPORTED_IMAGE_TYPES = new Set([
   "image/bmp",
 ]);
 
-function visionModel(context) {
+function visionModel(context: AgentToolContext) {
+  const snapshot = context.run.runtimeSnapshot;
+  if (!record(snapshot)) return null;
+  const selected = record(snapshot.roleModels)
+    ? snapshot.roleModels.vision
+    : null;
   return (
-    context.run.runtimeSnapshot?.roleModels?.vision ||
-    context.run.runtimeSnapshot?.selectedModel ||
+    (typeof selected === "string" && selected) ||
+    (typeof snapshot.selectedModel === "string" && snapshot.selectedModel) ||
     null
   );
 }
@@ -62,7 +70,7 @@ const inspectImage = defineTool({
     try {
       dimensions = imageSize(await fs.readFile(target));
     } catch (error) {
-      throw new Error(`无法读取图像尺寸：${error.message}`);
+      throw new Error(`无法读取图像尺寸：${errorMessage(error)}`);
     }
     const width = Number(dimensions.width) || 0;
     const height = Number(dimensions.height) || 0;
@@ -167,7 +175,7 @@ const inspectImage = defineTool({
   },
 });
 
-module.exports = {
+export {
   inspectImage,
   MAX_IMAGE_BYTES,
   MIN_IMAGE_DIMENSION,

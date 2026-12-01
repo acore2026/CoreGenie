@@ -16,7 +16,7 @@ jest.mock("../../models/workspaceParsedFiles.ts", () => ({
 const {
   mergeVectorEntries,
   retrieveSharedVectorContext,
-} = require("../../tools/rag");
+} = require("../../tools/rag.ts");
 const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../../utils/globalKnowledge.ts");
 
 describe("global RAG retrieval", () => {

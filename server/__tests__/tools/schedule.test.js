@@ -22,7 +22,7 @@ jest.mock("../../utils/BackgroundWorkers/index.ts", () => ({
   },
 }));
 
-const { createScheduledJob } = require("../../tools/schedule");
+const { createScheduledJob } = require("../../tools/schedule.ts");
 
 describe("schedule.create", () => {
   beforeEach(() => {

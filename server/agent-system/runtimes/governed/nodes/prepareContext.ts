@@ -5,7 +5,7 @@ const {
   createChatModel,
   selectedProvider,
 } = require("../../../../resources/models.ts");
-const { retrieveWorkspaceContext } = require("../../../../tools/rag");
+const { retrieveWorkspaceContext } = require("../../../../tools/rag.ts");
 const {
   contentText,
   isImageAttachment,

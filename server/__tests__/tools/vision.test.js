@@ -14,7 +14,7 @@ jest.mock("../../utils/prisma/index.ts", () => ({
   __esModule: true,
   default: {},
 }));
-jest.mock("fs/promises", () => ({ stat: jest.fn(), readFile: jest.fn() }));
+jest.mock("node:fs/promises", () => ({ stat: jest.fn(), readFile: jest.fn() }));
 jest.mock("image-size", () => ({ imageSize: mockImageSize }));
 jest.mock("../../services/workspaceFiles/manager.ts", () => ({
   filesystem: {
@@ -32,10 +32,10 @@ jest.mock("../../resources/models.ts", () => ({
   createChatModel: jest.fn(),
 }));
 
-const fs = require("fs/promises");
+const fs = require("node:fs/promises");
 const { ModelCapability } = require("../../models/modelCapability.ts");
 const { createChatModel } = require("../../resources/models.ts");
-const { inspectImage } = require("../../tools/vision");
+const { inspectImage } = require("../../tools/vision.ts");
 
 function context() {
   return {

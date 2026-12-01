@@ -14,7 +14,7 @@ export interface ActivatedSkill {
   files?: { path: string; size?: number; text?: boolean }[];
 }
 import { resolveActivatedSkillSnapshot } from "../agent-skills/registry.ts";
-import { runtimeInstructions } from "../tools/skills.js";
+import { runtimeInstructions } from "../tools/skills.ts";
 
 function activatedSkillSnapshot(skill: ActivatedSkill) {
   return {

@@ -1,17 +1,17 @@
 const { ResourceRegistry } = require("../resources/registry.ts");
 const { toLangChainTool } = require("./descriptor.ts");
-const sandbox = require("./sandbox");
+const sandbox = require("./sandbox.ts");
 const filesystem = require("./filesystem.ts");
 const memory = require("./memory.ts");
 const web = require("./web.ts");
-const rag = require("./rag");
+const rag = require("./rag.ts");
 const userInput = require("./userInput.ts");
-const skills = require("./skills");
-const vision = require("./vision");
+const skills = require("./skills.ts");
+const vision = require("./vision.ts");
 const knowledge = require("./knowledge");
 const globalKnowledge = require("./globalKnowledge");
 const threeGpp = require("./threeGpp/index.ts");
-const schedule = require("./schedule");
+const schedule = require("./schedule.ts");
 const { readCatalog } = require("./referenceCatalog.ts");
 
 /** @type {ResourceRegistry<ReturnType<typeof import("./descriptor.ts").defineTool>>} */

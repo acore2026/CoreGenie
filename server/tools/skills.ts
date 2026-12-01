@@ -1,14 +1,16 @@
-const { z } = require("zod");
-const path = require("path");
-const { defineTool } = require("./descriptor.ts");
-const {
+import type { AgentToolContext } from "./context.ts";
+import type { ActivatedSkill } from "../agent-system/activatedSkills.ts";
+import { z } from "zod";
+import path from "node:path";
+import { defineTool } from "./definition.ts";
+import {
   allowedToolIds,
   resolveActivatedSkillSnapshot,
   resolveAvailableSkill,
-} = require("../agent-skills/registry.ts");
-const { readPackageResource } = require("../agent-skills/package.ts");
+} from "../agent-skills/registry.ts";
+import { readPackageResource } from "../agent-skills/package.ts";
 
-async function currentSkill(name, context) {
+async function currentSkill(name: string, context: AgentToolContext) {
   const active = context.activatedSkill?.(name);
   if (active)
     return resolveActivatedSkillSnapshot(
@@ -24,13 +26,17 @@ async function currentSkill(name, context) {
   );
 }
 
-function canonicalSkillToolId(toolId) {
+function canonicalSkillToolId(toolId: string) {
   return toolId === "rag.search" || toolId === "rag_search"
     ? "knowledge.search"
     : toolId;
 }
 
-function sanitizeSkillToolReferences(text, skill, visibleToolIds = null) {
+function sanitizeSkillToolReferences(
+  text: unknown,
+  skill: ActivatedSkill,
+  visibleToolIds: Iterable<string> | null = null
+) {
   let content = String(text || "");
   const visible = visibleToolIds ? new Set(visibleToolIds) : null;
   for (const declaredToolId of allowedToolIds(skill)) {
@@ -43,7 +49,7 @@ function sanitizeSkillToolReferences(text, skill, visibleToolIds = null) {
   return content;
 }
 
-function sanitizeSkillRootReferences(text, skill) {
+function sanitizeSkillRootReferences(text: unknown, skill: ActivatedSkill) {
   const skillRoot = `skill://${skill.name}`;
   return String(text || "").replace(
     /skill:\/\/[a-z0-9][a-z0-9-]*/gi,
@@ -51,7 +57,10 @@ function sanitizeSkillRootReferences(text, skill) {
   );
 }
 
-function runtimeSkillBody(skill, visibleToolIds = null) {
+function runtimeSkillBody(
+  skill: ActivatedSkill,
+  visibleToolIds: Iterable<string> | null = null
+) {
   return sanitizeSkillRootReferences(
     sanitizeSkillToolReferences(skill.instructions, skill, visibleToolIds),
     skill
@@ -59,16 +68,19 @@ function runtimeSkillBody(skill, visibleToolIds = null) {
 }
 
 /** @param {object} skill @param {string[]|null} visibleToolIds */
-function runtimeInstructions(skill, visibleToolIds = null) {
+function runtimeInstructions(
+  skill: ActivatedSkill,
+  visibleToolIds: Iterable<string> | null = null
+) {
   const skillRoot = `skill://${skill.name}`;
   return `Runtime environment note: this activated package's exact skill root is \`${skillRoot}\`. Always pass \`cwd=${skillRoot}\` when running its bundled scripts. All \`skill://\` roots in the package instructions below have been normalized to this exact value. When calling \`read_skill_resource\`, copy the exact resource path (including its directory and extension) from the activated package's \`files\` list; do not guess alternate paths.\n\n${runtimeSkillBody(skill, visibleToolIds)}`;
 }
 
-function readableResourcePaths(skill) {
+function readableResourcePaths(skill: ActivatedSkill) {
   return (skill.files || []).map((file) => file.path).filter(Boolean);
 }
 
-function normalizedRequestedPath(requestedPath) {
+function normalizedRequestedPath(requestedPath: string) {
   const raw = String(requestedPath || "")
     .replace(/\\/g, "/")
     .trim();
@@ -82,6 +94,7 @@ function normalizedRequestedPath(requestedPath) {
   const normalized = path.posix.normalize(raw);
   if (
     normalized === "." ||
+    normalized === ".." ||
     normalized.startsWith("../") ||
     normalized.includes("/../")
   )
@@ -89,13 +102,13 @@ function normalizedRequestedPath(requestedPath) {
   return normalized;
 }
 
-function basenameStem(filePath) {
+function basenameStem(filePath: string) {
   const basename = path.posix.basename(filePath).toLocaleLowerCase("en-US");
   const extension = path.posix.extname(basename);
   return extension ? basename.slice(0, -extension.length) : basename;
 }
 
-function resolveResourcePath(skill, requestedPath) {
+function resolveResourcePath(skill: ActivatedSkill, requestedPath: string) {
   const availablePaths = readableResourcePaths(skill);
   const normalized = normalizedRequestedPath(requestedPath);
   if (!normalized) return { path: null, availablePaths, suggestions: [] };
@@ -282,7 +295,7 @@ const readSkillResource = defineTool({
   },
 });
 
-module.exports = {
+export {
   activateSkill,
   readSkillResource,
   runtimeInstructions,

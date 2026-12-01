@@ -18,7 +18,7 @@ const {
   readSkillResource,
   runtimeInstructions,
   runtimeSkillBody,
-} = require("../../tools/skills");
+} = require("../../tools/skills.ts");
 
 describe("governed Agent Skill activation", () => {
   beforeEach(() => jest.clearAllMocks());
