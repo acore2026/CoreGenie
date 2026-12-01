@@ -7,7 +7,7 @@ const {
 const { getVectorDbClass, resolveProviderConnector } = require("../helpers");
 const { writeResponseChunk } = require("../helpers/chat/responses.ts");
 const { retrieveSharedVectorContext } = require("../../tools/rag");
-const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../globalKnowledge");
+const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../globalKnowledge.ts");
 const { grepAgents } = require("./agents");
 const {
   grepCommand,

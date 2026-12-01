@@ -547,7 +547,7 @@ class PGVector extends VectorDatabase {
     const {
       storeVectorResult,
       cachedVectorInformation,
-    } = require("../../files");
+    } = require("../../files/index.ts");
     let connection = null;
 
     try {

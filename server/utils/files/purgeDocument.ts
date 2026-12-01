@@ -1,16 +1,16 @@
-const fs = require("fs");
-const path = require("path");
-const {
+import fs from "node:fs";
+import path from "node:path";
+import {
   purgeVectorCache,
   purgeSourceDocument,
   normalizePath,
   isWithin,
   documentsPath,
-} = require(".");
-const { Document } = require("../../models/documents.ts");
-const { Workspace } = require("../../models/workspace.ts");
+} from "./index.ts";
+import { Document } from "../../models/documents.ts";
+import { Workspace } from "../../models/workspace.ts";
 
-async function purgeDocument(filename = null) {
+async function purgeDocument(filename: string | null = null) {
   if (!filename || !normalizePath(filename)) return;
 
   await purgeVectorCache(filename);
@@ -30,7 +30,7 @@ async function purgeDocument(filename = null) {
  * @param {string} folderName - The name/path of the folder to purge.
  * @returns {Promise<void>}
  */
-async function purgeFolder(folderName = null) {
+async function purgeFolder(folderName: string | null = null) {
   if (!folderName) return;
   const subFolder = normalizePath(folderName);
   const subFolderPath = path.resolve(documentsPath, subFolder);
@@ -60,32 +60,15 @@ async function purgeFolder(folderName = null) {
     );
   const workspaces = await Workspace.where();
 
-  const purgePromises = [];
-  // Remove associated Vector-cache files
-  for (const filename of filenames) {
-    const rmVectorCache = () =>
-      new Promise((resolve) =>
-        purgeVectorCache(filename).then(() => resolve(true))
-      );
-    purgePromises.push(rmVectorCache);
-  }
-
-  // Remove workspace document associations
-  for (const workspace of workspaces) {
-    const rmWorkspaceDoc = () =>
-      new Promise((resolve) =>
-        Document.removeDocuments(workspace, filenames).then(() => resolve(true))
-      );
-    purgePromises.push(rmWorkspaceDoc);
-  }
-
-  await Promise.all(purgePromises.flat().map((f) => f()));
+  await Promise.all([
+    ...filenames.map((filename) => purgeVectorCache(filename)),
+    ...workspaces.map((workspace) =>
+      Document.removeDocuments(workspace, filenames)
+    ),
+  ]);
   fs.rmSync(subFolderPath, { recursive: true }); // Delete target document-folder and source files.
 
   return;
 }
 
-module.exports = {
-  purgeDocument,
-  purgeFolder,
-};
+export { purgeDocument, purgeFolder };

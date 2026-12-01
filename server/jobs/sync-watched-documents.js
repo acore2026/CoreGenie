@@ -1,7 +1,7 @@
 const { Document } = require("../models/documents.ts");
 const { DocumentSyncQueue } = require("../models/documentSyncQueue.ts");
 const { CollectorApi } = require("../utils/collectorApi");
-const { fileData } = require("../utils/files");
+const { fileData } = require("../utils/files/index.ts");
 const { log, conclude, updateSourceDocument } = require("./helpers/index.js");
 const { getVectorDbClass } = require("../utils/helpers/index.js");
 const { DocumentSyncRun } = require("../models/documentSyncRun.ts");

@@ -7,7 +7,7 @@ const {
   ROLES,
 } = require("../utils/middleware/multiUserProtected.ts");
 const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
-const { handleSkillAssetUpload } = require("../utils/files/multer");
+const { handleSkillAssetUpload } = require("../utils/files/multer.ts");
 const {
   listWorkspacePackages,
   packageForEditor,

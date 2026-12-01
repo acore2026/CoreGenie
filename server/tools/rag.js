@@ -5,7 +5,7 @@ const {
   resolveProviderConnector,
 } = require("../utils/helpers");
 const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles.ts");
-const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../utils/globalKnowledge");
+const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../utils/globalKnowledge.ts");
 
 function scopedEntries(result, scope) {
   return (result?.contextTexts || []).map((text, index) => ({

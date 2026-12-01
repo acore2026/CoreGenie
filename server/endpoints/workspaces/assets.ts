@@ -1,8 +1,8 @@
 const path = require("path");
 const fs = require("fs");
-const { normalizePath, isWithin } = require("../../utils/files");
+const { normalizePath, isWithin } = require("../../utils/files/index.ts");
 const { Workspace } = require("../../models/workspace.ts");
-const { handlePfpUpload } = require("../../utils/files/multer");
+const { handlePfpUpload } = require("../../utils/files/multer.ts");
 const {
   validatedRequest,
 } = require("../../utils/middleware/validatedRequest.ts");
@@ -16,7 +16,7 @@ const {
 const {
   determineWorkspacePfpFilepath,
   fetchPfp,
-} = require("../../utils/files/pfp");
+} = require("../../utils/files/pfp.ts");
 
 type CachedPfp = {
   buffer: Buffer;

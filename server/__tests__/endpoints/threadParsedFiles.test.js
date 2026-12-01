@@ -17,7 +17,7 @@ jest.mock("../../models/threadLifecycle.ts", () => ({
   retainThreadDraft: jest.fn(),
 }));
 jest.mock("../../utils/collectorApi", () => ({ CollectorApi: jest.fn() }));
-jest.mock("../../utils/files/multer", () => ({ handleFileUpload: jest.fn() }));
+jest.mock("../../utils/files/multer.ts", () => ({ handleFileUpload: jest.fn() }));
 jest.mock("../../utils/middleware/validatedRequest.ts", () => ({
   validatedRequest: jest.fn(),
 }));

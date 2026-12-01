@@ -20,7 +20,7 @@ const {
   deleteWorkspaceFilesystemRoot,
   MAX_WORKSPACE_AGENT_BYTES,
   workspaceFilesystemRoot,
-} = require("../../utils/workspaceAgentInstructions");
+} = require("../../utils/workspaceAgentInstructions.ts");
 
 describe("composeSystemPrompt", () => {
   let storageRoot;

@@ -3,7 +3,7 @@ const path = require("path");
 const { humanFileSize } = require("../../utils/helpers");
 const {
   workspaceFilesystemRoot,
-} = require("../../utils/workspaceAgentInstructions");
+} = require("../../utils/workspaceAgentInstructions.ts");
 const {
   expandHome,
   normalizePath,

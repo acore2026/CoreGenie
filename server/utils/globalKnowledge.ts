@@ -1,6 +1,7 @@
-const fs = require("fs/promises");
-const path = require("path");
-const { v4: uuidv4 } = require("uuid");
+import { serverRoot, configuredStorageDir } from "./paths.mts";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID as uuidv4 } from "node:crypto";
 
 const GLOBAL_KNOWLEDGE_NAMESPACE = "anythingllm-global-knowledge";
 const TEXT_DOWNLOAD_EXTENSIONS = new Set([
@@ -14,11 +15,11 @@ const TEXT_DOWNLOAD_EXTENSIONS = new Set([
 
 function sourceRoot() {
   return process.env.NODE_ENV === "development"
-    ? path.resolve(__dirname, "../storage/global-knowledge")
-    : path.resolve(process.env.STORAGE_DIR, "global-knowledge");
+    ? path.resolve(serverRoot, "storage/global-knowledge")
+    : path.resolve(configuredStorageDir(), "global-knowledge");
 }
 
-function sourcePath(storageName, root = sourceRoot()) {
+function sourcePath(storageName: string | undefined, root = sourceRoot()) {
   if (!storageName || path.basename(storageName) !== storageName) return null;
   const resolvedRoot = path.resolve(root);
   const resolved = path.resolve(resolvedRoot, storageName);
@@ -26,20 +27,24 @@ function sourcePath(storageName, root = sourceRoot()) {
 }
 
 async function preserveGlobalKnowledgeSource(
-  uploadedPath,
-  originalName,
+  uploadedPath: string,
+  originalName: string,
   root = sourceRoot()
 ) {
   const safeOriginalName = path.basename(String(originalName || "document"));
   const extension = path.extname(safeOriginalName).slice(0, 20);
   const storageName = `${uuidv4()}${extension}`;
   const destination = sourcePath(storageName, root);
+  if (!destination) throw new Error("Invalid global knowledge filename.");
   await fs.mkdir(root, { recursive: true });
   await fs.copyFile(uploadedPath, destination);
   return { storageName, originalName: safeOriginalName };
 }
 
-async function removeGlobalKnowledgeSource(storageName, root = sourceRoot()) {
+async function removeGlobalKnowledgeSource(
+  storageName: string,
+  root = sourceRoot()
+) {
   const target = sourcePath(storageName, root);
   if (!target) return false;
   await fs.unlink(target).catch((error) => {
@@ -48,7 +53,7 @@ async function removeGlobalKnowledgeSource(storageName, root = sourceRoot()) {
   return true;
 }
 
-function fallbackDownloadName(title) {
+function fallbackDownloadName(title: unknown) {
   const safeTitle = path.basename(String(title || "document"));
   const extension = path.extname(safeTitle).toLowerCase();
   if (TEXT_DOWNLOAD_EXTENSIONS.has(extension)) return safeTitle;
@@ -57,10 +62,19 @@ function fallbackDownloadName(title) {
 }
 
 async function getGlobalKnowledgeDownload(
-  document,
-  { root = sourceRoot(), readDocument } = {}
+  document: { metadata: string | null; filename: string; docpath: string },
+  {
+    root = sourceRoot(),
+    readDocument,
+  }: {
+    root?: string;
+    readDocument?: (path: string) => Promise<{ pageContent?: string } | null>;
+  } = {}
 ) {
-  let metadata = {};
+  let metadata: {
+    sourceFile?: { storageName: string; originalName?: string };
+    title?: string;
+  } = {};
   try {
     metadata = JSON.parse(document?.metadata || "{}");
   } catch {}
@@ -79,7 +93,8 @@ async function getGlobalKnowledgeDownload(
     } catch {}
   }
 
-  const loadDocument = readDocument || require("./files").fileData;
+  const loadDocument =
+    readDocument || (await import("./files/index.ts")).fileData;
   const parsed = await loadDocument(document?.docpath);
   if (typeof parsed?.pageContent !== "string") return null;
   return {
@@ -89,7 +104,7 @@ async function getGlobalKnowledgeDownload(
   };
 }
 
-module.exports = {
+export {
   GLOBAL_KNOWLEDGE_NAMESPACE,
   fallbackDownloadName,
   getGlobalKnowledgeDownload,

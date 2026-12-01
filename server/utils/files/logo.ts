@@ -1,9 +1,10 @@
-const path = require("path");
-const fs = require("fs");
-const { getType } = require("mime");
-const { v4 } = require("uuid");
-const { SystemSettings } = require("../../models/systemSettings.ts");
-const { normalizePath, isWithin } = require(".");
+import { serverRoot } from "../paths.mts";
+import path from "node:path";
+import fs from "node:fs";
+import mimeTypes from "mime";
+import { randomUUID as v4 } from "node:crypto";
+import { SystemSettings } from "../../models/systemSettings.ts";
+import { normalizePath, isWithin } from "./index.ts";
 const LOGO_FILENAME = "coregenie.svg";
 const LOGO_FILENAME_DARK = "coregenie-dark.svg";
 const LEGACY_DEFAULT_FILENAMES = [
@@ -17,7 +18,7 @@ const LEGACY_DEFAULT_FILENAMES = [
  * @param {string} filename - The filename to check.
  * @returns {boolean} Whether the filename is the default logo filename.
  */
-function isDefaultFilename(filename) {
+function isDefaultFilename(filename: string) {
   return [
     LOGO_FILENAME,
     LOGO_FILENAME_DARK,
@@ -43,11 +44,11 @@ async function determineLogoFilepath(defaultFilename = LOGO_FILENAME) {
   const currentLogoFilename = await SystemSettings.currentLogoFilename();
   const basePath = process.env.STORAGE_DIR
     ? path.join(process.env.STORAGE_DIR, "assets")
-    : path.join(__dirname, "../../storage/assets");
+    : path.join(serverRoot, "storage/assets");
   const defaultFilepath = path.join(basePath, defaultFilename);
   const packagedDefaultFilepath = path.join(
-    __dirname,
-    "../../public",
+    serverRoot,
+    "public",
     defaultFilename
   );
   const resolvedDefaultFilepath = fs.existsSync(defaultFilepath)
@@ -69,7 +70,7 @@ async function determineLogoFilepath(defaultFilename = LOGO_FILENAME) {
   return resolvedDefaultFilepath;
 }
 
-function fetchLogo(logoPath) {
+function fetchLogo(logoPath: string) {
   if (!fs.existsSync(logoPath)) {
     return {
       found: false,
@@ -79,7 +80,7 @@ function fetchLogo(logoPath) {
     };
   }
 
-  const mime = getType(logoPath);
+  const mime = mimeTypes.getType(logoPath);
   const buffer = fs.readFileSync(logoPath);
   return {
     found: true,
@@ -89,12 +90,14 @@ function fetchLogo(logoPath) {
   };
 }
 
-async function renameLogoFile(originalFilename = null) {
+async function renameLogoFile(originalFilename: string | null = null) {
+  if (!originalFilename)
+    throw new Error("An uploaded logo filename is required.");
   const extname = path.extname(originalFilename) || ".png";
   const newFilename = `${v4()}${extname}`;
   const assetsDirectory = process.env.STORAGE_DIR
     ? path.join(process.env.STORAGE_DIR, "assets")
-    : path.join(__dirname, `../../storage/assets`);
+    : path.join(serverRoot, `storage/assets`);
   const originalFilepath = path.join(
     assetsDirectory,
     normalizePath(originalFilename)
@@ -105,7 +108,7 @@ async function renameLogoFile(originalFilename = null) {
   // The output always uses a random filename.
   const outputFilepath = process.env.STORAGE_DIR
     ? path.join(process.env.STORAGE_DIR, "assets", normalizePath(newFilename))
-    : path.join(__dirname, `../../storage/assets`, normalizePath(newFilename));
+    : path.join(serverRoot, `storage/assets`, normalizePath(newFilename));
 
   fs.renameSync(originalFilepath, outputFilepath);
   return newFilename;
@@ -115,7 +118,7 @@ async function removeCustomLogo(logoFilename = LOGO_FILENAME) {
   if (!logoFilename || !validFilename(logoFilename)) return false;
   const assetsDirectory = process.env.STORAGE_DIR
     ? path.join(process.env.STORAGE_DIR, "assets")
-    : path.join(__dirname, `../../storage/assets`);
+    : path.join(serverRoot, `storage/assets`);
 
   const logoPath = path.join(assetsDirectory, normalizePath(logoFilename));
   if (!isWithin(path.resolve(assetsDirectory), path.resolve(logoPath)))
@@ -124,7 +127,7 @@ async function removeCustomLogo(logoFilename = LOGO_FILENAME) {
   return true;
 }
 
-module.exports = {
+export {
   fetchLogo,
   renameLogoFile,
   removeCustomLogo,

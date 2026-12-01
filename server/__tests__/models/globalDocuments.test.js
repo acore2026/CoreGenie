@@ -18,7 +18,7 @@ jest.mock("../../utils/prisma", () => mockPrisma);
 jest.mock("../../utils/helpers", () => ({
   getVectorDbClass: () => mockVectorDb,
 }));
-jest.mock("../../utils/files", () => ({
+jest.mock("../../utils/files/index.ts", () => ({
   fileData: jest.fn(async () => ({
     pageContent: "shared content",
     title: "Shared document",
@@ -34,7 +34,7 @@ jest.mock("../../models/systemSettings.ts", () => ({ SystemSettings: { isMultiUs
 const { GlobalDocument } = require("../../models/globalDocuments.ts");
 const {
   GLOBAL_KNOWLEDGE_NAMESPACE,
-} = require("../../utils/globalKnowledge");
+} = require("../../utils/globalKnowledge.ts");
 
 describe("GlobalDocument", () => {
   beforeEach(() => jest.clearAllMocks());

@@ -17,7 +17,7 @@ const {
   mergeVectorEntries,
   retrieveSharedVectorContext,
 } = require("../../tools/rag");
-const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../../utils/globalKnowledge");
+const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../../utils/globalKnowledge.ts");
 
 describe("global RAG retrieval", () => {
   beforeEach(() => jest.clearAllMocks());

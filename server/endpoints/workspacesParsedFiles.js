@@ -3,7 +3,7 @@ const {
   multiUserMode,
   userFromSession,
 } = require("../utils/http/index.ts");
-const { handleFileUpload } = require("../utils/files/multer");
+const { handleFileUpload } = require("../utils/files/multer.ts");
 const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   flexUserRoleValid,

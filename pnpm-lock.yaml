@@ -757,12 +757,18 @@ importers:
       '@types/jsonwebtoken':
         specifier: ^9.0.0
         version: 9.0.10
+      '@types/mime':
+        specifier: 3.0.4
+        version: 3.0.4
       '@types/multer':
         specifier: ^2.0.0
         version: 2.3.0
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7
+      '@types/uuid':
+        specifier: 10.0.0
+        version: 10.0.0
       cross-env:
         specifier: ^7.0.3
         version: 7.0.3

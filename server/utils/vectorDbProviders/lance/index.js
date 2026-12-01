@@ -2,7 +2,10 @@ const lancedb = require("@lancedb/lancedb");
 const { toChunks, getEmbeddingEngineSelection } = require("../../helpers");
 const { TextSplitter } = require("../../TextSplitter/index.ts");
 const { SystemSettings } = require("../../../models/systemSettings.ts");
-const { storeVectorResult, cachedVectorInformation } = require("../../files");
+const {
+  storeVectorResult,
+  cachedVectorInformation,
+} = require("../../files/index.ts");
 const { v4: uuidv4 } = require("uuid");
 const { sourceIdentifier } = require("../../chats");
 const { NativeEmbeddingReranker } = require("../../EmbeddingRerankers/native");

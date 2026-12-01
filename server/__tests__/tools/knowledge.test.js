@@ -39,7 +39,7 @@ jest.mock("../../models/agentReportPublication.ts", () => ({
     forRun: jest.fn(),
   },
 }));
-jest.mock("../../utils/files", () => ({
+jest.mock("../../utils/files/index.ts", () => ({
   directUploadsPath: "/storage/direct-uploads",
   documentsPath: "/storage/documents",
 }));

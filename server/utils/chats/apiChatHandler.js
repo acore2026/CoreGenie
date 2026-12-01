@@ -10,7 +10,7 @@ const {
   normalizePath,
   isWithin,
   sanitizeFileName,
-} = require("../files");
+} = require("../files/index.ts");
 const { runAgentToCompletion } = require("../../agent-system/service");
 
 async function processDocumentAttachments(attachments = []) {

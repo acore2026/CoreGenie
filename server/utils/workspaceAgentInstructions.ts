@@ -1,14 +1,16 @@
-const fs = require("fs/promises");
-const path = require("path");
+import { errorMessage } from "./errors/message.ts";
+import { serverRoot } from "./paths.mts";
+import fs from "node:fs/promises";
+import path from "node:path";
 
 const WORKSPACE_AGENT_FILENAME = "agent.md";
 const MAX_WORKSPACE_AGENT_BYTES = 32 * 1024;
 
-function workspaceFilesystemRoot(workspaceId) {
+function workspaceFilesystemRoot(workspaceId: number | null | undefined) {
   const parsed = Number(workspaceId);
   if (!Number.isInteger(parsed) || parsed < 1) return null;
   const storageRoot =
-    process.env.STORAGE_DIR || path.resolve(__dirname, "../storage");
+    process.env.STORAGE_DIR || path.resolve(serverRoot, "storage");
   return path.join(
     storageRoot,
     "anythingllm-fs",
@@ -17,13 +19,15 @@ function workspaceFilesystemRoot(workspaceId) {
   );
 }
 
-async function deleteWorkspaceFilesystemRoot(workspaceId) {
+async function deleteWorkspaceFilesystemRoot(
+  workspaceId: number | null | undefined
+) {
   const parsed = Number(workspaceId);
   const root = workspaceFilesystemRoot(parsed);
   if (!root) return false;
 
   const expectedParent = path.resolve(
-    process.env.STORAGE_DIR || path.resolve(__dirname, "../storage"),
+    process.env.STORAGE_DIR || path.resolve(serverRoot, "storage"),
     "anythingllm-fs",
     "workspaces"
   );
@@ -45,12 +49,20 @@ async function deleteWorkspaceFilesystemRoot(workspaceId) {
     await fs.rm(resolvedRoot, { recursive: true, force: false });
     return true;
   } catch (error) {
-    if (error.code === "ENOENT") return false;
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "ENOENT"
+    )
+      return false;
     throw error;
   }
 }
 
-async function loadWorkspaceAgentInstructions(workspace) {
+async function loadWorkspaceAgentInstructions(
+  workspace: { id: number } | null
+) {
   const root = workspaceFilesystemRoot(workspace?.id);
   if (!root) return "";
   const instructionPath = path.join(root, WORKSPACE_AGENT_FILENAME);
@@ -74,9 +86,14 @@ async function loadWorkspaceAgentInstructions(workspace) {
       ? `${content}\n\n[agent.md truncated at ${MAX_WORKSPACE_AGENT_BYTES} bytes]`
       : content;
   } catch (error) {
-    if (!["ENOENT", "ENOTDIR"].includes(error.code))
+    if (!(
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      ["ENOENT", "ENOTDIR"].includes(String(error.code))
+    ))
       console.warn(
-        `[workspace-agent-instructions] Could not read workspace ${workspace.id} agent.md: ${error.message}`
+        `[workspace-agent-instructions] Could not read workspace ${workspace?.id} agent.md: ${errorMessage(error)}`
       );
     return "";
   } finally {
@@ -84,7 +101,7 @@ async function loadWorkspaceAgentInstructions(workspace) {
   }
 }
 
-module.exports = {
+export {
   deleteWorkspaceFilesystemRoot,
   MAX_WORKSPACE_AGENT_BYTES,
   WORKSPACE_AGENT_FILENAME,

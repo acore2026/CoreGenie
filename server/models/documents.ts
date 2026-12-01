@@ -97,7 +97,7 @@ const Document = {
   ) {
     const VectorDb = getVectorDbClass();
     if (additions.length === 0) return { failed: [], embedded: [] };
-    const { fileData } = await import("../utils/files/index.js");
+    const { fileData } = await import("../utils/files/index.ts");
     const { emitProgress } = await import("../utils/EmbeddingWorkerManager.js");
     const embedded = [];
     const failedToEmbed = [];
@@ -308,12 +308,12 @@ const Document = {
     const document = await this.get({ docId: String(docId) });
     if (!document) throw new Error(`Could not find a document by id ${docId}`);
 
-    const { fileData } = await import("../utils/files/index.js");
+    const { fileData } = await import("../utils/files/index.ts");
     const data = await fileData(document.docpath);
     return { title: data.title, content: data.pageContent };
   },
   contentByDocPath: async function (docPath: string) {
-    const { fileData } = await import("../utils/files/index.js");
+    const { fileData } = await import("../utils/files/index.ts");
     const data = await fileData(docPath);
     return { title: data.title, content: data.pageContent };
   },

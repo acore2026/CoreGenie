@@ -1,5 +1,9 @@
 const { Document } = require("../models/documents.ts");
-const { normalizePath, documentsPath, isWithin } = require("../utils/files");
+const {
+  normalizePath,
+  documentsPath,
+  isWithin,
+} = require("../utils/files/index.ts");
 const { reqBody } = require("../utils/http/index.ts");
 const {
   flexUserRoleValid,

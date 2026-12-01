@@ -10,7 +10,7 @@ const {
 const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
 const { validApiKey } = require("../utils/middleware/validApiKey.ts");
 const filesystem = require("../services/workspaceFiles");
-const { handleWorkspaceFileUpload } = require("../utils/files/multer");
+const { handleWorkspaceFileUpload } = require("../utils/files/multer.ts");
 const { Workspace } = require("../models/workspace.ts");
 
 const MAX_TEXT_PREVIEW_BYTES = 1024 * 1024;

@@ -1,8 +1,10 @@
-const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
-const { v4 } = require("uuid");
-const { normalizePath, sanitizeFileName } = require(".");
+import type { Request, Response, NextFunction } from "express";
+import { serverRoot, configuredStorageDir } from "../paths.mts";
+import multer from "multer";
+import path from "node:path";
+import fs from "node:fs";
+import { randomUUID as v4 } from "node:crypto";
+import { normalizePath, sanitizeFileName } from "./index.ts";
 
 /**
  * Handle File uploads for auto-uploading.
@@ -12,8 +14,8 @@ const fileUploadStorage = multer.diskStorage({
   destination: function (_, __, cb) {
     const uploadOutput =
       process.env.NODE_ENV === "development"
-        ? path.resolve(__dirname, `../../../collector/hotdir`)
-        : path.resolve(process.env.STORAGE_DIR, `../../collector/hotdir`);
+        ? path.resolve(serverRoot, `../collector/hotdir`)
+        : path.resolve(configuredStorageDir(), `../../collector/hotdir`);
     cb(null, uploadOutput);
   },
   filename: function (_, file, cb) {
@@ -32,8 +34,8 @@ const fileAPIUploadStorage = multer.diskStorage({
   destination: function (_, __, cb) {
     const uploadOutput =
       process.env.NODE_ENV === "development"
-        ? path.resolve(__dirname, `../../../collector/hotdir`)
-        : path.resolve(process.env.STORAGE_DIR, `../../collector/hotdir`);
+        ? path.resolve(serverRoot, `../collector/hotdir`)
+        : path.resolve(configuredStorageDir(), `../../collector/hotdir`);
     cb(null, uploadOutput);
   },
   filename: function (_, file, cb) {
@@ -49,8 +51,8 @@ const assetUploadStorage = multer.diskStorage({
   destination: function (_, __, cb) {
     const uploadOutput =
       process.env.NODE_ENV === "development"
-        ? path.resolve(__dirname, `../../storage/assets`)
-        : path.resolve(process.env.STORAGE_DIR, "assets");
+        ? path.resolve(serverRoot, `storage/assets`)
+        : path.resolve(configuredStorageDir(), "assets");
     fs.mkdirSync(uploadOutput, { recursive: true });
     return cb(null, uploadOutput);
   },
@@ -69,8 +71,8 @@ const pfpUploadStorage = multer.diskStorage({
   destination: function (_, __, cb) {
     const uploadOutput =
       process.env.NODE_ENV === "development"
-        ? path.resolve(__dirname, `../../storage/assets/pfp`)
-        : path.resolve(process.env.STORAGE_DIR, "assets/pfp");
+        ? path.resolve(serverRoot, `storage/assets/pfp`)
+        : path.resolve(configuredStorageDir(), "assets/pfp");
     fs.mkdirSync(uploadOutput, { recursive: true });
     return cb(null, uploadOutput);
   },
@@ -78,7 +80,7 @@ const pfpUploadStorage = multer.diskStorage({
     const randomFileName = `${v4()}${path.extname(
       normalizePath(file.originalname)
     )}`;
-    req.randomFileName = randomFileName;
+    Object.assign(req, { randomFileName });
     cb(null, randomFileName);
   },
 });
@@ -89,7 +91,11 @@ const pfpUploadStorage = multer.diskStorage({
  * @param {Response} response
  * @param {NextFunction} next
  */
-function handleFileUpload(request, response, next) {
+function handleFileUpload(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const upload = multer({ storage: fileUploadStorage }).single("file");
   upload(request, response, function (err) {
     if (err) {
@@ -108,13 +114,17 @@ function handleFileUpload(request, response, next) {
 
 // Global uploads use unique collector filenames so different users uploading
 // identically named files cannot overwrite one another's in-flight content.
-function handleGlobalKnowledgeUpload(request, response, next) {
+function handleGlobalKnowledgeUpload(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const storage = multer.diskStorage({
     destination: (_, __, cb) => {
       const directory =
         process.env.NODE_ENV === "development"
-          ? path.resolve(__dirname, "../../../collector/hotdir")
-          : path.resolve(process.env.STORAGE_DIR, "../../collector/hotdir");
+          ? path.resolve(serverRoot, "../collector/hotdir")
+          : path.resolve(configuredStorageDir(), "../../collector/hotdir");
       cb(null, directory);
     },
     filename: (_, file, cb) => {
@@ -147,7 +157,11 @@ function handleGlobalKnowledgeUpload(request, response, next) {
  * @param {Response} response
  * @param {NextFunction} next
  */
-function handleAPIFileUpload(request, response, next) {
+function handleAPIFileUpload(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const upload = multer({ storage: fileAPIUploadStorage }).single("file");
   upload(request, response, function (err) {
     if (err) {
@@ -167,7 +181,11 @@ function handleAPIFileUpload(request, response, next) {
 /**
  * Handle logo asset uploads
  */
-function handleAssetUpload(request, response, next) {
+function handleAssetUpload(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const upload = multer({ storage: assetUploadStorage }).single("logo");
   upload(request, response, function (err) {
     if (err) {
@@ -187,7 +205,11 @@ function handleAssetUpload(request, response, next) {
 /**
  * Handle PFP file upload as logos
  */
-function handlePfpUpload(request, response, next) {
+function handlePfpUpload(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const upload = multer({ storage: pfpUploadStorage }).single("file");
   upload(request, response, function (err) {
     if (err) {
@@ -204,7 +226,11 @@ function handlePfpUpload(request, response, next) {
   });
 }
 
-function handleAgentIconUpload(request, response, next) {
+function handleAgentIconUpload(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const allowedTypes = new Set([
     "image/png",
     "image/jpeg",
@@ -232,7 +258,11 @@ function handleAgentIconUpload(request, response, next) {
   });
 }
 
-function handleSkillAssetUpload(request, response, next) {
+function handleSkillAssetUpload(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 25 * 1024 * 1024 },
@@ -247,7 +277,11 @@ function handleSkillAssetUpload(request, response, next) {
   });
 }
 
-function handleWorkspaceFileUpload(request, response, next) {
+function handleWorkspaceFileUpload(
+  request: Request,
+  response: Response,
+  next: NextFunction
+) {
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 50 * 1024 * 1024, files: 1 },
@@ -265,7 +299,7 @@ function handleWorkspaceFileUpload(request, response, next) {
   });
 }
 
-module.exports = {
+export {
   handleFileUpload,
   handleGlobalKnowledgeUpload,
   handleAPIFileUpload,
@@ -274,5 +308,5 @@ module.exports = {
   handleAgentIconUpload,
   handleSkillAssetUpload,
   handleWorkspaceFileUpload,
-  handleWorkspaceDocxUpload: handleWorkspaceFileUpload,
+  handleWorkspaceFileUpload as handleWorkspaceDocxUpload,
 };

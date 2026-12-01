@@ -10,7 +10,7 @@ const {
 } = require("../utils/globalKnowledgeAccess.ts");
 const { SystemSettings } = require("../models/systemSettings.ts");
 const { CollectorApi } = require("../utils/collectorApi");
-const { directUploadsPath, documentsPath } = require("../utils/files");
+const { directUploadsPath, documentsPath } = require("../utils/files/index.ts");
 const filesystem = require("../services/workspaceFiles");
 
 const MAX_GLOBAL_INGEST_FILES = 20;

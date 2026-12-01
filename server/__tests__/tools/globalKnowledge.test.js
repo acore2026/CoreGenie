@@ -31,7 +31,7 @@ jest.mock("../../models/globalDocuments.ts", () => ({
     delete: jest.fn(),
   },
 }));
-jest.mock("../../utils/files", () => ({
+jest.mock("../../utils/files/index.ts", () => ({
   directUploadsPath: "/storage/direct-uploads",
   documentsPath: "/storage/documents",
 }));

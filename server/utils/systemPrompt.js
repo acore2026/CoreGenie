@@ -1,7 +1,7 @@
 const GLOBAL_SYSTEM_PROMPT_LABEL = "global_system_prompt";
 const {
   loadWorkspaceAgentInstructions,
-} = require("./workspaceAgentInstructions");
+} = require("./workspaceAgentInstructions.ts");
 
 function promptText(value) {
   return typeof value === "string" ? value.trim() : "";

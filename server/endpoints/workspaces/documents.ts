@@ -9,7 +9,7 @@ const { Workspace } = require("../../models/workspace.ts");
 const { Document } = require("../../models/documents.ts");
 const { DocumentVectors } = require("../../models/vectors.ts");
 const { getVectorDbClass } = require("../../utils/helpers");
-const { handleFileUpload } = require("../../utils/files/multer");
+const { handleFileUpload } = require("../../utils/files/multer.ts");
 const {
   validatedRequest,
 } = require("../../utils/middleware/validatedRequest.ts");
@@ -22,7 +22,7 @@ const {
   validWorkspaceSlug,
 } = require("../../utils/middleware/validWorkspace.ts");
 const { CollectorApi } = require("../../utils/collectorApi");
-const { purgeDocument } = require("../../utils/files/purgeDocument");
+const { purgeDocument } = require("../../utils/files/purgeDocument.ts");
 
 const deleteEmbedQueueBodySchema = z.object({
   filename: z.string().min(1, "Missing filename"),

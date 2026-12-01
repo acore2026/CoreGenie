@@ -1,6 +1,6 @@
 const { EventLogs } = require("../../../models/eventLogs.ts");
 const { SystemSettings } = require("../../../models/systemSettings.ts");
-const { purgeDocument } = require("../../../utils/files/purgeDocument");
+const { purgeDocument } = require("../../../utils/files/purgeDocument.ts");
 const { getVectorDbClass } = require("../../../utils/helpers");
 const {
   exportChatsAsType,

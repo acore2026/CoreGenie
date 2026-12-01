@@ -1,27 +1,46 @@
-const fs = require("fs");
-const path = require("path");
-const { v5: uuidv5 } = require("uuid");
+import { serverRoot, configuredStorageDir } from "../paths.mts";
+import fs from "node:fs";
+import path from "node:path";
+import { v5 as uuidv5 } from "uuid";
+interface FileMetadata {
+  title?: string;
+  chunkSource?: string;
+  pageContent?: string;
+  [key: string]: unknown;
+}
+interface FileItem extends FileMetadata {
+  name: string;
+  type: string;
+  pinnedWorkspaces?: number[];
+  watched?: boolean;
+}
+interface Folder<T> {
+  name: string;
+  type: string;
+  items: T[];
+}
+
 const documentsPath =
   process.env.NODE_ENV === "development"
-    ? path.resolve(__dirname, `../../storage/documents`)
-    : path.resolve(process.env.STORAGE_DIR, `documents`);
+    ? path.resolve(serverRoot, `storage/documents`)
+    : path.resolve(configuredStorageDir(), `documents`);
 const directUploadsPath =
   process.env.NODE_ENV === "development"
-    ? path.resolve(__dirname, `../../storage/direct-uploads`)
-    : path.resolve(process.env.STORAGE_DIR, `direct-uploads`);
+    ? path.resolve(serverRoot, `storage/direct-uploads`)
+    : path.resolve(configuredStorageDir(), `direct-uploads`);
 const vectorCachePath =
   process.env.NODE_ENV === "development"
-    ? path.resolve(__dirname, `../../storage/vector-cache`)
-    : path.resolve(process.env.STORAGE_DIR, `vector-cache`);
+    ? path.resolve(serverRoot, `storage/vector-cache`)
+    : path.resolve(configuredStorageDir(), `vector-cache`);
 const hotdirPath =
   process.env.NODE_ENV === "development"
-    ? path.resolve(__dirname, `../../../collector/hotdir`)
-    : path.resolve(process.env.STORAGE_DIR, `../../collector/hotdir`);
+    ? path.resolve(serverRoot, `../collector/hotdir`)
+    : path.resolve(configuredStorageDir(), `../../collector/hotdir`);
 
 // Should take in a folder that is a subfolder of documents
 // eg: youtube-subject/video-123.json
 /** @param {string | null} filePath */
-async function fileData(filePath = null) {
+async function fileData(filePath: string | null = null) {
   if (!filePath) throw new Error("No docPath provided in request");
   const fullFilePath = path.resolve(documentsPath, normalizePath(filePath));
   if (!fs.existsSync(fullFilePath) || !isWithin(documentsPath, fullFilePath))
@@ -32,10 +51,11 @@ async function fileData(filePath = null) {
 }
 
 async function viewLocalFiles() {
-  const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
+  const { DocumentSyncQueue } =
+    await import("../../models/documentSyncQueue.ts");
   if (!fs.existsSync(documentsPath)) fs.mkdirSync(documentsPath);
   const liveSyncAvailable = await DocumentSyncQueue.enabled();
-  const directory = {
+  const directory: Folder<Folder<FileItem>> = {
     name: "documents",
     type: "folder",
     items: [],
@@ -46,14 +66,14 @@ async function viewLocalFiles() {
     const folderPath = path.resolve(documentsPath, file);
     const isFolder = fs.lstatSync(folderPath).isDirectory();
     if (isFolder) {
-      const subdocs = {
+      const subdocs: Folder<FileItem> = {
         name: file,
         type: "folder",
         items: [],
       };
 
       const subfiles = fs.readdirSync(folderPath);
-      const filenames = {};
+      const filenames: Record<string, string> = {};
       const filePromises = [];
 
       for (let i = 0; i < subfiles.length; i++) {
@@ -70,7 +90,7 @@ async function viewLocalFiles() {
         filenames[cachefilename] = subfile;
       }
       const results = await Promise.all(filePromises)
-        .then((results) => results.filter((i) => !!i)) // Remove null results
+        .then((results) => results.filter((i) => i != null)) // Remove null results
         .then((results) => results.filter((i) => hasRequiredMetadata(i))); // Remove invalid file structures
       subdocs.items.push(...results);
 
@@ -94,7 +114,7 @@ async function viewLocalFiles() {
   directory.items = [
     directory.items.find((folder) => folder.name === "custom-documents"),
     ...directory.items.filter((folder) => folder.name !== "custom-documents"),
-  ].filter((i) => !!i);
+  ].filter((i) => i != null);
 
   return directory;
 }
@@ -128,8 +148,8 @@ async function getDocumentsByFolder(folderName = "") {
     };
   }
 
-  const documents = [];
-  const filenames = {};
+  const documents: FileItem[] = [];
+  const filenames: Record<string, string> = {};
   const files = fs.readdirSync(folderPath);
   for (const file of files) {
     if (path.extname(file) !== ".json") continue;
@@ -169,7 +189,10 @@ async function getDocumentsByFolder(folderName = "") {
  * @param {boolean} checkOnly - if true, only check if the file exists, do not return the cached data
  * @returns {Promise<{exists: boolean, chunks: any[]}>} - a promise that resolves to an object containing the existence of the file and its cached chunks
  */
-async function cachedVectorInformation(filename = null, checkOnly = false) {
+async function cachedVectorInformation(
+  filename: string | null = null,
+  checkOnly = false
+) {
   if (!filename) return checkOnly ? false : { exists: false, chunks: [] };
 
   const digest = uuidv5(filename, uuidv5.URL);
@@ -188,7 +211,10 @@ async function cachedVectorInformation(filename = null, checkOnly = false) {
 
 // vectorData: pre-chunked vectorized data for a given file that includes the proper metadata and chunk-size limit so it can be iterated and dumped into Pinecone, etc
 // filename is the fullpath to the doc so we can compare by filename to find cached matches.
-async function storeVectorResult(vectorData = [], filename = null) {
+async function storeVectorResult(
+  vectorData: unknown[] = [],
+  filename: string | null = null
+) {
   if (!filename) return;
   console.log(
     `Caching vectorized results of ${filename} to prevent duplicated embedding.`
@@ -202,7 +228,7 @@ async function storeVectorResult(vectorData = [], filename = null) {
 }
 
 // Purges a file from the documents/ folder.
-async function purgeSourceDocument(filename = null) {
+async function purgeSourceDocument(filename: string | null = null) {
   if (!filename) return;
   const filePath = path.resolve(documentsPath, normalizePath(filename));
 
@@ -219,7 +245,7 @@ async function purgeSourceDocument(filename = null) {
 }
 
 // Purges a vector-cache file from the vector-cache/ folder.
-async function purgeVectorCache(filename = null) {
+async function purgeVectorCache(filename: string | null = null) {
   if (!filename) return;
   const digest = uuidv5(filename, uuidv5.URL);
   const filePath = path.resolve(vectorCachePath, `${digest}.json`);
@@ -232,7 +258,7 @@ async function purgeVectorCache(filename = null) {
 
 // Search for a specific document by its unique name in the entire `documents`
 // folder via iteration of all folders and checking if the expected file exists.
-async function findDocumentInDocuments(documentName = null) {
+async function findDocumentInDocuments(documentName: string | null = null) {
   if (!documentName) return null;
   for (const folder of fs.readdirSync(documentsPath)) {
     const isFolder = fs
@@ -276,7 +302,7 @@ async function findDocumentInDocuments(documentName = null) {
  * @param {string} inner - The path to test.
  * @returns {boolean} True if `inner` is strictly inside `outer`, false otherwise.
  */
-function isWithin(outer, inner) {
+function isWithin(outer: string, inner: string) {
   const resolvedOuter = path.resolve(outer);
   const resolvedInner = path.resolve(inner);
   const rel = path.relative(resolvedOuter, resolvedInner);
@@ -303,7 +329,7 @@ function normalizePath(filepath = "") {
  * @param {string} fileName - The filename to sanitize.
  * @returns {string} - The sanitized filename.
  */
-function sanitizeFileName(fileName) {
+function sanitizeFileName(fileName: string) {
   if (!fileName) return fileName;
   return fileName.replace(
     /[<>:"/\\|?*\u201C\u201D\u201E\u201F\u2018\u2019\u201A\u201B]/g,
@@ -328,8 +354,10 @@ function hasVectorCachedFiles() {
  * @param {string[]} filenames - array of filenames to check for pinned workspaces
  * @returns {Promise<Record<string, string[]>>} - a record of filenames and their corresponding workspaceIds
  */
-async function getPinnedWorkspacesByDocument(filenames = []) {
-  const { Document } = require("../../models/documents.ts");
+async function getPinnedWorkspacesByDocument(
+  filenames: Record<string, string> = {}
+) {
+  const { Document } = await import("../../models/documents.ts");
   return (
     await Document.where(
       {
@@ -346,7 +374,7 @@ async function getPinnedWorkspacesByDocument(filenames = []) {
         docpath: true,
       }
     )
-  ).reduce((result, { workspaceId, docpath }) => {
+  ).reduce<Record<string, number[]>>((result, { workspaceId, docpath }) => {
     const filename = filenames[docpath];
     if (!result[filename]) result[filename] = [];
     if (!result[filename].includes(workspaceId))
@@ -361,8 +389,10 @@ async function getPinnedWorkspacesByDocument(filenames = []) {
  * @param {string[]} filenames - array of filenames to check for watched workspaces
  * @returns {Promise<Record<string, string[]>>} - a record of filenames and their corresponding workspaceIds
  */
-async function getWatchedDocumentFilenames(filenames = []) {
-  const { Document } = require("../../models/documents.ts");
+async function getWatchedDocumentFilenames(
+  filenames: Record<string, string> = {}
+) {
+  const { Document } = await import("../../models/documents.ts");
   return (
     await Document.where(
       {
@@ -374,7 +404,7 @@ async function getWatchedDocumentFilenames(filenames = []) {
       null,
       { workspaceId: true, docpath: true }
     )
-  ).reduce((result, { workspaceId, docpath }) => {
+  ).reduce<Record<string, number>>((result, { workspaceId, docpath }) => {
     const filename = filenames[docpath];
     result[filename] = workspaceId;
     return result;
@@ -391,95 +421,38 @@ function purgeEntireVectorCache() {
   return;
 }
 
-/**
- * File size threshold for files that are too large to be read into memory (MB)
- *
- * If the file is larger than this, we will stream it and parse it in chunks
- * This is to prevent us from using too much memory when parsing large files
- * or loading the files in the file picker.
- * @TODO - When lazy loading for folders is implemented, we should increase this threshold (512MB)
- * since it will always be faster to readSync than to stream the file and parse it in chunks.
- */
-const FILE_READ_SIZE_THRESHOLD = 150 * (1024 * 1024);
+const FILE_READ_SIZE_THRESHOLD = 150 * 1024 * 1024;
 
-/**
- * Converts a file to picker data
- * @param {string} pathToFile - The path to the file to convert
- * @param {boolean} liveSyncAvailable - Whether live sync is available
- * @returns {Promise<{name: string, type: string, [string]: any, cached: boolean, canWatch: boolean}>} - The picker data
- */
 async function fileToPickerData({
   pathToFile,
   liveSyncAvailable = false,
   cachefilename = null,
-}) {
-  const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
-  let metadata = {};
+}: {
+  pathToFile: string;
+  liveSyncAvailable?: boolean;
+  cachefilename?: string | null;
+}): Promise<FileItem | null> {
+  const { DocumentSyncQueue } =
+    await import("../../models/documentSyncQueue.ts");
   const filename = path.basename(pathToFile);
-  const fileStats = fs.statSync(pathToFile);
   const cachedStatus = await cachedVectorInformation(cachefilename, true);
-
-  if (fileStats.size < FILE_READ_SIZE_THRESHOLD) {
-    const rawData = fs.readFileSync(pathToFile, "utf8");
-    try {
-      metadata = JSON.parse(rawData);
-      // Remove the pageContent field from the metadata - it is large and not needed for the picker
-      delete metadata.pageContent;
-    } catch (err) {
-      console.error("Error parsing file", err);
-      return null;
-    }
-
-    return {
-      name: filename,
-      type: "file",
-      ...metadata,
-      cached: cachedStatus,
-      canWatch: liveSyncAvailable
-        ? DocumentSyncQueue.canWatch(metadata)
-        : false,
-      // pinnedWorkspaces: [], // This is the list of workspaceIds that have pinned this document
-      // watched: false, // boolean to indicate if this document is watched in ANY workspace
-    };
-  }
-
-  console.log(
-    `Stream-parsing ${path.basename(pathToFile)} because it exceeds the ${FILE_READ_SIZE_THRESHOLD} byte limit.`
-  );
-  const stream = fs.createReadStream(pathToFile, { encoding: "utf8" });
+  let metadata: FileMetadata;
   try {
-    let fileContent = "";
-    metadata = await new Promise((resolve, reject) => {
-      stream
-        .on("data", (chunk) => {
-          fileContent += chunk;
-        })
-        .on("end", () => {
-          metadata = JSON.parse(fileContent);
-          // Remove the pageContent field from the metadata - it is large and not needed for the picker
-          delete metadata.pageContent;
-          resolve(metadata);
-        })
-        .on("error", (err) => {
-          console.error("Error parsing file", err);
-          reject(null);
-        });
-    }).catch((err) => {
-      console.error("Error parsing file", err);
-    });
-  } catch (err) {
-    console.error("Error parsing file", err);
-    metadata = null;
-  } finally {
-    stream.destroy();
-  }
-
-  // If the metadata is empty or something went wrong, return null
-  if (!metadata || !Object.keys(metadata)?.length) {
-    console.log(`Stream-parsing failed for ${path.basename(pathToFile)}`);
+    let rawData = "";
+    if ((await fs.promises.stat(pathToFile)).size < FILE_READ_SIZE_THRESHOLD) {
+      rawData = await fs.promises.readFile(pathToFile, "utf8");
+    } else {
+      for await (const chunk of fs.createReadStream(pathToFile, {
+        encoding: "utf8",
+      }))
+        rawData += chunk;
+    }
+    metadata = JSON.parse(rawData);
+    delete metadata.pageContent;
+  } catch (error) {
+    console.error("Error parsing file", error);
     return null;
   }
-
   return {
     name: filename,
     type: "file",
@@ -508,13 +481,13 @@ const REQUIRED_FILE_OBJECT_FIELDS = [
  * @param {{name: string, type: string, url: string, title: string, docAuthor: string, description: string, docSource: string, chunkSource: string, published: string, wordCount: number, token_count_estimate: number}} metadata - The metadata object to check (fileToPickerData)
  * @returns {boolean} - Returns true if the metadata object has all the required fields, false otherwise
  */
-function hasRequiredMetadata(metadata = {}) {
+function hasRequiredMetadata(metadata: FileItem) {
   return REQUIRED_FILE_OBJECT_FIELDS.every((field) =>
-    metadata.hasOwnProperty(field)
+    Object.hasOwn(metadata, field)
   );
 }
 
-module.exports = {
+export {
   findDocumentInDocuments,
   cachedVectorInformation,
   viewLocalFiles,

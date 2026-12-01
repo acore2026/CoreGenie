@@ -22,7 +22,7 @@ const {
 } = require("../../../utils/middleware/workspaceDeletionProtection.ts");
 const {
   deleteWorkspaceFilesystemRoot,
-} = require("../../../utils/workspaceAgentInstructions");
+} = require("../../../utils/workspaceAgentInstructions.ts");
 const { retrieveSharedVectorContext } = require("../../../tools/rag");
 
 function apiWorkspaceEndpoints(app) {

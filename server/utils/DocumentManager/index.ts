@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { documentsPath } from "../files/index.js";
+import { documentsPath } from "../files/index.ts";
 export class DocumentManager {
   workspace: { id: number } | null;
   maxTokens: number;

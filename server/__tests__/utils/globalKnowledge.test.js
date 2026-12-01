@@ -8,7 +8,7 @@ const {
   preserveGlobalKnowledgeSource,
   removeGlobalKnowledgeSource,
   sourcePath,
-} = require("../../utils/globalKnowledge");
+} = require("../../utils/globalKnowledge.ts");
 
 describe("global knowledge downloads", () => {
   let root;

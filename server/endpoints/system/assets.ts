@@ -1,11 +1,11 @@
 const fs = require("fs");
 const path = require("path");
-const { normalizePath, isWithin } = require("../../utils/files");
+const { normalizePath, isWithin } = require("../../utils/files/index.ts");
 const { userFromSession } = require("../../utils/http/index.ts");
 const {
   handleAssetUpload,
   handlePfpUpload,
-} = require("../../utils/files/multer");
+} = require("../../utils/files/multer.ts");
 const { SystemSettings } = require("../../models/systemSettings.ts");
 const { User } = require("../../models/user.ts");
 const {
@@ -24,8 +24,8 @@ const {
   removeCustomLogo,
   LOGO_FILENAME,
   isDefaultFilename,
-} = require("../../utils/files/logo");
-const { fetchPfp, determinePfpFilepath } = require("../../utils/files/pfp");
+} = require("../../utils/files/logo.ts");
+const { fetchPfp, determinePfpFilepath } = require("../../utils/files/pfp.ts");
 
 function registerSystemAssetEndpoints(app: Record<string, any>) {
   app.get("/system/logo", async function (request: any, response: any) {

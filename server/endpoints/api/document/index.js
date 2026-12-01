@@ -1,19 +1,19 @@
 const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
-const { handleAPIFileUpload } = require("../../../utils/files/multer");
+const { handleAPIFileUpload } = require("../../../utils/files/multer.ts");
 const {
   viewLocalFiles,
   findDocumentInDocuments,
   getDocumentsByFolder,
   normalizePath,
   isWithin,
-} = require("../../../utils/files");
+} = require("../../../utils/files/index.ts");
 const { reqBody, safeJsonParse } = require("../../../utils/http/index.ts");
 const { EventLogs } = require("../../../models/eventLogs.ts");
 const { CollectorApi } = require("../../../utils/collectorApi");
 const fs = require("fs");
 const path = require("path");
 const { Document } = require("../../../models/documents.ts");
-const { purgeFolder } = require("../../../utils/files/purgeDocument");
+const { purgeFolder } = require("../../../utils/files/purgeDocument.ts");
 const createFilesLib = require("../../../services/generatedFiles");
 const documentsPath =
   process.env.NODE_ENV === "development"

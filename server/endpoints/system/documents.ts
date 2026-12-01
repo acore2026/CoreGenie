@@ -1,8 +1,8 @@
-const { viewLocalFiles } = require("../../utils/files");
+const { viewLocalFiles } = require("../../utils/files/index.ts");
 const {
   purgeDocument,
   purgeFolder,
-} = require("../../utils/files/purgeDocument");
+} = require("../../utils/files/purgeDocument.ts");
 const { getVectorDbClass } = require("../../utils/helpers");
 const { reqBody, queryParams } = require("../../utils/http/index.ts");
 const {

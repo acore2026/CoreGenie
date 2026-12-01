@@ -3,7 +3,7 @@ const {
   getDefaultFilename,
   isDefaultFilename,
   validFilename,
-} = require("../../../utils/files/logo");
+} = require("../../../utils/files/logo.ts");
 
 describe("default product logos", () => {
   it("selects the CoreGenie wordmark for each theme", () => {

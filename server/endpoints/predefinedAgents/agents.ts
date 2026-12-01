@@ -17,7 +17,7 @@ const {
   flexUserRoleValid,
   ROLES,
 } = require("../../utils/middleware/multiUserProtected.ts");
-const { handleAgentIconUpload } = require("../../utils/files/multer");
+const { handleAgentIconUpload } = require("../../utils/files/multer.ts");
 const { ModelCapability } = require("../../models/modelCapability.ts");
 const { runtimeOptions } = require("../../agent-system/runtimes/registry");
 const { publicSkill } = require("../agentSkills");

@@ -4,7 +4,7 @@ import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
 import { EventLogs } from "./eventLogs.ts";
 import { Document } from "./documents.ts";
-import { documentsPath, directUploadsPath } from "../utils/files/index.js";
+import { documentsPath, directUploadsPath } from "../utils/files/index.ts";
 import { safeJsonParse } from "../utils/http/index.ts";
 import fs from "node:fs";
 import path from "node:path";

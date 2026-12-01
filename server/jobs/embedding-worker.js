@@ -23,7 +23,7 @@
 const { v4: uuidv4 } = require("uuid");
 const prisma = require("../utils/prisma");
 const { getVectorDbClass } = require("../utils/helpers");
-const { fileData } = require("../utils/files");
+const { fileData } = require("../utils/files/index.ts");
 
 const queue = [];
 const cancelled = new Set();

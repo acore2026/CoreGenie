@@ -3,7 +3,7 @@ import { getBaseLLMProviderModel } from "../../utils/helpers/index.js";
 import { DEFAULT_AGENT_CLARIFYING_QUESTIONS_ENABLED } from "../../utils/agents/skillDefaults.ts";
 export async function currentSettings() {
   const { SystemSettings } = await import("../systemSettings.ts");
-  const { hasVectorCachedFiles } = await import("../../utils/files/index.js");
+  const { hasVectorCachedFiles } = await import("../../utils/files/index.ts");
 
   const llmProvider = process.env.LLM_PROVIDER;
   const vectorDB = process.env.VECTOR_DB;

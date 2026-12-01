@@ -3,14 +3,14 @@ import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
 import { getVectorDbClass } from "../utils/helpers/index.js";
-import { fileData } from "../utils/files/index.js";
+import { fileData } from "../utils/files/index.ts";
 import { EventLogs } from "./eventLogs.ts";
 import { SystemSettings } from "./systemSettings.ts";
 import { canDeleteGlobalDocument } from "../utils/globalKnowledgeAccess.ts";
 import {
   GLOBAL_KNOWLEDGE_NAMESPACE,
   removeGlobalKnowledgeSource,
-} from "../utils/globalKnowledge.js";
+} from "../utils/globalKnowledge.ts";
 
 const GlobalDocument = {
   all: async function () {

@@ -13,7 +13,7 @@ async function resetAllVectorStores({ vectorDbKey }) {
   const { Document } = require("../../models/documents.ts");
   const { DocumentVectors } = require("../../models/vectors.ts");
   const { EventLogs } = require("../../models/eventLogs.ts");
-  const { purgeEntireVectorCache } = require("../files");
+  const { purgeEntireVectorCache } = require("../files/index.ts");
   const { getVectorDbClass } = require("../helpers");
   try {
     const workspaces = await Workspace.where();

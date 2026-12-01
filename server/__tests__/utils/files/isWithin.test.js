@@ -4,7 +4,7 @@ const path = require("path");
 
 // We need to test Windows-style paths on non-Windows systems, so we mock
 // path.resolve/relative/isAbsolute/sep for the Windows test block.
-const { isWithin } = require("../../../utils/files");
+const { isWithin } = require("../../../utils/files/index.ts");
 
 describe("isWithin", () => {
   describe("valid paths — should return true", () => {

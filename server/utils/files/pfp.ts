@@ -1,11 +1,12 @@
-const path = require("path");
-const fs = require("fs");
-const { getType } = require("mime");
-const { User } = require("../../models/user.ts");
-const { normalizePath, isWithin } = require(".");
-const { Workspace } = require("../../models/workspace.ts");
+import { serverRoot } from "../paths.mts";
+import path from "node:path";
+import fs from "node:fs";
+import mimeTypes from "mime";
+import { User } from "../../models/user.ts";
+import { normalizePath, isWithin } from "./index.ts";
+import { Workspace } from "../../models/workspace.ts";
 
-function fetchPfp(pfpPath) {
+function fetchPfp(pfpPath: string) {
   if (!fs.existsSync(pfpPath)) {
     return {
       found: false,
@@ -15,7 +16,7 @@ function fetchPfp(pfpPath) {
     };
   }
 
-  const mime = getType(pfpPath);
+  const mime = mimeTypes.getType(pfpPath);
   const buffer = fs.readFileSync(pfpPath);
   return {
     found: true,
@@ -25,7 +26,7 @@ function fetchPfp(pfpPath) {
   };
 }
 
-async function determinePfpFilepath(id) {
+async function determinePfpFilepath(id: number) {
   const numberId = Number(id);
   const user = await User.get({ id: numberId });
   const pfpFilename = user?.pfpFilename || null;
@@ -33,7 +34,7 @@ async function determinePfpFilepath(id) {
 
   const basePath = process.env.STORAGE_DIR
     ? path.join(process.env.STORAGE_DIR, "assets/pfp")
-    : path.join(__dirname, "../../storage/assets/pfp");
+    : path.join(serverRoot, "storage/assets/pfp");
   const pfpFilepath = path.join(basePath, normalizePath(pfpFilename));
 
   if (!isWithin(path.resolve(basePath), path.resolve(pfpFilepath))) return null;
@@ -41,14 +42,14 @@ async function determinePfpFilepath(id) {
   return pfpFilepath;
 }
 
-async function determineWorkspacePfpFilepath(slug) {
+async function determineWorkspacePfpFilepath(slug: string) {
   const workspace = await Workspace.get({ slug });
   const pfpFilename = workspace?.pfpFilename || null;
   if (!pfpFilename) return null;
 
   const basePath = process.env.STORAGE_DIR
     ? path.join(process.env.STORAGE_DIR, "assets/pfp")
-    : path.join(__dirname, "../../storage/assets/pfp");
+    : path.join(serverRoot, "storage/assets/pfp");
   const pfpFilepath = path.join(basePath, normalizePath(pfpFilename));
 
   if (!isWithin(path.resolve(basePath), path.resolve(pfpFilepath))) return null;
@@ -56,8 +57,4 @@ async function determineWorkspacePfpFilepath(slug) {
   return pfpFilepath;
 }
 
-module.exports = {
-  fetchPfp,
-  determinePfpFilepath,
-  determineWorkspacePfpFilepath,
-};
+export { fetchPfp, determinePfpFilepath, determineWorkspacePfpFilepath };

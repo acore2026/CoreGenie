@@ -4,7 +4,7 @@ const path = require("path");
 const YAML = require("yaml");
 const {
   workspaceFilesystemRoot,
-} = require("../utils/workspaceAgentInstructions");
+} = require("../utils/workspaceAgentInstructions.ts");
 
 const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_TEXT_FILE_BYTES = 1024 * 1024;

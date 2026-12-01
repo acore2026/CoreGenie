@@ -23,6 +23,21 @@ module.exports = {
       code: ts.transpileModule(source, {
         // Jest 29 loads required .mts contracts in its CommonJS VM.
         fileName: filename.replace(/\.mts$/, ".ts"),
+        // The Jest CommonJS VM exposes the same per-module directory as Node ESM.
+        transformers: {
+          before: [
+            (context) => {
+              const visit = (node) =>
+                ts.isPropertyAccessExpression(node) &&
+                ts.isMetaProperty(node.expression) &&
+                node.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+                node.name.text === "dirname"
+                  ? ts.factory.createIdentifier("__dirname")
+                  : ts.visitEachChild(node, visit, context);
+              return (file) => ts.visitNode(file, visit);
+            },
+          ],
+        },
         compilerOptions: {
           target: ts.ScriptTarget.ES2022,
           module: ts.ModuleKind.CommonJS,
