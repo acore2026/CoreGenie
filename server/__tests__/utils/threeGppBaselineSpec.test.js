@@ -4,7 +4,7 @@ const {
   parseReleaseInput,
   listOfficialBaselineVersions,
   downloadOfficialBaselineDocx,
-} = require("../../utils/threeGppBaselineSpec");
+} = require("../../utils/threeGppBaselineSpec.ts");
 
 const SAMPLE_ARCHIVE_HTML = `
 <html><body><table>

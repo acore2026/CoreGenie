@@ -1,9 +1,43 @@
-const fs = require("node:fs/promises");
-const path = require("node:path");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
-const { load } = require("cheerio");
+import fs from "node:fs/promises";
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { load } from "cheerio";
 
+interface LocalSource {
+  id: "local-mirror";
+  label: string;
+  root: string;
+}
+interface RemoteSource {
+  id: "public" | "http-mirror";
+  label: string;
+  baseUrl: string;
+  isMirror: boolean;
+}
+export type DirectorySource = LocalSource | RemoteSource;
+export interface DirectoryEntry {
+  name: string;
+  isDir: boolean;
+  url: string;
+  date?: string;
+  size?: string;
+  localPath?: string;
+  relPath?: string;
+}
+interface CurlOptions {
+  timeoutSec?: number;
+  isMirror?: boolean;
+  insecure?: boolean;
+  userAgent?: string;
+  signal?: AbortSignal;
+  maxBuffer?: number;
+}
+interface ExecOptions {
+  signal?: AbortSignal;
+  maxBuffer?: number;
+  encoding: "utf8" | "buffer";
+}
 const execFileAsync = promisify(execFile);
 
 const PUBLIC_FTP_ORIGIN = "https://www.3gpp.org";
@@ -11,7 +45,7 @@ const PUBLIC_FTP_BASE = `${PUBLIC_FTP_ORIGIN}/ftp/`;
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
-function invalid(publicMessage, status = 400) {
+function invalid(publicMessage: string, status = 400) {
   return Object.assign(new Error(publicMessage), { publicMessage, status });
 }
 
@@ -69,7 +103,7 @@ function getSourceStatus() {
   };
 }
 
-function sanitizeRelPath(relPath) {
+function sanitizeRelPath(relPath: string) {
   const normalized = String(relPath || "")
     .replace(/\\/g, "/")
     .replace(/^\/+/, "")
@@ -88,7 +122,7 @@ function sanitizeRelPath(relPath) {
   return parts.join("/");
 }
 
-function assertAllowedThreeGppUrl(rawUrl) {
+function assertAllowedThreeGppUrl(rawUrl: string) {
   let url;
   try {
     url = new URL(String(rawUrl || "").trim());
@@ -118,7 +152,7 @@ function buildCurlBaseArgs({
   isMirror = false,
   insecure = false,
   userAgent = USER_AGENT,
-} = {}) {
+}: CurlOptions = {}) {
   const cfg = getMirrorConfig();
   const args = [
     "-fsSL",
@@ -139,19 +173,27 @@ function buildCurlBaseArgs({
   return args;
 }
 
-function isAbortError(err) {
-  return Boolean(
-    err &&
-    (err.name === "AbortError" ||
-      err.code === "ABORT_ERR" ||
-      err.message === "request_cancelled")
+function isAbortError(err: unknown) {
+  if (!err || typeof err !== "object") return false;
+  return (
+    ("name" in err && err.name === "AbortError") ||
+    ("code" in err && err.code === "ABORT_ERR") ||
+    ("message" in err && err.message === "request_cancelled")
   );
 }
 
+function execCurl(
+  args: string[],
+  options: ExecOptions & { encoding: "utf8" }
+): Promise<string>;
+function execCurl(
+  args: string[],
+  options: ExecOptions & { encoding: "buffer" }
+): Promise<Buffer>;
 async function execCurl(
-  args,
-  { signal, maxBuffer = 16 * 1024 * 1024, encoding = "utf8" } = {}
-) {
+  args: string[],
+  { signal, maxBuffer = 16 * 1024 * 1024, encoding }: ExecOptions
+): Promise<string | Buffer> {
   if (signal?.aborted) {
     throw Object.assign(new Error("request_cancelled"), {
       name: "AbortError",
@@ -176,7 +218,7 @@ async function execCurl(
   }
 }
 
-async function curlText(url, opts = {}) {
+async function curlText(url: string, opts: CurlOptions = {}) {
   const args = [
     ...buildCurlBaseArgs(opts),
     ...(opts.isMirror !== undefined ? ["--max-redirs", "0"] : []),
@@ -189,7 +231,7 @@ async function curlText(url, opts = {}) {
   });
 }
 
-async function curlBuffer(url, opts = {}) {
+async function curlBuffer(url: string, opts: CurlOptions = {}) {
   const args = [
     ...buildCurlBaseArgs(opts),
     ...(opts.isMirror !== undefined ? ["--max-redirs", "0"] : []),
@@ -202,7 +244,7 @@ async function curlBuffer(url, opts = {}) {
   });
 }
 
-async function curlHeadOk(url, opts = {}) {
+async function curlHeadOk(url: string, opts: CurlOptions = {}) {
   const args = [
     ...buildCurlBaseArgs({ ...opts, timeoutSec: opts.timeoutSec || 8 }),
     ...(opts.isMirror !== undefined ? ["--max-redirs", "0"] : []),
@@ -226,13 +268,17 @@ async function curlHeadOk(url, opts = {}) {
  * Parse an HTML directory index (3GPP FTP table or standard Apache/Nginx listing).
  * Returns [{ name, isDir, url, date, size }].
  */
-function parseDirectoryHtml(html, baseUrl) {
+function parseDirectoryHtml(html: string, baseUrl: string) {
   const $ = load(String(html || ""));
   const base = new URL(baseUrl.replace(/\/?$/, "/"));
   const parentPath = base.pathname.toLowerCase();
-  const byName = new Map();
+  const byName = new Map<string, DirectoryEntry>();
 
-  const recordLink = (href, dateText, sizeText) => {
+  const recordLink = (
+    href: string | undefined,
+    dateText?: string,
+    sizeText?: string
+  ) => {
     if (
       !href ||
       href.startsWith("#") ||
@@ -306,7 +352,10 @@ function parseDirectoryHtml(html, baseUrl) {
   return [...byName.values()];
 }
 
-const dirListCache = new Map();
+const dirListCache = new Map<
+  string,
+  { expires: number; entries: DirectoryEntry[] }
+>();
 const DIR_CACHE_TTL_MS = 10 * 60 * 1000;
 
 function clearDirCacheForTest() {
@@ -315,7 +364,7 @@ function clearDirCacheForTest() {
 
 function getActiveSources() {
   const cfg = getMirrorConfig();
-  const list = [];
+  const list: DirectorySource[] = [];
   if (cfg.localDir) {
     list.push({ id: "local-mirror", label: "本地镜像", root: cfg.localDir });
   }
@@ -336,7 +385,7 @@ function getActiveSources() {
   return list;
 }
 
-async function localMirrorPath(source, relPath) {
+async function localMirrorPath(source: LocalSource, relPath: string) {
   const root = await fs.realpath(source.root);
   const file = await fs.realpath(path.join(root, sanitizeRelPath(relPath)));
   if (file !== root && !file.startsWith(root + path.sep))
@@ -344,7 +393,7 @@ async function localMirrorPath(source, relPath) {
   return file;
 }
 
-async function localFileForUrl(url) {
+async function localFileForUrl(url: string) {
   const source = getActiveSources().find((s) => s.id === "local-mirror");
   if (!source || !url.startsWith(PUBLIC_FTP_BASE)) return null;
   const relPath = sanitizeRelPath(
@@ -360,12 +409,15 @@ async function localFileForUrl(url) {
 }
 
 async function downloadDocument(
-  url,
-  { signal, maxBytes = 64 * 1024 * 1024 } = {}
+  url: string,
+  {
+    signal,
+    maxBytes = 64 * 1024 * 1024,
+  }: { signal?: AbortSignal; maxBytes?: number } = {}
 ) {
   const safe = assertAllowedThreeGppUrl(url);
   const local = await localFileForUrl(safe.url);
-  if (local) {
+  if (local?.localPath && local.size !== undefined) {
     if (local.size > maxBytes) throw invalid("文件超过单次下载上限。", 413);
     return fs.readFile(local.localPath, { signal });
   }
@@ -377,17 +429,17 @@ async function downloadDocument(
   });
 }
 
-function fileUrl(base, relPath) {
+function fileUrl(base: string, relPath: string) {
   return base + relPath.split("/").map(encodeURIComponent).join("/");
 }
 
 async function listFromSource(
-  source,
-  relPath,
-  { signal, refresh = false } = {}
+  source: DirectorySource,
+  relPath: string,
+  { signal, refresh = false }: { signal?: AbortSignal; refresh?: boolean } = {}
 ) {
   const cleanRel = sanitizeRelPath(relPath);
-  const cacheKey = `${source.root || source.baseUrl}:${cleanRel}`;
+  const cacheKey = `${source.id === "local-mirror" ? source.root : source.baseUrl}:${cleanRel}`;
   if (!refresh) {
     const hit = dirListCache.get(cacheKey);
     if (hit && hit.expires > Date.now()) {
@@ -395,7 +447,7 @@ async function listFromSource(
     }
   }
 
-  let entries = [];
+  let entries: DirectoryEntry[];
   if (source.id === "local-mirror") {
     const fullDir = await localMirrorPath(source, cleanRel);
     const dirents = await fs.readdir(fullDir, { withFileTypes: true });
@@ -430,12 +482,18 @@ async function listFromSource(
     expires: Date.now() + DIR_CACHE_TTL_MS,
   });
   while (dirListCache.size > 256) {
-    dirListCache.delete(dirListCache.keys().next().value);
+    const first = dirListCache.keys().next();
+    if (first.done) break;
+    dirListCache.delete(first.value);
   }
   return entries;
 }
 
-async function checkFileInSource(source, relPath, { signal } = {}) {
+async function checkFileInSource(
+  source: DirectorySource,
+  relPath: string,
+  { signal }: { signal?: AbortSignal } = {}
+) {
   const cleanRel = sanitizeRelPath(relPath);
   if (source.id === "local-mirror") {
     try {
@@ -471,7 +529,7 @@ async function checkFileInSource(source, relPath, { signal } = {}) {
   };
 }
 
-module.exports = {
+export {
   PUBLIC_FTP_ORIGIN,
   PUBLIC_FTP_BASE,
   USER_AGENT,

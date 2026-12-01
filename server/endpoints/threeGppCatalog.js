@@ -13,7 +13,7 @@ const { downloadMeetingList } = require("../utils/threeGppMeetingList.ts");
 const {
   listOfficialBaselineVersions,
   downloadOfficialBaselineDocx,
-} = require("../utils/threeGppBaselineSpec");
+} = require("../utils/threeGppBaselineSpec.ts");
 const { createCatalog } = require("../utils/globalReferenceCatalog.ts");
 const multer = require("multer");
 const { reqBody } = require("../utils/http/index.ts");

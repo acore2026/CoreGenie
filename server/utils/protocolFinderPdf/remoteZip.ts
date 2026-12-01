@@ -16,7 +16,7 @@ const {
   assertAllowedThreeGppUrl,
   getMirrorConfig,
   localFileForUrl,
-} = require("../threeGppSources");
+} = require("../threeGppSources.ts");
 
 const execFileAsync = promisify(execFile);
 

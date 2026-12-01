@@ -18,7 +18,7 @@ const {
   extractRemoteZipEntry,
   downloadDirectWordFile,
 } = require("./remoteZip.ts");
-const { assertAllowedThreeGppUrl } = require("../threeGppSources");
+const { assertAllowedThreeGppUrl } = require("../threeGppSources.ts");
 const { moveFileAtomic, convertWordToPdf } = require("./converter.ts");
 
 type ZipEntryInfo = import("./remoteZip.ts").ZipEntryInfo;

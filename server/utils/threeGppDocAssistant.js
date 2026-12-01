@@ -24,7 +24,7 @@ const {
   listFromSource,
   checkFileInSource,
   downloadDocument,
-} = require("./threeGppSources");
+} = require("./threeGppSources.ts");
 const { resolveProtocol } = require("./protocolFinder");
 const pdfTools = require("./protocolFinderPdf");
 

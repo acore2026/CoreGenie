@@ -100,7 +100,10 @@ function createCatalog(
         items?: unknown[];
         stale: boolean;
         fetchedAt: string;
-        [key: string]: unknown;
+        group: string;
+        source: string;
+        meetingId?: string;
+        warning?: string;
       };
       let interval = SIX_HOURS;
       if (kind === "meetings") data = await source.meetings(group);

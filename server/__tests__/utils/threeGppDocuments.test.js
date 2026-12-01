@@ -3,7 +3,7 @@ const catalog = require("../../utils/threeGppCatalog.ts");
 const {
   meetingDocuments,
   parseTdocList,
-} = require("../../utils/threeGppDocuments");
+} = require("../../utils/threeGppDocuments.ts");
 const { selectKiDocuments } = require("../../tools/threeGppSelection");
 
 const meeting = {

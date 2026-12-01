@@ -9,7 +9,7 @@ const { resolveAvailableSkill } = require("../../agent-skills/registry");
 const filesystem = require("../../services/workspaceFiles");
 const sandbox = require("../../services/sandbox");
 const catalog = require("../../utils/threeGppCatalog.ts");
-const documentCatalog = require("../../utils/threeGppDocuments");
+const documentCatalog = require("../../utils/threeGppDocuments.ts");
 const {
   downloadProposals,
   downloadOfficialTdoc,

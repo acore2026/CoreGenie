@@ -410,6 +410,15 @@ function parseAgendaDocuments(html: string, source: string) {
 }
 
 export type CatalogMeeting = ReturnType<typeof parseMeetings>[number];
+interface AgendaSnapshot {
+  group: string;
+  meetingId: string;
+  source: string;
+  items: ReturnType<typeof parseAgenda>;
+  documents?: AgendaDocument[];
+  warning?: string;
+}
+
 async function agenda(
   group: string,
   meetingId: string,
@@ -424,7 +433,7 @@ async function agenda(
     fresh?: boolean;
     signal?: AbortSignal;
   } = {}
-) {
+): Promise<Snapshot<AgendaSnapshot>> {
   const meeting =
     snapshotMeeting ||
     (await meetings(group)).meetings.find((item) => item.id === meetingId);

@@ -1,22 +1,22 @@
-const path = require("node:path");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
-const AdmZip = require("adm-zip");
-const {
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import AdmZip from "adm-zip";
+import {
   parseThreeGppArchiveHtml,
   compareVersionsDesc,
-} = require("./protocolFinder");
+} from "./protocolFinder.js";
 
 const execFileAsync = promisify(execFile);
 const USER_AGENT = "Mozilla/5.0 AnythingLLM-Agent/1.0";
 const MAX_ZIP_BYTES = 25 * 1024 * 1024;
 const MAX_DOCX_BYTES = 20 * 1024 * 1024;
 
-function fail(publicMessage, status = 400) {
+function fail(publicMessage: string, status = 400) {
   return Object.assign(new Error(publicMessage), { publicMessage, status });
 }
 
-function parseSpecInput(rawSpec) {
+function parseSpecInput(rawSpec: unknown) {
   if (typeof rawSpec !== "string") {
     throw fail("请提供有效的 3GPP 规范编号，例如 29.574。", 400);
   }
@@ -34,7 +34,7 @@ function parseSpecInput(rawSpec) {
   return { series, item, rawPart, partNumeric, id };
 }
 
-function parseReleaseInput(rawRelease) {
+function parseReleaseInput(rawRelease: unknown) {
   if (typeof rawRelease !== "string") {
     throw fail("请提供有效的 Release，例如 Rel-20。", 400);
   }
@@ -49,7 +49,7 @@ function parseReleaseInput(rawRelease) {
   return { major, label: `Rel-${match[1]}` };
 }
 
-function parseOptionalVersion(rawVersion) {
+function parseOptionalVersion(rawVersion: unknown) {
   if (rawVersion === undefined || rawVersion === "") return null;
   if (
     typeof rawVersion !== "string" ||
@@ -60,7 +60,7 @@ function parseOptionalVersion(rawVersion) {
   return rawVersion.trim();
 }
 
-function assertOfficialArchiveUrl(rawUrl) {
+function assertOfficialArchiveUrl(rawUrl: string) {
   let url;
   try {
     url = new URL(rawUrl);
@@ -79,7 +79,7 @@ function assertOfficialArchiveUrl(rawUrl) {
   return url.href;
 }
 
-async function fetchArchiveDirectory(archiveDir, signal) {
+async function fetchArchiveDirectory(archiveDir: string, signal?: AbortSignal) {
   const safeUrl = assertOfficialArchiveUrl(archiveDir);
   try {
     const { stdout } = await execFileAsync(
@@ -89,14 +89,20 @@ async function fetchArchiveDirectory(archiveDir, signal) {
     );
     return stdout;
   } catch (error) {
-    if (error?.code === 22 && /(?:403|404)/.test(String(error.stderr || ""))) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      error.code === 22 &&
+      "stderr" in error &&
+      /(?:403|404)/.test(String(error.stderr || ""))
+    ) {
       throw fail("3GPP 官方归档中未找到该规范目录。", 404);
     }
     throw fail("暂时无法访问 3GPP 官方规范目录，请稍后重试或手动上传。", 502);
   }
 }
 
-async function fetchArchiveZipBuffer(zipUrl, signal) {
+async function fetchArchiveZipBuffer(zipUrl: string, signal?: AbortSignal) {
   const safeUrl = assertOfficialArchiveUrl(zipUrl);
   try {
     const { stdout } = await execFileAsync(
@@ -115,14 +121,17 @@ async function fetchArchiveZipBuffer(zipUrl, signal) {
     );
     return stdout;
   } catch (error) {
-    if (error?.code === 63) {
+    if (error instanceof Error && "code" in error && error.code === 63) {
       throw fail("官方规范压缩包超过 25 MB 限制，请手动下载后上传。", 413);
     }
     throw fail("下载 3GPP 官方规范包失败，请稍后重试或手动上传。", 502);
   }
 }
 
-function extractMainDocxFromZip(zipBuffer, spec) {
+function extractMainDocxFromZip(
+  zipBuffer: Buffer,
+  spec: Pick<ReturnType<typeof parseSpecInput>, "series" | "item">
+) {
   let zip;
   try {
     zip = new AdmZip(zipBuffer);
@@ -169,7 +178,19 @@ function extractMainDocxFromZip(zipBuffer, spec) {
   };
 }
 
-function filterReleaseEntries(entries, major) {
+interface ArchiveEntry {
+  version: string;
+  date?: string;
+  zipName: string;
+  zipSize?: string;
+  zipUrl: string;
+}
+interface ArchiveOptions {
+  signal?: AbortSignal;
+  fetchDirectory?: typeof fetchArchiveDirectory;
+  fetchZip?: typeof fetchArchiveZipBuffer;
+}
+function filterReleaseEntries(entries: ArchiveEntry[], major: number) {
   return entries
     .filter(
       (entry) => Number(String(entry.version || "").split(".")[0]) === major
@@ -177,7 +198,11 @@ function filterReleaseEntries(entries, major) {
     .sort((a, b) => compareVersionsDesc(a.version, b.version));
 }
 
-async function listOfficialBaselineVersions(rawSpec, rawRelease, options = {}) {
+async function listOfficialBaselineVersions(
+  rawSpec: unknown,
+  rawRelease: unknown,
+  options: ArchiveOptions = {}
+) {
   const spec = parseSpecInput(rawSpec);
   const release = parseReleaseInput(rawRelease);
   const archiveDir = `https://www.3gpp.org/ftp/Specs/archive/${spec.series}_series/${spec.id}/`;
@@ -208,10 +233,10 @@ async function listOfficialBaselineVersions(rawSpec, rawRelease, options = {}) {
 }
 
 async function downloadOfficialBaselineDocx(
-  rawSpec,
-  rawRelease,
-  rawVersion,
-  options = {}
+  rawSpec: unknown,
+  rawRelease: unknown,
+  rawVersion?: unknown,
+  options: ArchiveOptions = {}
 ) {
   const spec = parseSpecInput(rawSpec);
   const release = parseReleaseInput(rawRelease);
@@ -256,7 +281,7 @@ async function downloadOfficialBaselineDocx(
   };
 }
 
-module.exports = {
+export {
   parseSpecInput,
   parseReleaseInput,
   parseOptionalVersion,

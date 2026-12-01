@@ -10,7 +10,7 @@ const {
   extractTdocIdsFromText,
 } = require("../../utils/threeGppClassifier.ts");
 const assistant = require("../../utils/threeGppDocAssistant");
-const sources = require("../../utils/threeGppSources");
+const sources = require("../../utils/threeGppSources.ts");
 
 test.each([
   ["S22403692", "tdoc", "S2-2403692"],

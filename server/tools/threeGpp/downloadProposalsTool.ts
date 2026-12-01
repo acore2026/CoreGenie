@@ -7,7 +7,7 @@ const filesystem = require("../../services/workspaceFiles");
 const sandbox = require("../../services/sandbox");
 const { sandboxToolResult } = require("../sandboxResult");
 const threeGppCatalog = require("../../utils/threeGppCatalog.ts");
-const threeGppDocuments = require("../../utils/threeGppDocuments");
+const threeGppDocuments = require("../../utils/threeGppDocuments.ts");
 const {
   selectMeeting,
   selectKiDocuments,

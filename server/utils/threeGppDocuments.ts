@@ -1,17 +1,27 @@
-const ExcelJS = require("exceljs");
-const AdmZip = require("adm-zip");
-const catalog = require("./threeGppCatalog.ts");
+import ExcelJS from "exceljs";
+import AdmZip from "adm-zip";
+import * as catalog from "./threeGppCatalog.ts";
+import { errorMessage } from "./errors/message.ts";
 
-const clean = (value) =>
+interface TdocListEntry extends catalog.AgendaDocument {
+  agendaTitle: string;
+  spec: string;
+  version: string;
+  uploaded: string;
+  isRevisionOf: string;
+  revisedTo: string;
+}
+
+const clean = (value: unknown) =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim();
-const escapePattern = (value) =>
+const escapePattern = (value: unknown) =>
   String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Read the Secretariat export, not the similarly named meeting Index ZIP,
 // which can contain historical worksheets and a lagging working copy.
-async function parseTdocList(buffer, source, group) {
+async function parseTdocList(buffer: Buffer, source: string, group: string) {
   const zip = new AdmZip(buffer);
   if (
     zip.getEntries().reduce((sum, entry) => sum + entry.header.size, 0) >
@@ -19,7 +29,7 @@ async function parseTdocList(buffer, source, group) {
   )
     throw new Error("TDoc 清单解压后超过读取大小限制。");
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer);
+  await workbook.xlsx.load(Uint8Array.from(buffer).buffer);
   const prefix = group.replace(/^SA/, "S").replace(/^CT/, "C");
   const tdocPattern = new RegExp(`^${escapePattern(prefix)}-\\d{6,8}$`, "i");
   for (const sheet of workbook.worksheets) {
@@ -28,7 +38,7 @@ async function parseTdocList(buffer, source, group) {
       headerRow <= Math.min(sheet.rowCount, 20);
       headerRow++
     ) {
-      const columns = new Map();
+      const columns = new Map<string, number>();
       sheet
         .getRow(headerRow)
         .eachCell((cell, column) =>
@@ -45,15 +55,17 @@ async function parseTdocList(buffer, source, group) {
         ].every((name) => columns.has(name))
       )
         continue;
-      const documents = new Map();
+      const documents = new Map<string, TdocListEntry>();
       for (
         let rowNumber = headerRow + 1;
         rowNumber <= sheet.rowCount;
         rowNumber++
       ) {
         const row = sheet.getRow(rowNumber);
-        const at = (name) =>
-          columns.has(name) ? clean(row.getCell(columns.get(name)).text) : "";
+        const at = (name: string) => {
+          const column = columns.get(name);
+          return column === undefined ? "" : clean(row.getCell(column).text);
+        };
         const document = at("tdoc").toUpperCase();
         if (!document) continue;
         if (!tdocPattern.test(document))
@@ -99,14 +111,18 @@ async function parseTdocList(buffer, source, group) {
   );
 }
 
-async function meetingDocuments(group, meeting, { signal } = {}) {
+async function meetingDocuments(
+  group: string,
+  meeting: catalog.CatalogMeeting,
+  { signal }: { signal?: AbortSignal } = {}
+) {
   signal?.throwIfAborted();
   const warnings = [];
   const sourceErrors = [];
-  let archives = null;
+  let archives: Record<string, string> | null = null;
   let docsSource = null;
   let listSource = null;
-  let documents = null;
+  let documents: (catalog.AgendaDocument | TdocListEntry)[] | null = null;
   const requestSignal = () =>
     AbortSignal.any([
       signal || new AbortController().signal,
@@ -151,10 +167,10 @@ async function meetingDocuments(group, meeting, { signal } = {}) {
     signal?.throwIfAborted();
     sourceErrors.push({
       source: listSource || docsSource || meeting.source,
-      error: error.message,
+      error: errorMessage(error),
     });
     warnings.push(
-      `未能读取当前会议的完整 TDoc 表：${error.message} 已退回官方议程清单，下载范围尚未确认。`
+      `未能读取当前会议的完整 TDoc 表：${errorMessage(error)} 已退回官方议程清单，下载范围尚未确认。`
     );
   }
 
@@ -166,7 +182,10 @@ async function meetingDocuments(group, meeting, { signal } = {}) {
       ...new Map(
         documents
           .filter((d) => d.agenda)
-          .map((d) => [d.agenda, { value: d.agenda, title: d.agendaTitle }])
+          .map((d) => [
+            d.agenda,
+            { value: d.agenda, title: "agendaTitle" in d ? d.agendaTitle : "" },
+          ])
       ).values(),
     ];
     fetchedAt = new Date().toISOString();
@@ -181,10 +200,12 @@ async function meetingDocuments(group, meeting, { signal } = {}) {
       });
     } catch (error) {
       signal?.throwIfAborted();
-      sourceErrors.push({ source: meeting.source, error: error.message });
+      sourceErrors.push({ source: meeting.source, error: errorMessage(error) });
       fallback = {
+        items: [],
+        documents: [],
         source: meeting.source,
-        warning: `官方议程也无法读取：${error.message}`,
+        warning: `官方议程也无法读取：${errorMessage(error)}`,
         fetchedAt: new Date().toISOString(),
       };
     }
@@ -231,4 +252,4 @@ async function meetingDocuments(group, meeting, { signal } = {}) {
   };
 }
 
-module.exports = { parseTdocList, meetingDocuments };
+export { parseTdocList, meetingDocuments };

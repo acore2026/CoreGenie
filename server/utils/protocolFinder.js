@@ -16,7 +16,7 @@ const {
   getActiveSources,
   listFromSource,
   getMirrorConfig,
-} = require("./threeGppSources");
+} = require("./threeGppSources.ts");
 
 const USER_AGENT = "Mozilla/5.0 AnythingLLM-Agent/1.0";
 
