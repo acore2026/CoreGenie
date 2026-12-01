@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../agent-skills/registry", () => ({
+jest.mock("../../agent-skills/registry.ts", () => ({
   allowedToolIds: jest.fn((skill) =>
     String(skill?.allowedTools || "")
       .split(/\s+/)
@@ -11,7 +11,7 @@ jest.mock("../../agent-skills/registry", () => ({
 
 const {
   resolveActivatedSkillSnapshot,
-} = require("../../agent-skills/registry");
+} = require("../../agent-skills/registry.ts");
 const {
   activatedSkillSnapshot,
   activatedSkillsPrompt,

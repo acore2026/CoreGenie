@@ -11,7 +11,7 @@ const { toLangChainTool } = require("../../../tools/descriptor");
 const { activatedSkillSnapshot } = require("../../activatedSkills");
 const {
   allowedToolIds: skillAllowedToolIds,
-} = require("../../../agent-skills/registry");
+} = require("../../../agent-skills/registry.ts");
 const { contentText, userContent } = require("../../message");
 const { childRunnableConfig } = require("../../observability");
 const { parseJsonObject } = require("../evidenceResearch");

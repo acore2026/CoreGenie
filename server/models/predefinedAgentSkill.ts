@@ -16,7 +16,7 @@ import {
   saveGlobalRevision,
   skillMarkdown,
   workspaceSkillNameExists,
-} from "../agent-skills/package.js";
+} from "../agent-skills/package.ts";
 export interface SkillPackageInput {
   skillMd: string;
   provenance?: Record<string, unknown> | null;
@@ -172,7 +172,7 @@ const PredefinedAgentSkill = {
       });
       return (
         await Promise.all(records.map((item) => hydrate(item, { editor })))
-      ).filter(Boolean);
+      ).filter((row) => row !== null);
     } catch (error) {
       console.error(errorMessage(error));
       return [];
@@ -215,7 +215,7 @@ const PredefinedAgentSkill = {
           )
         )
       );
-      return values.filter(Boolean);
+      return values.filter((row) => row !== null);
     } catch (error) {
       console.error(errorMessage(error));
       return [];
@@ -229,7 +229,8 @@ const PredefinedAgentSkill = {
     let record;
     try {
       const parsed = parseSkillMarkdown(input.skillMd);
-      if (!parsed.valid) return { skill: null, error: parsed.errors.join(" ") };
+      if (!parsed.valid || !parsed.manifest)
+        return { skill: null, error: parsed.errors.join(" ") };
       if (await workspaceSkillNameExists(parsed.manifest.name))
         return {
           skill: null,
@@ -279,7 +280,8 @@ const PredefinedAgentSkill = {
       const current = await this.get(id);
       if (!current) return { skill: null, error: "Skill not found." };
       const parsed = parseSkillMarkdown(input.skillMd);
-      if (!parsed.valid) return { skill: null, error: parsed.errors.join(" ") };
+      if (!parsed.valid || !parsed.manifest)
+        return { skill: null, error: parsed.errors.join(" ") };
       if (
         parsed.manifest.name !== current.name &&
         (await workspaceSkillNameExists(parsed.manifest.name))

@@ -1,12 +1,24 @@
-const crypto = require("crypto");
-const fs = require("fs/promises");
-const path = require("path");
-const YAML = require("yaml");
-const {
-  workspaceFilesystemRoot,
-} = require("../utils/workspaceAgentInstructions.ts");
-
-const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { workspaceFilesystemRoot } from "../utils/workspaceAgentInstructions.ts";
+import { serverRoot } from "../utils/paths.mts";
+import { errorMessage } from "../utils/errors/message.ts";
+import { parseSkillMarkdown, SKILL_NAME_PATTERN } from "./manifest.ts";
+export { skillMarkdown } from "./manifest.ts";
+import type { SkillPackageInput } from "../models/predefinedAgentSkill.ts";
+export interface PackageFile {
+  path: string;
+  size: number;
+  text: boolean;
+  sha256: string;
+}
+type LoadOptions = { directoryName?: string; expectedSha256?: string };
+function fileErrorCode(error: unknown) {
+  return error && typeof error === "object" && "code" in error
+    ? error.code
+    : undefined;
+}
 const MAX_TEXT_FILE_BYTES = 1024 * 1024;
 const MAX_BINARY_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_PACKAGE_BYTES = 100 * 1024 * 1024;
@@ -14,14 +26,14 @@ const MAX_PACKAGE_FILES = 1000;
 const MAX_RESOURCE_READ_BYTES = 128 * 1024;
 
 function storageRoot() {
-  return process.env.STORAGE_DIR || path.resolve(__dirname, "../storage");
+  return process.env.STORAGE_DIR || path.resolve(serverRoot, "storage");
 }
 
 function globalSkillsRoot() {
   return path.join(storageRoot(), "agent-skills", "global");
 }
 
-function globalRevisionRoot(skillId, sha256) {
+function globalRevisionRoot(skillId: number, sha256: string) {
   return path.join(
     globalSkillsRoot(),
     String(Number(skillId)),
@@ -30,132 +42,16 @@ function globalRevisionRoot(skillId, sha256) {
   );
 }
 
-function workspaceSkillsRoot(workspaceId) {
+function workspaceSkillsRoot(workspaceId: number) {
   const root = workspaceFilesystemRoot(workspaceId);
   if (!root) throw new Error("A valid workspace is required.");
   return path.join(root, ".agent", "skills");
 }
 
-function skillMarkdown({ name, description, body, manifest = {} }) {
-  const frontmatter = {
-    name,
-    description,
-    ...(manifest.license ? { license: manifest.license } : {}),
-    ...(manifest.compatibility
-      ? { compatibility: manifest.compatibility }
-      : {}),
-    ...(manifest.metadata && Object.keys(manifest.metadata).length
-      ? { metadata: manifest.metadata }
-      : {}),
-    ...(manifest.allowedTools
-      ? { "allowed-tools": manifest.allowedTools }
-      : {}),
-  };
-  return `---\n${YAML.stringify(frontmatter).trimEnd()}\n---\n\n${String(
-    body || ""
-  ).trim()}\n`;
-}
-
-function parseSkillMarkdown(source, { directoryName = null } = {}) {
-  const text = String(source || "").replace(/\r\n/g, "\n");
-  const match = text.match(/^---\n([\s\S]*?)\n---(?:\n|$)([\s\S]*)$/);
-  const errors = [];
-  const warnings = [];
-  if (!match)
-    return {
-      valid: false,
-      errors: ["SKILL.md must begin with YAML frontmatter."],
-      warnings,
-      manifest: null,
-      body: "",
-      source: text,
-    };
-
-  let manifest;
-  try {
-    manifest = YAML.parse(match[1]);
-  } catch (error) {
-    return {
-      valid: false,
-      errors: [`Invalid YAML frontmatter: ${error.message}`],
-      warnings,
-      manifest: null,
-      body: match[2],
-      source: text,
-    };
-  }
-  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
-    errors.push("YAML frontmatter must be a mapping.");
-    manifest = {};
-  }
-
-  const name = typeof manifest.name === "string" ? manifest.name.trim() : "";
-  const description =
-    typeof manifest.description === "string" ? manifest.description.trim() : "";
-  if (!name) errors.push("name is required.");
-  else if (name.length > 64 || !SKILL_NAME_PATTERN.test(name))
-    errors.push(
-      "name must be 1-64 lowercase letters, numbers, or single hyphens."
-    );
-  if (directoryName && name && directoryName !== name)
-    errors.push(`name must match its directory (${directoryName}).`);
-  if (!description) errors.push("description is required.");
-  else if (description.length > 1024)
-    errors.push("description must not exceed 1024 characters.");
-  if (
-    manifest.compatibility != null &&
-    (typeof manifest.compatibility !== "string" ||
-      manifest.compatibility.length > 500)
-  )
-    errors.push("compatibility must be a string of at most 500 characters.");
-  if (manifest.license != null && typeof manifest.license !== "string")
-    errors.push("license must be a string.");
-  if (
-    manifest["allowed-tools"] != null &&
-    typeof manifest["allowed-tools"] !== "string"
-  )
-    errors.push("allowed-tools must be a space-separated string.");
-  if (manifest.metadata != null) {
-    if (
-      typeof manifest.metadata !== "object" ||
-      Array.isArray(manifest.metadata)
-    ) {
-      errors.push("metadata must be a string-to-string mapping.");
-    } else if (
-      Object.values(manifest.metadata).some(
-        (value) => typeof value !== "string"
-      )
-    ) {
-      errors.push("Every metadata value must be a string.");
-    }
-  }
-
-  const body = match[2].trim();
-  const lines = body ? body.split("\n").length : 0;
-  if (lines > 500)
-    warnings.push(
-      `SKILL.md body has ${lines} lines; the specification recommends fewer than 500.`
-    );
-
-  return {
-    valid: errors.length === 0,
-    errors,
-    warnings,
-    manifest: {
-      ...manifest,
-      name,
-      description,
-      license: manifest.license || null,
-      compatibility: manifest.compatibility || null,
-      metadata: manifest.metadata || {},
-      allowedTools: manifest["allowed-tools"] || "",
-    },
-    body,
-    source: text,
-  };
-}
-
-function normalizePackagePath(value, { allowSkillManifest = false } = {}) {
+function normalizePackagePath(
+  value: unknown,
+  { allowSkillManifest = false } = {}
+) {
   const raw = String(value || "")
     .replace(/\\/g, "/")
     .trim();
@@ -169,6 +65,7 @@ function normalizePackagePath(value, { allowSkillManifest = false } = {}) {
   const normalized = path.posix.normalize(raw);
   if (
     normalized === "." ||
+    normalized === ".." ||
     (!allowSkillManifest && normalized === "SKILL.md") ||
     normalized.startsWith("../") ||
     normalized.includes("/../")
@@ -177,18 +74,18 @@ function normalizePackagePath(value, { allowSkillManifest = false } = {}) {
   return normalized;
 }
 
-function isProbablyText(buffer) {
+function isProbablyText(buffer: Buffer) {
   if (!buffer.length) return true;
   if (buffer.includes(0)) return false;
   const decoded = buffer.toString("utf8");
   return (decoded.match(/\uFFFD/g) || []).length / decoded.length < 0.01;
 }
 
-async function walkPackage(root, { includePythonCaches = false } = {}) {
-  const files = [];
+async function walkPackage(root: string, { includePythonCaches = false } = {}) {
+  const files: PackageFile[] = [];
   const caseInsensitivePaths = new Set();
   let totalBytes = 0;
-  async function walk(directory, prefix = "") {
+  async function walk(directory: string, prefix = "") {
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
       // Interpreter caches are not Skill resources or revision inputs.
       if (
@@ -236,7 +133,10 @@ async function walkPackage(root, { includePythonCaches = false } = {}) {
   return files;
 }
 
-async function packageHash(root, fileManifest = null) {
+async function packageHash(
+  root: string,
+  fileManifest: PackageFile[] | null = null
+) {
   const files = fileManifest || (await walkPackage(root));
   const hash = crypto.createHash("sha256");
   for (const file of files) {
@@ -245,10 +145,14 @@ async function packageHash(root, fileManifest = null) {
   return hash.digest("hex");
 }
 
-async function loadPackage(root, options = {}) {
+async function loadPackage(root: string, options: LoadOptions = {}) {
   const skillPath = path.join(root, "SKILL.md");
   const source = await fs.readFile(skillPath, "utf8");
   const parsed = parseSkillMarkdown(source, options);
+  const manifest = parsed.manifest ?? {
+    name: options.directoryName || "",
+    description: "",
+  };
   const files = await walkPackage(root);
   let sha256 = await packageHash(root, files);
   if (options.expectedSha256 && sha256 !== options.expectedSha256) {
@@ -261,15 +165,18 @@ async function loadPackage(root, options = {}) {
       throw new Error("Skill revision is missing or has been modified.");
     sha256 = legacyHash;
   }
-  return { ...parsed, root, files, sha256 };
+  return { ...parsed, manifest, root, files, sha256 };
 }
 
-async function packageForEditor(root, options = {}) {
+async function packageForEditor(root: string, options: LoadOptions = {}) {
   const pkg = await loadPackage(root, options);
   const files = [];
   for (const item of pkg.files) {
     if (item.path === "SKILL.md") continue;
-    const value = { ...item, content: null, encoding: null };
+    const value: PackageFile & {
+      content: string | null;
+      encoding: "utf8" | null;
+    } = { ...item, content: null, encoding: null };
     if (item.text) {
       value.content = await fs.readFile(path.join(root, item.path), "utf8");
       value.encoding = "utf8";
@@ -279,7 +186,11 @@ async function packageForEditor(root, options = {}) {
   return { ...pkg, files };
 }
 
-async function applyPackageInput(stage, input, baseRoot = null) {
+async function applyPackageInput(
+  stage: string,
+  input: SkillPackageInput,
+  baseRoot: string | null = null
+) {
   if (baseRoot) await fs.cp(baseRoot, stage, { recursive: true, force: true });
   else await fs.mkdir(stage, { recursive: true });
 
@@ -305,20 +216,28 @@ async function applyPackageInput(stage, input, baseRoot = null) {
 }
 
 /** @param {string | null} baseRoot */
-async function saveGlobalRevision(skillId, input, baseRoot = null) {
+async function saveGlobalRevision(
+  skillId: number,
+  input: SkillPackageInput,
+  baseRoot: string | null = null
+) {
   const root = globalSkillsRoot();
   const stagingRoot = path.join(root, ".staging");
   await fs.mkdir(stagingRoot, { recursive: true });
   const stage = await fs.mkdtemp(path.join(stagingRoot, `${skillId}-`));
   try {
     const pkg = await applyPackageInput(stage, input, baseRoot);
-    if (!pkg.valid) throw new Error(pkg.errors.join(" "));
+    if (!pkg.valid || !pkg.manifest) throw new Error(pkg.errors.join(" "));
     const destination = globalRevisionRoot(skillId, pkg.sha256);
     await fs.mkdir(path.dirname(destination), { recursive: true });
     try {
       await fs.rename(stage, destination);
     } catch (error) {
-      if (error.code !== "EEXIST" && error.code !== "ENOTEMPTY") throw error;
+      if (
+        fileErrorCode(error) !== "EEXIST" &&
+        fileErrorCode(error) !== "ENOTEMPTY"
+      )
+        throw error;
       await fs.rm(stage, { recursive: true, force: true });
     }
     return { ...pkg, root: destination };
@@ -328,9 +247,14 @@ async function saveGlobalRevision(skillId, input, baseRoot = null) {
   }
 }
 
-async function saveWorkspacePackage(workspaceId, input, previousName = null) {
+async function saveWorkspacePackage(
+  workspaceId: number,
+  input: SkillPackageInput,
+  previousName: string | null = null
+) {
   const parsed = parseSkillMarkdown(input.skillMd);
-  if (!parsed.valid) throw new Error(parsed.errors.join(" "));
+  if (!parsed.valid || !parsed.manifest)
+    throw new Error(parsed.errors.join(" "));
   if (previousName != null && !SKILL_NAME_PATTERN.test(String(previousName)))
     throw new Error("Invalid previous workspace skill name.");
   const root = workspaceSkillsRoot(workspaceId);
@@ -361,7 +285,7 @@ async function saveWorkspacePackage(workspaceId, input, previousName = null) {
       },
       baseExists ? baseRoot : null
     );
-    if (!pkg.valid) throw new Error(pkg.errors.join(" "));
+    if (!pkg.valid || !pkg.manifest) throw new Error(pkg.errors.join(" "));
     backup = `${destination}.replaced-${crypto.randomUUID()}`;
     const destinationExists = await fs
       .lstat(destination)
@@ -393,7 +317,7 @@ async function saveWorkspacePackage(workspaceId, input, previousName = null) {
   }
 }
 
-async function workspaceSkillNameExists(name) {
+async function workspaceSkillNameExists(name: unknown) {
   const normalized = String(name || "");
   if (!SKILL_NAME_PATTERN.test(normalized)) return false;
   const workspacesRoot = path.join(
@@ -405,7 +329,7 @@ async function workspaceSkillNameExists(name) {
   try {
     entries = await fs.readdir(workspacesRoot, { withFileTypes: true });
   } catch (error) {
-    if (error.code === "ENOENT") return false;
+    if (fileErrorCode(error) === "ENOENT") return false;
     throw error;
   }
   for (const entry of entries) {
@@ -426,7 +350,7 @@ async function workspaceSkillNameExists(name) {
   return false;
 }
 
-async function listWorkspacePackages(workspaceId) {
+async function listWorkspacePackages(workspaceId: number) {
   const root = workspaceSkillsRoot(workspaceId);
   await fs.mkdir(root, { recursive: true });
   const packages = [];
@@ -440,7 +364,7 @@ async function listWorkspacePackages(workspaceId) {
     } catch (error) {
       packages.push({
         valid: false,
-        errors: [error.message],
+        errors: [errorMessage(error)],
         warnings: [],
         manifest: { name: entry.name, description: "" },
         body: "",
@@ -457,7 +381,7 @@ async function listWorkspacePackages(workspaceId) {
   );
 }
 
-async function resolveWorkspacePackage(workspaceId, name) {
+async function resolveWorkspacePackage(workspaceId: number, name: unknown) {
   const normalized = String(name || "");
   if (!SKILL_NAME_PATTERN.test(normalized)) return null;
   const root = path.join(workspaceSkillsRoot(workspaceId), normalized);
@@ -468,7 +392,11 @@ async function resolveWorkspacePackage(workspaceId, name) {
   }
 }
 
-async function readPackageResource(root, resourcePath, offset = 0) {
+async function readPackageResource(
+  root: string,
+  resourcePath: string,
+  offset = 0
+) {
   const relative = normalizePackagePath(resourcePath, {
     allowSkillManifest: true,
   });
@@ -506,7 +434,11 @@ async function readPackageResource(root, resourcePath, offset = 0) {
   }
 }
 
-function personalRevisionRoot(ownerId, skillId, revision) {
+function personalRevisionRoot(
+  ownerId: number,
+  skillId: number,
+  revision: string
+) {
   if (
     ![ownerId, skillId].every((id) => Number.isSafeInteger(id) && id > 0) ||
     !/^[a-f0-9]{64}$/.test(String(revision))
@@ -523,7 +455,12 @@ function personalRevisionRoot(ownerId, skillId, revision) {
 }
 
 /** @param {string | null} baseRoot */
-async function savePersonalRevision(ownerId, skillId, input, baseRoot = null) {
+async function savePersonalRevision(
+  ownerId: number,
+  skillId: number,
+  input: SkillPackageInput,
+  baseRoot: string | null = null
+) {
   // Validate IDs before creating anything on disk.
   personalRevisionRoot(ownerId, skillId, "0".repeat(64));
   const stagingRoot = path.join(globalSkillsRoot(), ".personal", ".staging");
@@ -531,13 +468,14 @@ async function savePersonalRevision(ownerId, skillId, input, baseRoot = null) {
   const stage = await fs.mkdtemp(path.join(stagingRoot, "skill-"));
   try {
     const pkg = await applyPackageInput(stage, input, baseRoot);
-    if (!pkg.valid) throw new Error(pkg.errors.join(" "));
+    if (!pkg.valid || !pkg.manifest) throw new Error(pkg.errors.join(" "));
     const destination = personalRevisionRoot(ownerId, skillId, pkg.sha256);
     await fs.mkdir(path.dirname(destination), { recursive: true });
     try {
       await fs.rename(stage, destination);
     } catch (error) {
-      if (!["EEXIST", "ENOTEMPTY"].includes(error.code)) throw error;
+      if (!["EEXIST", "ENOTEMPTY"].includes(String(fileErrorCode(error))))
+        throw error;
       await fs.rm(stage, { recursive: true, force: true });
     }
     return { ...pkg, root: destination };
@@ -547,7 +485,7 @@ async function savePersonalRevision(ownerId, skillId, input, baseRoot = null) {
   }
 }
 
-module.exports = {
+export {
   personalRevisionRoot,
   savePersonalRevision,
   MAX_BINARY_FILE_BYTES,
@@ -567,7 +505,6 @@ module.exports = {
   resolveWorkspacePackage,
   saveGlobalRevision,
   saveWorkspacePackage,
-  skillMarkdown,
   workspaceSkillNameExists,
   workspaceSkillsRoot,
 };

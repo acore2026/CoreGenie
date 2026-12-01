@@ -11,7 +11,7 @@ const { AgentToolContext } = require("../tools/context");
 const { getCheckpointer } = require("./checkpointer");
 const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
 const { reasoningOnlyFallbackMiddleware } = require("./modelMiddleware");
-const { skillCatalogPrompt } = require("../agent-skills/registry");
+const { skillCatalogPrompt } = require("../agent-skills/registry.ts");
 const { executionLimitsDisabled } = require("./executionLimits");
 
 async function buildAgentGraph({

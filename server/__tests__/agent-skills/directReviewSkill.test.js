@@ -1,6 +1,6 @@
 /* eslint-env jest, node */
 const path = require("path");
-const { loadPackage } = require("../../agent-skills/package");
+const { loadPackage } = require("../../agent-skills/package.ts");
 
 describe("3gpp-review-direct repository Skill", () => {
   it("keeps the continuous mode without a duplicate extraction helper", async () => {

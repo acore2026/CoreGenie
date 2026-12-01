@@ -10,7 +10,7 @@ const {
   availableSkills,
   resolveAvailableSkill,
   resolveActivatedSkillSnapshot,
-} = require("../../agent-skills/registry");
+} = require("../../agent-skills/registry.ts");
 
 describe("pinned global Skill revisions", () => {
   const previous = {

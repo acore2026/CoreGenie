@@ -1,18 +1,18 @@
 /* eslint-env jest, node */
-jest.mock("../../agent-skills/registry", () => ({
+jest.mock("../../agent-skills/registry.ts", () => ({
   allowedToolIds: jest.fn((skill) => skill.allowedToolIds || []),
   resolveActivatedSkillSnapshot: jest.fn(),
   resolveAvailableSkill: jest.fn(),
 }));
-jest.mock("../../agent-skills/package", () => ({
+jest.mock("../../agent-skills/package.ts", () => ({
   readPackageResource: jest.fn(),
 }));
 
 const {
   resolveActivatedSkillSnapshot,
   resolveAvailableSkill,
-} = require("../../agent-skills/registry");
-const { readPackageResource } = require("../../agent-skills/package");
+} = require("../../agent-skills/registry.ts");
+const { readPackageResource } = require("../../agent-skills/package.ts");
 const {
   activateSkill,
   readSkillResource,

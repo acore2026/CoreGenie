@@ -5,8 +5,8 @@ const {
   allowedToolIds,
   resolveActivatedSkillSnapshot,
   resolveAvailableSkill,
-} = require("../agent-skills/registry");
-const { readPackageResource } = require("../agent-skills/package");
+} = require("../agent-skills/registry.ts");
+const { readPackageResource } = require("../agent-skills/package.ts");
 
 async function currentSkill(name, context) {
   const active = context.activatedSkill?.(name);

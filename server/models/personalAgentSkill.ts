@@ -7,7 +7,7 @@ import {
   loadPackage,
   personalRevisionRoot,
   savePersonalRevision,
-} from "../agent-skills/package.js";
+} from "../agent-skills/package.ts";
 
 function fail(status: number, message: string): never {
   throw Object.assign(new Error(message), { status });
@@ -154,7 +154,7 @@ const PersonalAgentSkill = {
     if (input.isShared !== undefined && typeof input.isShared !== "boolean")
       fail(400, "共享开关必须为布尔值。");
     const parsed = parseSkillMarkdown(input.skillMd);
-    if (!parsed.valid) fail(400, parsed.errors.join(" "));
+    if (!parsed.valid || !parsed.manifest) fail(400, parsed.errors.join(" "));
     try {
       if (!previous) {
         // Keep new rows invisible until their immutable package exists. A

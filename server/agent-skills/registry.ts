@@ -1,7 +1,39 @@
-const { PredefinedAgentSkill } = require("../models/predefinedAgentSkill.ts");
-const { listWorkspacePackages, resolveWorkspacePackage } = require("./package");
-
-function descriptor(skill, scope) {
+import { PredefinedAgentSkill } from "../models/predefinedAgentSkill.ts";
+import {
+  listWorkspacePackages,
+  resolveWorkspacePackage,
+  type PackageFile,
+} from "./package.ts";
+import type { SkillManifest } from "./manifest.ts";
+type Scope = "global" | "personal" | "workspace";
+interface Skill {
+  id?: number;
+  manifest: SkillManifest;
+  sha256?: string | null;
+  revision?: string;
+  valid: boolean;
+  warnings?: string[];
+  errors?: string[];
+  files?: PackageFile[];
+  body?: string;
+  instructions?: string;
+  source?: string;
+  skillMd?: string;
+  root: string;
+}
+type Agent = {
+  skillIds?: number[];
+  pinnedSkills?: { id: number; name: string; revision: string }[];
+};
+type Workspace = { id: number } | null;
+type Descriptor = ReturnType<typeof descriptor>;
+type Snapshot = {
+  id?: number | null;
+  name: string;
+  scope: string;
+  revision?: string | null;
+};
+function descriptor(skill: Skill, scope: Scope) {
   return {
     id: ["global", "personal"].includes(scope) ? Number(skill.id) : null,
     key: `${scope}:${skill.manifest.name}`,
@@ -23,7 +55,13 @@ function descriptor(skill, scope) {
   };
 }
 
-function personalDescriptor(skill, name = `personal-${skill.id}`) {
+function personalDescriptor(
+  skill: Skill & {
+    ownerId: number;
+    owner?: { username: string | null } | null;
+  },
+  name = `personal-${skill.id}`
+) {
   const value = descriptor(skill, "personal");
   return {
     ...value,
@@ -35,9 +73,12 @@ function personalDescriptor(skill, name = `personal-${skill.id}`) {
 }
 
 async function availableSkills(
-  agent,
-  workspace,
-  { includeInvalid = false, userId = null } = {}
+  agent: Agent,
+  workspace: Workspace,
+  {
+    includeInvalid = false,
+    userId = null,
+  }: { includeInvalid?: boolean; userId?: number | null } = {}
 ) {
   const globalSkills = await assignedSkills(agent);
   const globals = globalSkills.map((skill) => descriptor(skill, "global"));
@@ -58,7 +99,8 @@ async function availableSkills(
   });
   const values = [...globals, ...workspaceSkills];
   if (userId) {
-    const { PersonalAgentSkill } = require("../models/personalAgentSkill.ts");
+    const { PersonalAgentSkill } =
+      await import("../models/personalAgentSkill.ts");
     const used = new Set(values.map((skill) => skill.name));
     for (const skill of await PersonalAgentSkill.available(userId)) {
       const base = `personal-${skill.id}`;
@@ -71,7 +113,12 @@ async function availableSkills(
   return includeInvalid ? values : values.filter((skill) => skill.valid);
 }
 
-async function resolveAvailableSkill(agent, workspace, name, userId = null) {
+async function resolveAvailableSkill(
+  agent: Agent,
+  workspace: Workspace,
+  name: string,
+  userId: number | null = null
+) {
   const normalized = String(name || "").trim();
   if (userId && normalized.startsWith("personal-")) {
     const personal = (await availableSkills(agent, workspace, { userId })).find(
@@ -93,17 +140,19 @@ async function resolveAvailableSkill(agent, workspace, name, userId = null) {
 }
 
 async function resolveActivatedSkillSnapshot(
-  snapshot,
-  workspace,
-  userId = null
+  snapshot: Snapshot,
+  workspace: Workspace,
+  userId: number | null = null
 ) {
   if (!snapshot?.name || !snapshot?.scope) return null;
   if (snapshot.scope === "personal") {
-    const { PersonalAgentSkill } = require("../models/personalAgentSkill.ts");
+    if (!snapshot.id || !userId) return null;
+    const { PersonalAgentSkill } =
+      await import("../models/personalAgentSkill.ts");
     const skill = await PersonalAgentSkill.resolve(
       snapshot.id,
       userId,
-      snapshot.revision
+      snapshot.revision ?? undefined
     );
     return skill ? personalDescriptor(skill, snapshot.name) : null;
   }
@@ -123,14 +172,14 @@ async function resolveActivatedSkillSnapshot(
   return skill?.valid ? descriptor(skill, "workspace") : null;
 }
 
-async function assignedSkills(agent) {
+async function assignedSkills(agent: Agent) {
   if (!agent?.pinnedSkills)
     return PredefinedAgentSkill.whereIds(agent?.skillIds || []);
   return Promise.all(
     agent.pinnedSkills.map(async (snapshot) => {
       const skill = await PredefinedAgentSkill.getRevision(
         snapshot.id,
-        snapshot.revision
+        snapshot.revision ?? undefined
       );
       if (!skill)
         throw new Error(`Skill revision unavailable: ${snapshot.name}`);
@@ -139,7 +188,7 @@ async function assignedSkills(agent) {
   );
 }
 
-function allowedToolIds(skill) {
+function allowedToolIds(skill: { allowedTools?: string }) {
   return [
     ...new Set(
       String(skill?.allowedTools || "")
@@ -150,13 +199,17 @@ function allowedToolIds(skill) {
   ];
 }
 
-function canonicalSkillToolId(toolId) {
+function canonicalSkillToolId(toolId: string) {
   return toolId === "rag.search" || toolId === "rag_search"
     ? "knowledge.search"
     : toolId;
 }
 
-function visibleSkillText(text, skill, visible = null) {
+function visibleSkillText(
+  text: string,
+  skill: { allowedTools?: string },
+  visible: Set<string> | null = null
+) {
   let content = String(text || "");
   for (const declaredToolId of allowedToolIds(skill)) {
     const canonical = canonicalSkillToolId(declaredToolId);
@@ -175,10 +228,18 @@ function visibleSkillText(text, skill, visible = null) {
  * @param {{visibleToolIds?:string[]|null;enforceAllowedTools?:boolean;userId?:number|null}} options
  */
 async function skillCatalogPrompt(
-  agent,
-  workspace,
-  providedSkills = null,
-  { visibleToolIds = null, enforceAllowedTools = false, userId = null } = {}
+  agent: Agent,
+  workspace: Workspace,
+  providedSkills: Descriptor[] | null = null,
+  {
+    visibleToolIds = null,
+    enforceAllowedTools = false,
+    userId = null,
+  }: {
+    visibleToolIds?: string[] | null;
+    enforceAllowedTools?: boolean;
+    userId?: number | null;
+  } = {}
 ) {
   const skills =
     providedSkills || (await availableSkills(agent, workspace, { userId }));
@@ -198,7 +259,7 @@ async function skillCatalogPrompt(
   return `<available_agent_skills>\n${catalog}\n</available_agent_skills>\nThese descriptions are only for pre-planning selection. When a Skill is relevant, call activate_skill before create_plan. Activation loads its complete instructions and file list. Never put Skill activation in a plan task.`;
 }
 
-module.exports = {
+export {
   allowedToolIds,
   availableSkills,
   descriptor,

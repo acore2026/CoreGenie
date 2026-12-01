@@ -1,6 +1,6 @@
 /* eslint-env jest, node */
 const path = require("path");
-const { loadPackage } = require("../../agent-skills/package");
+const { loadPackage } = require("../../agent-skills/package.ts");
 
 describe("3gpp-position-evolution repository Skill", () => {
   it("is a valid, self-contained package with deterministic helpers", async () => {

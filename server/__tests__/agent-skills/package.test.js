@@ -9,7 +9,7 @@ const {
   saveWorkspacePackage,
   workspaceSkillNameExists,
   loadPackage,
-} = require("../../agent-skills/package");
+} = require("../../agent-skills/package.ts");
 
 describe("Agent Skills packages", () => {
   let storageRoot;

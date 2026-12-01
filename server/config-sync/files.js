@@ -2,7 +2,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
 const YAML = require("yaml");
-const { loadPackage, parseSkillMarkdown } = require("../agent-skills/package");
+const { loadPackage, parseSkillMarkdown } = require("../agent-skills/package.ts");
 const { hash } = require("./engine");
 
 const KEY = /^(agents|skills|quick-tasks)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -193,7 +193,7 @@ class ConfigFiles {
       );
       await fs.writeFile(path.join(stage, "SKILL.md"), source);
       for (const [name, content] of Object.entries(value.files)) {
-        const { normalizePackagePath } = require("../agent-skills/package");
+        const { normalizePackagePath } = require("../agent-skills/package.ts");
         const destination = path.join(stage, normalizePackagePath(name));
         await fs.mkdir(path.dirname(destination), { recursive: true });
         await fs.writeFile(destination, Buffer.from(content, "base64"));

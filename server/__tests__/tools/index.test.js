@@ -4,7 +4,7 @@ const {
   toolRegistry,
   visibleToolDescriptorsForAgent,
 } = require("../../tools");
-const { skillCatalogPrompt } = require("../../agent-skills/registry");
+const { skillCatalogPrompt } = require("../../agent-skills/registry.ts");
 
 describe("Agent tool visibility", () => {
   it("registers only the canonical knowledge search name", () => {

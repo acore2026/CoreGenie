@@ -30,7 +30,7 @@ const {
   availableSkills,
   resolveAvailableSkill,
   resolveActivatedSkillSnapshot,
-} = require("../../agent-skills/registry");
+} = require("../../agent-skills/registry.ts");
 const {
   activatedSkillSnapshot,
   restoreActivatedSkills,

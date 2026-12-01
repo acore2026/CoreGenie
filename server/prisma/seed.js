@@ -31,7 +31,7 @@ async function main() {
     }
   }
 
-  await require("../agent-skills/commands").seedBuiltinCommands(prisma);
+  await require("../agent-skills/commands.ts").seedBuiltinCommands(prisma);
 
   for (const reason of feedbackReasons) {
     await prisma.agent_feedback_reasons.upsert({

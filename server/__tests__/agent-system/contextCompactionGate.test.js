@@ -30,7 +30,7 @@ jest.mock("../../agent-system/checkpointer", () => ({
 jest.mock("../../models/agentSkillWhitelist.ts", () => ({
   AgentSkillWhitelist: {},
 }));
-jest.mock("../../agent-skills/registry", () => ({
+jest.mock("../../agent-skills/registry.ts", () => ({
   skillCatalogPrompt: jest.fn(async () => ""),
 }));
 jest.mock("../../agent-system/contextCompaction", () => ({

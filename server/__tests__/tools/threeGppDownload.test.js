@@ -2,10 +2,10 @@ const fs = require("fs/promises");
 const path = require("path");
 const os = require("os");
 const AdmZip = require("adm-zip");
-jest.mock("../../agent-skills/registry", () => ({
+jest.mock("../../agent-skills/registry.ts", () => ({
   resolveAvailableSkill: jest.fn(),
 }));
-const { resolveAvailableSkill } = require("../../agent-skills/registry");
+const { resolveAvailableSkill } = require("../../agent-skills/registry.ts");
 const filesystem = require("../../services/workspaceFiles/manager.ts").filesystem;
 const sandbox = require("../../services/sandbox/index.ts").sandbox;
 const catalog = require("../../utils/threeGppCatalog.ts");

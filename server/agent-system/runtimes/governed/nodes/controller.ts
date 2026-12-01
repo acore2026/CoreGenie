@@ -17,7 +17,7 @@ const {
   allowedToolIds: skillAllowedToolIds,
   availableSkills,
   skillCatalogPrompt,
-} = require("../../../../agent-skills/registry");
+} = require("../../../../agent-skills/registry.ts");
 const {
   childRunnableConfig,
   withAgentStepTrace,

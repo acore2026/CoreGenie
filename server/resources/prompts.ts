@@ -1,7 +1,7 @@
 import type { resolveAgent } from "./agents.ts";
 type Agent = NonNullable<Awaited<ReturnType<typeof resolveAgent>>>;
 import { composeSystemPrompt } from "../utils/systemPrompt.ts";
-import { skillCatalogPrompt } from "../agent-skills/registry.js";
+import { skillCatalogPrompt } from "../agent-skills/registry.ts";
 
 async function composeAgentPrompt({
   agent,

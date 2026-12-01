@@ -1,4 +1,4 @@
-const { resolveActivatedSkillSnapshot } = require("../agent-skills/registry");
+const { resolveActivatedSkillSnapshot } = require("../agent-skills/registry.ts");
 const { runtimeInstructions } = require("../tools/skills");
 
 function activatedSkillSnapshot(skill = {}) {

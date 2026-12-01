@@ -209,7 +209,7 @@ describe("single-source repository seeds", () => {
     const {
       PredefinedAgentSkill,
     } = require("../../models/predefinedAgentSkill.ts");
-    const { globalRevisionRoot } = require("../../agent-skills/package");
+    const { globalRevisionRoot } = require("../../agent-skills/package.ts");
     const record = await mockPrisma.predefined_agent_skills.findFirst({
       where: { name: "3gpp-review" },
     });

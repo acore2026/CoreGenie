@@ -6,7 +6,7 @@ const { skillSource } = require("./files");
 const {
   parseSkillMarkdown,
   saveGlobalRevision,
-} = require("../agent-skills/package");
+} = require("../agent-skills/package.ts");
 
 const AGENT_FIELDS = [
   "name",
@@ -355,7 +355,7 @@ class ConfigDatabase {
     });
     if (collision) throw new Error(`Skill 名称重复：${parsed.manifest.name}`);
     if (
-      await require("../agent-skills/package").workspaceSkillNameExists(
+      await require("../agent-skills/package.ts").workspaceSkillNameExists(
         parsed.manifest.name
       )
     )

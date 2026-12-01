@@ -1,10 +1,18 @@
-const fs = require("node:fs/promises");
-const path = require("node:path");
-
+import fs from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod";
+import type { PrismaClient } from "@prisma/client";
+import { serverRoot } from "../utils/paths.mts";
+const nonempty = z.string().refine((text) => Boolean(text.trim()));
+const commandSchema = z.object({
+  command: z.string().regex(/^\/[a-z0-9][a-z0-9_-]*$/),
+  prompt: nonempty,
+  description: nonempty,
+});
 const COMMAND_SEED_SETTING = "builtin_commands_seed_v1";
-const COMMAND_ROOT = path.resolve(__dirname, "../../agent-config/commands");
+const COMMAND_ROOT = path.resolve(serverRoot, "../agent-config/commands");
 
-async function seedBuiltinCommands(prisma) {
+async function seedBuiltinCommands(prisma: PrismaClient) {
   if (
     (
       await prisma.system_settings.findUnique({
@@ -17,21 +25,15 @@ async function seedBuiltinCommands(prisma) {
     .filter((name) => name.endsWith(".json"))
     .sort();
   if (!names.length) throw new Error("Bundled commands are missing.");
-  const definitions = [];
+  const definitions: z.infer<typeof commandSchema>[] = [];
   const seen = new Set();
   for (const name of names) {
-    const data = JSON.parse(
-      await fs.readFile(path.join(COMMAND_ROOT, name), "utf8")
+    const parsed = commandSchema.safeParse(
+      JSON.parse(await fs.readFile(path.join(COMMAND_ROOT, name), "utf8"))
     );
-    if (
-      !/^\/[a-z0-9][a-z0-9_-]*$/.test(data.command) ||
-      typeof data.prompt !== "string" ||
-      !data.prompt.trim() ||
-      typeof data.description !== "string" ||
-      !data.description.trim() ||
-      seen.has(data.command)
-    )
+    if (!parsed.success || seen.has(parsed.data.command))
       throw new Error("Invalid bundled command: " + name);
+    const data = parsed.data;
     seen.add(data.command);
     definitions.push(data);
   }
@@ -51,4 +53,4 @@ async function seedBuiltinCommands(prisma) {
     });
   });
 }
-module.exports = { seedBuiltinCommands, COMMAND_SEED_SETTING };
+export { seedBuiltinCommands, COMMAND_SEED_SETTING };

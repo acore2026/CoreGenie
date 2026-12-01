@@ -21,7 +21,7 @@ async function seedRepositoryConfig() {
 
   const { ConfigFiles } = require("../config-sync/files");
   const { ConfigDatabase } = require("../config-sync/database");
-  const { parseSkillMarkdown } = require("./package");
+  const { parseSkillMarkdown } = require("./package.ts");
   const definitions = await new ConfigFiles(CONFIG_ROOT).list();
   if (!definitions["global-prompt"])
     throw new Error("Bundled global-prompt.md is missing.");

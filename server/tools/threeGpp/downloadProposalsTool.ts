@@ -2,7 +2,7 @@ const { z } = require("zod");
 const fs = require("fs/promises");
 const path = require("path");
 const { defineTool } = require("../descriptor");
-const { resolveAvailableSkill } = require("../../agent-skills/registry");
+const { resolveAvailableSkill } = require("../../agent-skills/registry.ts");
 const filesystem =
   require("../../services/workspaceFiles/manager.ts").filesystem;
 const sandbox = require("../../services/sandbox/index.ts").sandbox;

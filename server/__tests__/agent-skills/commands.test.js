@@ -2,7 +2,7 @@ const { createPgliteTestDb } = require("../helpers/pgliteTestDb");
 const {
   seedBuiltinCommands,
   COMMAND_SEED_SETTING,
-} = require("../../agent-skills/commands");
+} = require("../../agent-skills/commands.ts");
 
 describe("bundled command initialization", () => {
   let testDb;

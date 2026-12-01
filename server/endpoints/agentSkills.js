@@ -15,7 +15,7 @@ const {
   SKILL_NAME_PATTERN,
   saveWorkspacePackage,
   workspaceSkillsRoot,
-} = require("../agent-skills/package");
+} = require("../agent-skills/package.ts");
 
 function publicSkill(skill, { includeContent = false } = {}) {
   if (!skill) return null;

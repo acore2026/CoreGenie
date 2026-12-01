@@ -3,7 +3,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const { defineTool } = require("../descriptor");
 const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
-const { resolveAvailableSkill } = require("../../agent-skills/registry");
+const { resolveAvailableSkill } = require("../../agent-skills/registry.ts");
 const { workspaceFileRelativePath } = require("../../agent-system/attachments");
 const filesystem =
   require("../../services/workspaceFiles/manager.ts").filesystem;
