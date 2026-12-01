@@ -1,5 +1,5 @@
 const { v4 } = require("uuid");
-const { updateENV } = require("../../utils/helpers/updateENV");
+const { updateENV } = require("../../utils/helpers/updateENV.ts");
 const {
   reqBody,
   makeJWT,

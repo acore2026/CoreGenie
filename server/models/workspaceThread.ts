@@ -145,20 +145,22 @@ const WorkspaceThread = {
     }
   },
 
-  where: async function (
+  where: async function <
+    T extends Prisma.workspace_threadsInclude = Record<never, never>,
+  >(
     clause: Prisma.workspace_threadsWhereInput = {},
     limit: number | null = null,
     orderBy: Prisma.workspace_threadsFindManyArgs["orderBy"] | null = null,
-    include: Prisma.workspace_threadsInclude | null = null
+    include: T | null = null
   ) {
     try {
       const results = await prisma.workspace_threads.findMany({
         where: clause,
         ...(limit !== null ? { take: limit } : {}),
         ...(orderBy !== null ? { orderBy } : {}),
-        ...(include !== null ? { include } : {}),
+        include: include ?? undefined,
       });
-      return results;
+      return results as Prisma.workspace_threadsGetPayload<{ include: T }>[];
     } catch (error) {
       console.error(errorMessage(error));
       return [];

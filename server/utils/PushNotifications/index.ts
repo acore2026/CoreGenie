@@ -1,9 +1,32 @@
-const webpush = require("web-push");
-const fs = require("fs");
-const path = require("path");
-const { User } = require("../../models/user.ts");
-const { SystemSettings } = require("../../models/systemSettings.ts");
-const { safeJsonParse } = require("../http/index.ts");
+import webpush from "web-push";
+import type { PushSubscription } from "web-push";
+import { serverRoot, configuredStorageDir } from "../paths.mts";
+
+import fs from "node:fs";
+import path from "node:path";
+import { User } from "../../models/user.ts";
+import { SystemSettings } from "../../models/systemSettings.ts";
+import { safeJsonParse } from "../http/index.ts";
+
+function isSubscription(value: unknown): value is PushSubscription {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("endpoint" in value) ||
+    typeof value.endpoint !== "string" ||
+    !("keys" in value)
+  )
+    return false;
+  const keys = value.keys;
+  return (
+    !!keys &&
+    typeof keys === "object" &&
+    "auth" in keys &&
+    typeof keys.auth === "string" &&
+    "p256dh" in keys &&
+    typeof keys.p256dh === "string"
+  );
+}
 
 /**
  * For more options, see:
@@ -19,18 +42,18 @@ const { safeJsonParse } = require("../http/index.ts");
  * @property {string} image - A string containing the URL of an image to be displayed in the notification.
  */
 
-class PushNotifications {
+export class PushNotifications {
   static mailTo = "anythingllm@localhost";
   /**
    * @type {PushNotifications}
    */
-  static instance = null;
+  static instance: PushNotifications | null = null;
 
   /**
    * The VAPID keys for the push notification service.
    * @type {{publicKey: string | null, privateKey: string | null}}
    */
-  #vapidKeys = {
+  #vapidKeys: { publicKey: string | null; privateKey: string | null } = {
     publicKey: null,
     privateKey: null,
   };
@@ -39,14 +62,14 @@ class PushNotifications {
    * The subscriptions for the push notification service.
    * @type {Map<string, Object>}
    */
-  #subscriptions = new Map();
+  #subscriptions = new Map<number | "primary", PushSubscription>();
 
   constructor() {
     if (PushNotifications.instance) return PushNotifications.instance;
     PushNotifications.instance = this;
   }
 
-  #log(text, ...args) {
+  #log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[PushNotifications]\x1b[0m ${text}`, ...args);
   }
 
@@ -58,7 +81,7 @@ class PushNotifications {
           "VAPID keys not found. Make sure they are generated in the main process first."
         );
       webpush.setVapidDetails(
-        `mailto:${this.mailTo}`,
+        `mailto:${PushNotifications.mailTo}`,
         vapidKeys.publicKey,
         vapidKeys.privateKey
       );
@@ -71,8 +94,8 @@ class PushNotifications {
 
   get storagePath() {
     return process.env.NODE_ENV === "development"
-      ? path.resolve(__dirname, `../../storage`, "push-notifications")
-      : path.resolve(process.env.STORAGE_DIR, "push-notifications");
+      ? path.join(serverRoot, "storage", "push-notifications")
+      : path.resolve(configuredStorageDir(), "push-notifications");
   }
 
   get primarySubscriptionPath() {
@@ -119,7 +142,8 @@ class PushNotifications {
           user.web_push_subscription_config,
           null
         );
-        if (subscription) this.#subscriptions.set(user.id, subscription);
+        if (isSubscription(subscription))
+          this.#subscriptions.set(user.id, subscription);
       }
       this.#log(`Loaded ${this.#subscriptions.size} existing subscriptions.`);
       return;
@@ -130,7 +154,8 @@ class PushNotifications {
     const subscription = JSON.parse(
       fs.readFileSync(this.primarySubscriptionPath, "utf8")
     );
-    if (subscription) this.#subscriptions.set("primary", subscription);
+    if (isSubscription(subscription))
+      this.#subscriptions.set("primary", subscription);
     this.#log(`Loaded primary user's existing subscription.`);
   }
 
@@ -143,8 +168,11 @@ class PushNotifications {
    * @param {Object} subscription - The subscription to register.
    * @returns {Promise<PushNotifications>}
    */
-  async registerSubscription(user = null, subscription) {
-    let userId = user?.id || "primary";
+  async registerSubscription(
+    user: { id: number } | null = null,
+    subscription: PushSubscription
+  ) {
+    const userId = user?.id || "primary";
     this.#subscriptions.set(userId, subscription);
 
     // If this was a real user, write the subscription to the database
@@ -172,16 +200,20 @@ class PushNotifications {
    * @param {PushNotificationPayload} [options.payload] - The payload to send to the clients.
    * @returns {Promise<void>}
    */
-  sendNotification({ to = "primary", payload = {} } = {}) {
+  sendNotification({
+    to = "primary",
+    payload = {},
+  }: { to?: number | "primary"; payload?: Record<string, unknown> } = {}) {
     if (this.#subscriptions.size === 0)
       return this.#log(".sendNotification() - No subscriptions found");
-    if (!this.#subscriptions.has(to))
+    const subscription = this.#subscriptions.get(to);
+    if (!subscription)
       return this.#log(
         `.sendNotification() - Subscription for user ${to} not found`
       );
     this.#log(`.sendNotification() - Sending notification to user ${to}`);
     return this.pushService
-      .sendNotification(this.#subscriptions.get(to), JSON.stringify(payload))
+      ?.sendNotification(subscription, JSON.stringify(payload))
       .then((res) => {
         this.#log(
           `.sendNotification() - Delivered (status: ${res.statusCode})`
@@ -199,7 +231,7 @@ class PushNotifications {
    * @returns {Promise<void>}
    */
   static async setupPushNotificationService() {
-    const instance = PushNotifications.instance;
+    const instance = pushNotificationService;
     const existingVapidKeys = instance.existingVapidKeys;
 
     if (!existingVapidKeys.publicKey || !existingVapidKeys.privateKey) {
@@ -222,7 +254,4 @@ class PushNotifications {
   }
 }
 
-module.exports = {
-  pushNotificationService: new PushNotifications(),
-  PushNotifications,
-};
+export const pushNotificationService = new PushNotifications();

@@ -1,6 +1,26 @@
-const { resetAllVectorStores } = require("../vectorStore/resetAllVectorStores");
+import { resetAllVectorStores } from "../vectorStore/resetAllVectorStores.ts";
+import { errorMessage } from "../errors/message.ts";
+import { serverRoot } from "../paths.mts";
+import fs from "node:fs";
+import path from "node:path";
 
-const KEY_MAPPING = {
+type Validator = (
+  value: string,
+  force: boolean
+) => string | null | Promise<string | null>;
+type UpdateHook = (
+  key: string,
+  previous: string | undefined,
+  next: string
+) => Promise<unknown>;
+interface Setting {
+  envKey: string;
+  checks?: Validator[];
+  preUpdate?: UpdateHook[];
+  postUpdate?: UpdateHook[];
+}
+
+const KEY_MAPPING: Record<string, Setting> = {
   LLMProvider: {
     envKey: "LLM_PROVIDER",
     checks: [isNotEmpty, supportedLLM],
@@ -177,7 +197,7 @@ function supportedVectorDB(input = "") {
     : `Invalid VectorDB type. Must be one of ${supported.join(", ")}.`;
 }
 
-function requiresForceMode(_, forceModeEnabled = false) {
+function requiresForceMode(_value: string, forceModeEnabled = false) {
   return forceModeEnabled === true ? null : "Cannot set this setting.";
 }
 
@@ -185,10 +205,8 @@ async function validDockerizedUrl(input = "") {
   if (process.env.ANYTHING_LLM_RUNTIME !== "docker") return null;
 
   try {
-    const {
-      isPortInUse,
-      getLocalHosts,
-    } = require("./portAvailabilityChecker.ts");
+    const { isPortInUse, getLocalHosts } =
+      await import("./portAvailabilityChecker.ts");
     const localInterfaces = getLocalHosts();
     const url = new URL(input);
     const hostname = url.hostname.toLowerCase();
@@ -201,7 +219,7 @@ async function validDockerizedUrl(input = "") {
     if (isPortAvailableFromDocker)
       return "Port is not running a reachable service on loopback address from inside the container. Please use host.docker.internal (for linux use 172.17.0.1), a real machine ip, or domain to connect to your service.";
   } catch (error) {
-    console.error(error.message);
+    console.error(errorMessage(error));
     return "An error occurred while validating the URL";
   }
 
@@ -215,7 +233,11 @@ function noRestrictedChars(input = "") {
     : null;
 }
 
-async function handleVectorStoreReset(key, prevValue, nextValue) {
+async function handleVectorStoreReset(
+  key: string,
+  prevValue: string | undefined,
+  nextValue: string
+) {
   if (prevValue === nextValue) return;
   if (key === "VectorDB") {
     console.log(
@@ -233,18 +255,29 @@ async function handleVectorStoreReset(key, prevValue, nextValue) {
   return false;
 }
 
-async function downloadEmbeddingModelIfRequired(key, prevValue, nextValue) {
+async function downloadEmbeddingModelIfRequired(
+  key: string,
+  prevValue: string | undefined,
+  nextValue: string
+) {
   if (prevValue === nextValue) return;
   if (key !== "EmbeddingModelPref" || process.env.EMBEDDING_ENGINE !== "native")
     return;
 
-  const { NativeEmbedder } = require("../EmbeddingEngines/native/index.ts");
-  if (!NativeEmbedder.supportedModels[nextValue]) return;
-  new NativeEmbedder().embedderClient();
+  const { NativeEmbedder } =
+    await import("../EmbeddingEngines/native/index.ts");
+  if (!Object.hasOwn(NativeEmbedder.supportedModels, nextValue)) return;
+  void new NativeEmbedder()
+    .embedderClient()
+    .catch((error) =>
+      console.error("Embedding model preload failed:", errorMessage(error))
+    );
   return false;
 }
 
-async function looksLikePostgresConnectionString(connectionString = null) {
+async function looksLikePostgresConnectionString(
+  connectionString: string | null = null
+) {
   if (!connectionString || !connectionString.startsWith("postgresql://"))
     return "Invalid Postgres connection string. Must start with postgresql://";
   if (connectionString.includes(" "))
@@ -252,7 +285,11 @@ async function looksLikePostgresConnectionString(connectionString = null) {
   return null;
 }
 
-async function validatePGVectorConnectionString(key, prevValue, nextValue) {
+async function validatePGVectorConnectionString(
+  key: string,
+  prevValue: string | undefined,
+  nextValue: string
+) {
   const envKey = KEY_MAPPING[key].envKey;
   if (
     prevValue === nextValue ||
@@ -261,9 +298,10 @@ async function validatePGVectorConnectionString(key, prevValue, nextValue) {
   )
     return;
 
-  const { PGVector } = require("../vectorDbProviders/pgvector");
+  const { PGVector } = await import("../vectorDbProviders/pgvector/index.js");
   const { error, success } = await PGVector.validateConnection({
     connectionString: nextValue,
+    tableName: null,
   });
   if (!success) return error;
 
@@ -271,7 +309,11 @@ async function validatePGVectorConnectionString(key, prevValue, nextValue) {
   return null;
 }
 
-async function validatePGVectorTableName(key, prevValue, nextValue) {
+async function validatePGVectorTableName(
+  key: string,
+  prevValue: string | undefined,
+  nextValue: string
+) {
   const envKey = KEY_MAPPING[key].envKey;
   if (
     prevValue === nextValue ||
@@ -281,7 +323,7 @@ async function validatePGVectorTableName(key, prevValue, nextValue) {
   )
     return;
 
-  const { PGVector } = require("../vectorDbProviders/pgvector");
+  const { PGVector } = await import("../vectorDbProviders/pgvector/index.js");
   const { error, success } = await PGVector.validateConnection({
     connectionString: process.env.PGVECTOR_CONNECTION_STRING,
     tableName: nextValue,
@@ -291,7 +333,11 @@ async function validatePGVectorTableName(key, prevValue, nextValue) {
   return null;
 }
 
-async function updateENV(newENVs = {}, force = false, userId = null) {
+async function updateENV(
+  newENVs: Record<string, string> = {},
+  force = false,
+  userId: number | null = null
+) {
   let error = "";
   if (
     Object.hasOwn(newENVs, "LLMProvider") &&
@@ -302,12 +348,11 @@ async function updateENV(newENVs = {}, force = false, userId = null) {
       error: "Only OpenAI and Generic OpenAI LLM providers are supported.",
     };
   }
-  const runAfterAll = [];
   const validKeys = Object.keys(KEY_MAPPING);
   const ENV_KEYS = Object.keys(newENVs).filter(
     (key) => validKeys.includes(key) && !newENVs[key].includes("******")
   );
-  const newValues = {};
+  const newValues: Record<string, string> = {};
 
   for (const key of ENV_KEYS) {
     const {
@@ -315,9 +360,7 @@ async function updateENV(newENVs = {}, force = false, userId = null) {
       checks,
       preUpdate = [],
       postUpdate = [],
-      postSettled = [],
     } = KEY_MAPPING[key];
-    runAfterAll.push(...postSettled);
     const prevValue = process.env[envKey];
     const nextValue = newENVs[key];
     let errors = await executeValidationChecks(checks, nextValue, force);
@@ -345,23 +388,27 @@ async function updateENV(newENVs = {}, force = false, userId = null) {
       await postUpdateFunc(key, prevValue, nextValue);
   }
 
-  for (const runAfterAllFunc of runAfterAll)
-    await runAfterAllFunc(newValues, userId);
-
   await logChangesToEventLog(newValues, userId);
   if (process.env.NODE_ENV === "production") dumpENV();
   return { newValues, error: error?.length > 0 ? error : false };
 }
 
-async function executeValidationChecks(checks, value, force) {
+async function executeValidationChecks(
+  checks: Validator[] = [],
+  value: string,
+  force: boolean
+) {
   const results = await Promise.all(
     checks.map((validator) => validator(value, force))
   );
   return results.filter((err) => typeof err === "string");
 }
 
-async function logChangesToEventLog(newValues = {}, userId = null) {
-  const { EventLogs } = require("../../models/eventLogs.ts");
+async function logChangesToEventLog(
+  newValues: Record<string, string> = {},
+  userId: number | null = null
+) {
+  const { EventLogs } = await import("../../models/eventLogs.ts");
   const eventMapping = {
     LLMProvider: "update_llm_provider",
     EmbeddingEngine: "update_embedding_engine",
@@ -375,10 +422,7 @@ async function logChangesToEventLog(newValues = {}, userId = null) {
 }
 
 function dumpENV() {
-  const fs = require("fs");
-  const path = require("path");
-
-  const frozenEnvs = {};
+  const frozenEnvs: Record<string, string> = {};
   const protectedKeys = [
     ...Object.values(KEY_MAPPING).map((values) => values.envKey),
     "JWT_EXPIRY",
@@ -416,7 +460,7 @@ function dumpENV() {
     "ANYTHINGLLM_MAX_RETRIES",
   ];
 
-  function sanitizeValue(value) {
+  function sanitizeValue(value: string) {
     const offendingChars =
       /[\n\r\t\v\f\u0085\u00a0\u1680\u180e\u2000-\u200a\u2028\u2029\u202f\u205f\u3000"'`#]/;
     const firstOffendingCharIndex = value.search(offendingChars);
@@ -435,12 +479,9 @@ function dumpENV() {
     .map(([key, value]) => `${key}='${sanitizeValue(value)}'`)
     .join("\n");
 
-  const envPath = path.join(__dirname, "../../.env");
+  const envPath = path.join(serverRoot, ".env");
   fs.writeFileSync(envPath, envResult, { encoding: "utf8", flag: "w" });
   return true;
 }
 
-module.exports = {
-  dumpENV,
-  updateENV,
-};
+export { dumpENV, updateENV };

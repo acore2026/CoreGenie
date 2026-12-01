@@ -6,7 +6,7 @@ import { BackgroundService } from "../BackgroundWorkers/index.js";
 import { EncryptionManager } from "../EncryptionManager/index.ts";
 import { CommunicationKey } from "../comKey/index.ts";
 import { markOnboarded } from "./markOnboarded.ts";
-import notifications from "../PushNotifications/index.js";
+import { PushNotifications } from "../PushNotifications/index.ts";
 import { configureHTTPServer } from "./httpServer.ts";
 import http from "node:http";
 
@@ -32,7 +32,7 @@ function listen(
     new EncryptionManager();
     new BackgroundService().boot();
     await initCollectorStorage();
-    await notifications.PushNotifications.setupPushNotificationService();
+    await PushNotifications.setupPushNotificationService();
     console.log(`Primary server in ${protocol} mode listening on port ${port}`);
   });
 }

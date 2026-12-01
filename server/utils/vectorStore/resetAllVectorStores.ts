@@ -1,3 +1,4 @@
+import { errorMessage } from "../errors/message.ts";
 /**
  * Resets all vector database and associated content:
  * - Purges the entire vector-cache folder.
@@ -8,13 +9,13 @@
  * @param {string} vectorDbKey - The _previous_ vector database provider name that we will be resetting.
  * @returns {Promise<boolean>} - True if successful, false otherwise.
  */
-async function resetAllVectorStores({ vectorDbKey }) {
-  const { Workspace } = require("../../models/workspace.ts");
-  const { Document } = require("../../models/documents.ts");
-  const { DocumentVectors } = require("../../models/vectors.ts");
-  const { EventLogs } = require("../../models/eventLogs.ts");
-  const { purgeEntireVectorCache } = require("../files/index.ts");
-  const { getVectorDbClass } = require("../helpers");
+async function resetAllVectorStores({ vectorDbKey }: { vectorDbKey?: string }) {
+  const { Workspace } = await import("../../models/workspace.ts");
+  const { Document } = await import("../../models/documents.ts");
+  const { DocumentVectors } = await import("../../models/vectors.ts");
+  const { EventLogs } = await import("../../models/eventLogs.ts");
+  const { purgeEntireVectorCache } = await import("../files/index.ts");
+  const { getVectorDbClass } = await import("../helpers/index.js");
   try {
     const workspaces = await Workspace.where();
     purgeEntireVectorCache(); // Purges the entire vector-cache folder.
@@ -43,7 +44,7 @@ async function resetAllVectorStores({ vectorDbKey }) {
         try {
           await VectorDb["delete-namespace"]({ namespace: workspace.slug });
         } catch (e) {
-          console.error(e.message);
+          console.error(errorMessage(e));
         }
       }
     }
@@ -55,4 +56,4 @@ async function resetAllVectorStores({ vectorDbKey }) {
   }
 }
 
-module.exports = { resetAllVectorStores };
+export { resetAllVectorStores };

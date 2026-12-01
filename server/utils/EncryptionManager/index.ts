@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { dumpENV } from "../helpers/updateENV.js";
+import { dumpENV } from "../helpers/updateENV.ts";
 
 // Class that is used to arbitrarily encrypt/decrypt string data via a persistent passphrase/salt that
 // is either user defined or is created and saved to the ENV on creation.

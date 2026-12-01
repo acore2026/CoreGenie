@@ -25,7 +25,7 @@ const { Invite } = require("../../models/invite.ts");
 const {
   simpleSSOLoginDisabledMiddleware,
 } = require("../../utils/middleware/simpleSSOEnabled.ts");
-const { searchWorkspaceAndThreads } = require("../../utils/helpers/search");
+const { searchWorkspaceAndThreads } = require("../../utils/helpers/search.ts");
 const {
   workspaceDeletionProtection,
 } = require("../../utils/middleware/workspaceDeletionProtection.ts");

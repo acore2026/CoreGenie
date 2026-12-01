@@ -2,7 +2,7 @@ process.env.NODE_ENV === "development"
   ? require("dotenv").config({ path: `.env.${process.env.NODE_ENV}` })
   : require("dotenv").config();
 
-const { updateENV, dumpENV } = require("../../utils/helpers/updateENV");
+const { updateENV, dumpENV } = require("../../utils/helpers/updateENV.ts");
 const { reqBody } = require("../../utils/http/index.ts");
 const { SystemSettings } = require("../../models/systemSettings.ts");
 const {

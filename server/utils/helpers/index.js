@@ -81,8 +81,8 @@
 
 /**
  * Gets the systems current vector database provider.
- * @param {('lancedb' | 'pgvector') | null} getExactly - If provided, this will return an explicit provider.
- * @returns { BaseVectorDatabaseProvider}
+ * @param {string | null} getExactly - If provided, this will return an explicit provider.
+ * @returns {BaseVectorDatabaseProvider & {reset: () => Promise<unknown>, "delete-namespace": (input: {namespace: string}) => Promise<unknown>}}
  */
 function getVectorDbClass(getExactly = null) {
   const vectorSelection = getExactly ?? process.env.VECTOR_DB ?? "lancedb";

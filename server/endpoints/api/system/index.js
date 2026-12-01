@@ -6,7 +6,7 @@ const {
   exportChatsAsType,
   validExportTypes,
 } = require("../../../utils/helpers/chat/convertTo");
-const { dumpENV, updateENV } = require("../../../utils/helpers/updateENV");
+const { dumpENV, updateENV } = require("../../../utils/helpers/updateENV.ts");
 const { reqBody } = require("../../../utils/http/index.ts");
 const { validApiKey } = require("../../../utils/middleware/validApiKey.ts");
 

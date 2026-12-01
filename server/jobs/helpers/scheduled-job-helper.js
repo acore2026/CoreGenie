@@ -82,7 +82,7 @@ async function sendWebPushNotification(job, runId, textResponse, logFn) {
   try {
     const {
       pushNotificationService,
-    } = require("../../utils/PushNotifications/index.js");
+    } = require("../../utils/PushNotifications/index.ts");
     await pushNotificationService.loadSubscriptions();
 
     // Strip thinking tags from the text response and then truncate to 100 characters
