@@ -248,6 +248,32 @@ test("broker update preserves runner image and verifies its socket, with the sam
   );
   assert.ok(r.calls.some((x) => x[0] === "exec" && x[2] === "python3"));
 });
+
+test("active Agent task probe supports dist ESM, source TS, and legacy CJS prisma paths", async () => {
+  const r = await deploy();
+  assert.equal(r.code, 0);
+  const execCall = r.calls.find(
+    (x) => x[0] === "exec" && x[2] === "node" && x[3] === "-e"
+  );
+  assert.ok(execCall, "Expected a docker exec node -e active-task check");
+  const script = String(execCall[4]);
+  assert.ok(
+    script.includes("/app/server/dist/utils/prisma/index.js"),
+    "Probe must support compiled dist ESM prisma path"
+  );
+  assert.ok(
+    script.includes("/app/server/utils/prisma/index.ts"),
+    "Probe must support intermediate TypeScript source prisma path"
+  );
+  assert.ok(
+    script.includes("/app/server/utils/prisma"),
+    "Probe must keep legacy CommonJS prisma fallback path"
+  );
+  assert.ok(
+    script.includes("import(build)"),
+    "Probe must load compiled ESM prisma via dynamic import()"
+  );
+});
 test("active runner prevents broker replacement", async () => {
   const r = await deploy({ broker: true, activeRunner: true });
   assert.equal(r.code, 1);

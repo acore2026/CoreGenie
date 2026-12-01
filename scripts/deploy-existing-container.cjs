@@ -132,7 +132,7 @@ async function main() {
         step("Checking for active Agent tasks" +
             (brokerMode ? " and sandbox runners" : "") +
             "...");
-        const output = docker("exec", brokerMode ? appName : name, "node", "-e", 'const fs=require("node:fs");const path="/app/server/utils/prisma";const build="/app/server/dist/utils/prisma/index.js";const p=fs.existsSync(build)?require(build).default:fs.existsSync(path+"/index.ts")?require(path+"/index.ts").default:require(path);p.agent_runs.count({where:{status:{in:["running","queued"]}}}).then(n=>console.log("ACTIVE="+n)).finally(()=>p.$disconnect())');
+        const output = docker("exec", brokerMode ? appName : name, "node", "-e", 'Promise.resolve().then(()=>{const fs=require("node:fs");const build="/app/server/dist/utils/prisma/index.js";const ts="/app/server/utils/prisma/index.ts";const legacy="/app/server/utils/prisma";if(fs.existsSync(build))return import(build).then(m=>m.default||m);if(fs.existsSync(ts))return import(ts).then(m=>m.default||m);return require(legacy)}).then(p=>p.agent_runs.count({where:{status:{in:["running","queued"]}}}).then(n=>console.log("ACTIVE="+n)).finally(()=>p.$disconnect()))');
         if (!/ACTIVE=0(?:\s|$)/.test(output) && !allowRunning)
             throw new Error("Agent tasks are running; wait before deployment or explicitly authorize --allow-running.");
         if (brokerMode &&
