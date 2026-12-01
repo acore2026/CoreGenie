@@ -1,23 +1,18 @@
-const { ApiKey } = require("../../models/apiKeys.ts");
-const { EventLogs } = require("../../models/eventLogs.ts");
-const { SystemSettings } = require("../../models/systemSettings.ts");
-const { getEmbeddingEngineSelection } = require("../../utils/helpers/index.ts");
-const {
-  reqBody,
-  userFromSession,
-  safeJsonParse,
-} = require("../../utils/http/index.ts");
-const {
+import { z } from "zod";
+import { typedHandler } from "../../utils/http/typedHandler.ts";
+import type { Request, Response, Router } from "express";
+import { ApiKey } from "../../models/apiKeys.ts";
+import { EventLogs } from "../../models/eventLogs.ts";
+import { SystemSettings } from "../../models/systemSettings.ts";
+import { getEmbeddingEngineSelection } from "../../utils/helpers/index.ts";
+import { userFromSession, safeJsonParse } from "../../utils/http/index.ts";
+import {
   strictMultiUserRoleValid,
   flexUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected.ts");
-const {
-  validatedRequest,
-} = require("../../utils/middleware/validatedRequest.ts");
-const {
-  DEFAULT_ENABLED_CONFIGURABLE_SKILLS,
-} = require("../../utils/agents/skillDefaults.ts");
+} from "../../utils/middleware/multiUserProtected.ts";
+import { validatedRequest } from "../../utils/middleware/validatedRequest.ts";
+import { DEFAULT_ENABLED_CONFIGURABLE_SKILLS } from "../../utils/agents/skillDefaults.ts";
 
 const MANAGER_ALLOWED_FIELDS = [
   "custom_app_name",
@@ -27,17 +22,20 @@ const MANAGER_ALLOWED_FIELDS = [
   "meta_page_favicon",
 ];
 
-function registerAdminPreferencesAndKeysEndpoints(
-  app: Record<string, any>
-): void {
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+
+function registerAdminPreferencesAndKeysEndpoints(app: Router): void {
   app.get(
     "/admin/system-preferences-for",
     [validatedRequest, flexUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
+    async (request: Request, response: Response) => {
       try {
         const user = await userFromSession(request, response);
         const requestedSettings: Record<string, unknown> = {};
-        const labels: string[] = request.query.labels?.split(",") || [];
+        const labels: string[] =
+          typeof request.query.labels === "string"
+            ? request.query.labels.split(",")
+            : [];
         const needEmbedder = [
           "text_splitter_chunk_size",
           "max_embed_chunk_size",
@@ -147,36 +145,39 @@ function registerAdminPreferencesAndKeysEndpoints(
   app.post(
     "/admin/system-preferences",
     [validatedRequest, flexUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
-      try {
-        const user = await userFromSession(request, response);
-        let updates = reqBody(request);
+    typedHandler(
+      { body: z.record(z.string(), z.unknown()) },
+      async ({ raw: request, body: parsedBody }, response) => {
+        try {
+          const user = await userFromSession(request, response);
+          let updates = parsedBody;
 
-        if (user?.role === ROLES.manager) {
-          const filteredUpdates: Record<string, unknown> = {};
-          for (const key of Object.keys(updates)) {
-            if (MANAGER_ALLOWED_FIELDS.includes(key)) {
-              filteredUpdates[key] = updates[key];
+          if (user?.role === ROLES.manager) {
+            const filteredUpdates: Record<string, unknown> = {};
+            for (const key of Object.keys(updates)) {
+              if (MANAGER_ALLOWED_FIELDS.includes(key)) {
+                filteredUpdates[key] = updates[key];
+              }
             }
+            updates = filteredUpdates;
           }
-          updates = filteredUpdates;
-        }
 
-        const result = await SystemSettings.updateSettings(updates);
-        response
-          .status(result?.success === false ? 400 : 200)
-          .json(result || { success: true, error: null });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+          const result = await SystemSettings.updateSettings(updates);
+          response
+            .status(result?.success === false ? 400 : 200)
+            .json(result || { success: true, error: null });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.get(
     "/admin/api-keys",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin])],
-    async (_request: Record<string, any>, response: Record<string, any>) => {
+    async (_request: Request, response: Response) => {
       try {
         const apiKeys = await ApiKey.whereWithUser({});
         return response.status(200).json({
@@ -196,33 +197,37 @@ function registerAdminPreferencesAndKeysEndpoints(
   app.post(
     "/admin/generate-api-key",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
-      try {
-        const user = await userFromSession(request, response);
-        const { name = null } = reqBody(request);
-        const { apiKey, error } = await ApiKey.create(user.id, name);
-        await EventLogs.logEvent(
-          "api_key_created",
-          { createdBy: user?.username, name: apiKey?.name },
-          user?.id
-        );
-        return response.status(200).json({
-          apiKey,
-          error,
-        });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+    typedHandler(
+      { body: z.object({ name: z.string().nullish() }).default({}) },
+      async ({ raw: request, body: parsedBody }, response) => {
+        try {
+          const user = await userFromSession(request, response);
+          if (!user) return response.sendStatus(401);
+          const { name = null } = parsedBody;
+          const { apiKey, error } = await ApiKey.create(user.id, name);
+          await EventLogs.logEvent(
+            "api_key_created",
+            { createdBy: user?.username, name: apiKey?.name },
+            user?.id
+          );
+          return response.status(200).json({
+            apiKey,
+            error,
+          });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.delete(
     "/admin/delete-api-key/:id",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
+    typedHandler({ params: idParam }, async ({ params }, response) => {
       try {
-        const { id } = request.params;
+        const { id } = params;
         if (!id || isNaN(Number(id))) return response.sendStatus(400).end();
         await ApiKey.delete({ id: Number(id) });
 
@@ -236,8 +241,8 @@ function registerAdminPreferencesAndKeysEndpoints(
         console.error(e);
         response.sendStatus(500).end();
       }
-    }
+    })
   );
 }
 
-module.exports = { registerAdminPreferencesAndKeysEndpoints };
+export { registerAdminPreferencesAndKeysEndpoints };

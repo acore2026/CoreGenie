@@ -1,14 +1,13 @@
-const { registerAdminUserAndInviteEndpoints } = require("./usersAndInvites.ts");
-const { registerAdminWorkspaceEndpoints } = require("./workspaces.ts");
-const {
-  registerAdminPreferencesAndKeysEndpoints,
-} = require("./preferencesAndKeys.ts");
+import type { Router } from "express";
+import { registerAdminUserAndInviteEndpoints } from "./usersAndInvites.ts";
+import { registerAdminWorkspaceEndpoints } from "./workspaces.ts";
+import { registerAdminPreferencesAndKeysEndpoints } from "./preferencesAndKeys.ts";
 
-function adminEndpoints(app: Record<string, any>): void {
+function adminEndpoints(app: Router): void {
   if (!app) return;
   registerAdminUserAndInviteEndpoints(app);
   registerAdminWorkspaceEndpoints(app);
   registerAdminPreferencesAndKeysEndpoints(app);
 }
 
-module.exports = { adminEndpoints };
+export { adminEndpoints };

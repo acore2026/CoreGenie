@@ -57,8 +57,23 @@ function typedHandler<TBody = unknown, TQuery = unknown, TParams = unknown>(
 ) {
   const errorKey = schemas.errorFormat || "error";
 
+  function invalid(response: Response, message: string) {
+    return response
+      .status(400)
+      .json(
+        errorKey === "message"
+          ? { message }
+          : { success: false, error: message }
+      );
+  }
+
   return async (request: Request, response: Response) => {
-    let parsedBody: TBody = reqBody(request) as TBody;
+    let parsedBody: TBody;
+    try {
+      parsedBody = reqBody(request) as TBody;
+    } catch {
+      return invalid(response, "Invalid request body.");
+    }
     let parsedQuery: TQuery = queryParams(request) as TQuery;
     let parsedParams: TParams = (request.params || {}) as TParams;
 
@@ -66,13 +81,7 @@ function typedHandler<TBody = unknown, TQuery = unknown, TParams = unknown>(
       const result = schemas.body.safeParse(parsedBody);
       if (!result.success) {
         const msg = firstIssueMessage(result.error, "Invalid request body.");
-        return response
-          .status(400)
-          .json(
-            errorKey === "message"
-              ? { message: msg }
-              : { success: false, error: msg }
-          );
+        return invalid(response, msg);
       }
       parsedBody = result.data;
     }
@@ -84,13 +93,7 @@ function typedHandler<TBody = unknown, TQuery = unknown, TParams = unknown>(
           result.error,
           "Invalid query parameters."
         );
-        return response
-          .status(400)
-          .json(
-            errorKey === "message"
-              ? { message: msg }
-              : { success: false, error: msg }
-          );
+        return invalid(response, msg);
       }
       parsedQuery = result.data;
     }
@@ -99,13 +102,7 @@ function typedHandler<TBody = unknown, TQuery = unknown, TParams = unknown>(
       const result = schemas.params.safeParse(parsedParams);
       if (!result.success) {
         const msg = firstIssueMessage(result.error, "Invalid path parameters.");
-        return response
-          .status(400)
-          .json(
-            errorKey === "message"
-              ? { message: msg }
-              : { success: false, error: msg }
-          );
+        return invalid(response, msg);
       }
       parsedParams = result.data;
     }

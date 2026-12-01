@@ -1,34 +1,32 @@
-const { Document } = require("../../models/documents.ts");
-const { DocumentVectors } = require("../../models/vectors.ts");
-const { Workspace } = require("../../models/workspace.ts");
-const { WorkspaceChats } = require("../../models/workspaceChats.ts");
-const { getVectorDbClass } = require("../../utils/helpers/index.ts");
-const { reqBody, userFromSession } = require("../../utils/http/index.ts");
-const {
+import { z } from "zod";
+import { typedHandler } from "../../utils/http/typedHandler.ts";
+import { withWorkspaceListRelation } from "../../models/workspaceListRelation.ts";
+import type { Request, Response, Router } from "express";
+import { Document } from "../../models/documents.ts";
+import { DocumentVectors } from "../../models/vectors.ts";
+import { Workspace } from "../../models/workspace.ts";
+import { WorkspaceChats } from "../../models/workspaceChats.ts";
+import { getVectorDbClass } from "../../utils/helpers/index.ts";
+import { userFromSession } from "../../utils/http/index.ts";
+import {
   strictMultiUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected.ts");
-const {
-  validatedRequest,
-} = require("../../utils/middleware/validatedRequest.ts");
-const {
-  workspaceDeletionProtection,
-} = require("../../utils/middleware/workspaceDeletionProtection.ts");
+} from "../../utils/middleware/multiUserProtected.ts";
+import { validatedRequest } from "../../utils/middleware/validatedRequest.ts";
+import { workspaceDeletionProtection } from "../../utils/middleware/workspaceDeletionProtection.ts";
 
-function registerAdminWorkspaceEndpoints(app: Record<string, any>): void {
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+
+function registerAdminWorkspaceEndpoints(app: Router): void {
   app.get(
     "/admin/workspaces",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
+    async (request: Request, response: Response) => {
       try {
         const workspaces = await Workspace.whereWithUsers();
         const user = await userFromSession(request, response);
         response.status(200).json({
-          workspaces:
-            await require("../../models/workspaceListRelation.ts").withWorkspaceListRelation(
-              workspaces,
-              user
-            ),
+          workspaces: await withWorkspaceListRelation(workspaces, user),
         });
       } catch (e) {
         console.error(e);
@@ -40,10 +38,10 @@ function registerAdminWorkspaceEndpoints(app: Record<string, any>): void {
   app.get(
     "/admin/workspaces/:workspaceId/users",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
+    async (request: Request, response: Response) => {
       try {
         const { workspaceId } = request.params;
-        const users = await Workspace.workspaceUsers(workspaceId);
+        const users = await Workspace.workspaceUsers(Number(workspaceId));
         response.status(200).json({ users });
       } catch (e) {
         console.error(e);
@@ -55,39 +53,51 @@ function registerAdminWorkspaceEndpoints(app: Record<string, any>): void {
   app.post(
     "/admin/workspaces/new",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
-      try {
-        const user = await userFromSession(request, response);
-        const { name } = reqBody(request);
-        const { workspace, message: error } = await Workspace.new(
-          name,
-          user.id
-        );
-        response.status(200).json({ workspace, error });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+    typedHandler(
+      { body: z.object({ name: z.string() }) },
+      async ({ raw: request, body: parsedBody }, response) => {
+        try {
+          const user = await userFromSession(request, response);
+          if (!user) return response.sendStatus(401);
+          const { name } = parsedBody;
+          const { workspace, message: error } = await Workspace.new(
+            name,
+            user.id
+          );
+          response.status(200).json({ workspace, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.post(
     "/admin/workspaces/:workspaceId/update-users",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
-      try {
-        const { workspaceId } = request.params;
-        const { userIds } = reqBody(request);
-        const { success, error } = await Workspace.updateUsers(
-          workspaceId,
-          userIds
-        );
-        response.status(200).json({ success, error });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+    typedHandler(
+      {
+        params: z.object({ workspaceId: z.coerce.number().int().positive() }),
+        body: z.object({
+          userIds: z.array(z.coerce.number().int().positive()),
+        }),
+      },
+      async ({ body: parsedBody, params }, response) => {
+        try {
+          const { workspaceId } = params;
+          const { userIds } = parsedBody;
+          const { success, error } = await Workspace.updateUsers(
+            workspaceId,
+            userIds
+          );
+          response.status(200).json({ success, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.delete(
@@ -97,9 +107,9 @@ function registerAdminWorkspaceEndpoints(app: Record<string, any>): void {
       strictMultiUserRoleValid([ROLES.admin, ROLES.manager]),
       workspaceDeletionProtection,
     ],
-    async (request: Record<string, any>, response: Record<string, any>) => {
+    typedHandler({ params: idParam }, async ({ params }, response) => {
       try {
-        const { id } = request.params;
+        const { id } = params;
         const VectorDb = getVectorDbClass();
         const workspace = await Workspace.get({ id: Number(id) });
         if (!workspace) {
@@ -122,8 +132,8 @@ function registerAdminWorkspaceEndpoints(app: Record<string, any>): void {
         console.error(e);
         response.sendStatus(500).end();
       }
-    }
+    })
   );
 }
 
-module.exports = { registerAdminWorkspaceEndpoints };
+export { registerAdminWorkspaceEndpoints };

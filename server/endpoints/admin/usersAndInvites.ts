@@ -1,28 +1,41 @@
-const { EventLogs } = require("../../models/eventLogs.ts");
-const { Invite } = require("../../models/invite.ts");
-const { User } = require("../../models/user.ts");
-const {
+import { z } from "zod";
+import { typedHandler } from "../../utils/http/typedHandler.ts";
+import type { Request, Response, Router } from "express";
+import { EventLogs } from "../../models/eventLogs.ts";
+import { Invite } from "../../models/invite.ts";
+import { User } from "../../models/user.ts";
+import {
   validRoleSelection,
   canModifyAdmin,
   validCanModify,
-} = require("../../utils/helpers/admin/index.ts");
-const { reqBody, userFromSession } = require("../../utils/http/index.ts");
-const {
+} from "../../utils/helpers/admin/index.ts";
+import { userFromSession } from "../../utils/http/index.ts";
+import {
   strictMultiUserRoleValid,
   ROLES,
-} = require("../../utils/middleware/multiUserProtected.ts");
-const {
-  validatedRequest,
-} = require("../../utils/middleware/validatedRequest.ts");
-const {
-  simpleSSOLoginDisabledMiddleware,
-} = require("../../utils/middleware/simpleSSOEnabled.ts");
+} from "../../utils/middleware/multiUserProtected.ts";
+import { validatedRequest } from "../../utils/middleware/validatedRequest.ts";
+import { simpleSSOLoginDisabledMiddleware } from "../../utils/middleware/simpleSSOEnabled.ts";
 
-function registerAdminUserAndInviteEndpoints(app: Record<string, any>): void {
+const createAccount = z.object({
+  username: z.string(),
+  password: z.string(),
+  role: z.string().optional(),
+  bio: z.string().optional(),
+  dailyMessageLimit: z.coerce.number().nullable().optional(),
+});
+const updateAccount = createAccount.partial().extend({
+  pfpFilename: z.string().nullable().optional(),
+  systemPrompt: z.string().optional(),
+  suspended: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
+});
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+
+function registerAdminUserAndInviteEndpoints(app: Router): void {
   app.get(
     "/admin/users",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (_request: Record<string, any>, response: Record<string, any>) => {
+    async (_request: Request, response: Response) => {
       try {
         const users = await User.where();
         response.status(200).json({ users });
@@ -36,116 +49,138 @@ function registerAdminUserAndInviteEndpoints(app: Record<string, any>): void {
   app.post(
     "/admin/users/new",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
-      try {
-        const currUser = await userFromSession(request, response);
-        const newUserParams = reqBody(request);
-        const roleValidation = validRoleSelection(currUser, newUserParams);
+    typedHandler(
+      { body: createAccount },
+      async ({ raw: request, body: parsedBody }, response) => {
+        try {
+          const currUser = await userFromSession(request, response);
+          if (!currUser) return response.sendStatus(401);
+          const newUserParams = parsedBody;
+          const roleValidation = validRoleSelection(currUser, newUserParams);
 
-        if (!roleValidation.valid) {
-          response
-            .status(200)
-            .json({ user: null, error: roleValidation.error });
-          return;
+          if (!roleValidation.valid) {
+            response
+              .status(200)
+              .json({ user: null, error: roleValidation.error });
+            return;
+          }
+
+          const { user: newUser, error } = await User.create(newUserParams);
+          if (newUser) {
+            await EventLogs.logEvent(
+              "user_created",
+              {
+                userName: newUser.username,
+                createdBy: currUser.username,
+              },
+              currUser.id
+            );
+          }
+
+          response.status(200).json({ user: newUser, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
         }
-
-        const { user: newUser, error } = await User.create(newUserParams);
-        if (newUser) {
-          await EventLogs.logEvent(
-            "user_created",
-            {
-              userName: newUser.username,
-              createdBy: currUser.username,
-            },
-            currUser.id
-          );
-        }
-
-        response.status(200).json({ user: newUser, error });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
       }
-    }
+    )
   );
 
   app.post(
     "/admin/user/:id",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
-      try {
-        const currUser = await userFromSession(request, response);
-        const { id } = request.params;
-        const updates = reqBody(request);
-        const user = await User.get({ id: Number(id) });
+    typedHandler(
+      { params: idParam, body: updateAccount },
+      async ({ raw: request, body: parsedBody, params }, response) => {
+        try {
+          const currUser = await userFromSession(request, response);
+          if (!currUser) return response.sendStatus(401);
+          const { id } = params;
+          const updates = parsedBody;
+          const user = await User.get({ id });
+          if (!user) return response.sendStatus(404);
 
-        const canModify = validCanModify(currUser, user);
-        if (!canModify.valid) {
-          response.status(200).json({ success: false, error: canModify.error });
-          return;
+          const canModify = validCanModify(currUser, user);
+          if (!canModify.valid) {
+            response
+              .status(200)
+              .json({ success: false, error: canModify.error });
+            return;
+          }
+
+          const roleValidation = validRoleSelection(currUser, updates);
+          if (!roleValidation.valid) {
+            response
+              .status(200)
+              .json({ success: false, error: roleValidation.error });
+            return;
+          }
+
+          const validAdminRoleModification = await canModifyAdmin(
+            user,
+            updates
+          );
+          if (!validAdminRoleModification.valid) {
+            response.status(200).json({
+              success: false,
+              error: validAdminRoleModification.error,
+            });
+            return;
+          }
+
+          const { success, error } = await User.update(id, updates);
+          response.status(200).json({ success, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
         }
-
-        const roleValidation = validRoleSelection(currUser, updates);
-        if (!roleValidation.valid) {
-          response
-            .status(200)
-            .json({ success: false, error: roleValidation.error });
-          return;
-        }
-
-        const validAdminRoleModification = await canModifyAdmin(user, updates);
-        if (!validAdminRoleModification.valid) {
-          response
-            .status(200)
-            .json({ success: false, error: validAdminRoleModification.error });
-          return;
-        }
-
-        const { success, error } = await User.update(id, updates);
-        response.status(200).json({ success, error });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
       }
-    }
+    )
   );
 
   app.delete(
     "/admin/user/:id",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
-      try {
-        const currUser = await userFromSession(request, response);
-        const { id } = request.params;
-        const user = await User.get({ id: Number(id) });
+    typedHandler(
+      { params: idParam },
+      async ({ raw: request, params }, response) => {
+        try {
+          const currUser = await userFromSession(request, response);
+          if (!currUser) return response.sendStatus(401);
+          const { id } = params;
+          const user = await User.get({ id });
+          if (!user) return response.sendStatus(404);
 
-        const canModify = validCanModify(currUser, user);
-        if (!canModify.valid) {
-          response.status(200).json({ success: false, error: canModify.error });
-          return;
+          const canModify = validCanModify(currUser, user);
+          if (!canModify.valid) {
+            response
+              .status(200)
+              .json({ success: false, error: canModify.error });
+            return;
+          }
+
+          await User.delete({ id: Number(id) });
+          await EventLogs.logEvent(
+            "user_deleted",
+            {
+              userName: user.username,
+              deletedBy: currUser.username,
+            },
+            currUser.id
+          );
+          response.status(200).json({ success: true, error: null });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
         }
-
-        await User.delete({ id: Number(id) });
-        await EventLogs.logEvent(
-          "user_deleted",
-          {
-            userName: user.username,
-            deletedBy: currUser.username,
-          },
-          currUser.id
-        );
-        response.status(200).json({ success: true, error: null });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
       }
-    }
+    )
   );
 
   app.get(
     "/admin/invites",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (_request: Record<string, any>, response: Record<string, any>) => {
+    async (_request: Request, response: Response) => {
       try {
         const invites = await Invite.whereWithUsers();
         response.status(200).json({ invites });
@@ -163,37 +198,50 @@ function registerAdminUserAndInviteEndpoints(app: Record<string, any>): void {
       strictMultiUserRoleValid([ROLES.admin, ROLES.manager]),
       simpleSSOLoginDisabledMiddleware,
     ],
-    async (request: Record<string, any>, response: Record<string, any>) => {
-      try {
-        const user = await userFromSession(request, response);
-        const body = reqBody(request);
-        const { invite, error } = await Invite.create({
-          createdByUserId: user.id,
-          workspaceIds: body?.workspaceIds || [],
-        });
+    typedHandler(
+      {
+        body: z
+          .object({
+            workspaceIds: z
+              .array(z.coerce.number().int().positive())
+              .optional(),
+          })
+          .default({}),
+      },
+      async ({ raw: request, body: parsedBody }, response) => {
+        try {
+          const user = await userFromSession(request, response);
+          if (!user) return response.sendStatus(401);
+          const body = parsedBody;
+          const { invite, error } = await Invite.create({
+            createdByUserId: user.id,
+            workspaceIds: body?.workspaceIds || [],
+          });
 
-        await EventLogs.logEvent(
-          "invite_created",
-          {
-            inviteCode: invite.code,
-            createdBy: response.locals?.user?.username,
-          },
-          response.locals?.user?.id
-        );
-        response.status(200).json({ invite, error });
-      } catch (e) {
-        console.error(e);
-        response.sendStatus(500).end();
+          if (invite)
+            await EventLogs.logEvent(
+              "invite_created",
+              {
+                inviteCode: invite.code,
+                createdBy: response.locals?.user?.username,
+              },
+              response.locals?.user?.id
+            );
+          response.status(200).json({ invite, error });
+        } catch (e) {
+          console.error(e);
+          response.sendStatus(500).end();
+        }
       }
-    }
+    )
   );
 
   app.delete(
     "/admin/invite/:id",
     [validatedRequest, strictMultiUserRoleValid([ROLES.admin, ROLES.manager])],
-    async (request: Record<string, any>, response: Record<string, any>) => {
+    typedHandler({ params: idParam }, async ({ params }, response) => {
       try {
-        const { id } = request.params;
+        const { id } = params;
         const { success, error } = await Invite.deactivate(id);
         await EventLogs.logEvent(
           "invite_deleted",
@@ -205,8 +253,8 @@ function registerAdminUserAndInviteEndpoints(app: Record<string, any>): void {
         console.error(e);
         response.sendStatus(500).end();
       }
-    }
+    })
   );
 }
 
-module.exports = { registerAdminUserAndInviteEndpoints };
+export { registerAdminUserAndInviteEndpoints };

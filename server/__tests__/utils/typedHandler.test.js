@@ -51,6 +51,18 @@ describe("typedHandler Zod validation middleware", () => {
     });
   });
 
+  it("returns a validation response for malformed JSON in a text body", async () => {
+    const handler = jest.fn();
+    const res = createMockResponse();
+    await typedHandler(
+      { body: z.object({ name: z.string() }), errorFormat: "message" },
+      handler
+    )({ body: "{" }, res);
+    expect(handler).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(400);
+    expect(res.payload).toEqual({ message: "Invalid request body." });
+  });
+
   it("returns 400 with validation error when body is invalid", async () => {
     const handler = jest.fn();
     const wrapped = typedHandler(

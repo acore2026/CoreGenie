@@ -1,7 +1,7 @@
 jest.mock('../../utils/http/index.ts', () => ({ ...jest.requireActual('../../utils/http/index.ts'), userFromSession: jest.fn(), reqBody: request => request.body }));
 const { userFromSession } = require('../../utils/http/index.ts');
 const { SystemSettings } = require('../../models/systemSettings.ts');
-const { adminEndpoints } = require('../../endpoints/admin');
+const { adminEndpoints } = require('../../endpoints/admin/index.ts');
 const routes = new Map();
 const register = method => (path,...handlers)=>routes.set(`${method} ${path}`,handlers.at(-1));
 adminEndpoints({get:register('GET'),post:register('POST'),delete:register('DELETE'),put:register('PUT')});
