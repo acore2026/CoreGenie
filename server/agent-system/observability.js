@@ -772,6 +772,7 @@ async function withRetrieverTrace(name, input, operation) {
   );
 }
 
+/** @param {string} name @param {{input?:unknown,metadata?:Record<string,unknown>}} options @param {Function} operation */
 async function withAgentStepTrace(
   name,
   { input = null, metadata = {} } = {},
@@ -800,6 +801,7 @@ async function withAgentStepTrace(
   );
 }
 
+/** @param {string} name @param {{input?:unknown,metadata?:Record<string,unknown>}} options @param {Function} operation */
 async function withAgentToolTrace(
   name,
   { input = null, metadata = {} } = {},
@@ -833,6 +835,7 @@ async function withAgentToolTrace(
   );
 }
 
+/** @param {import("@langchain/core/runnables").RunnableConfig} config @param {{tags?:string[],metadata?:Record<string,unknown>}} options */
 function childRunnableConfig(config = {}, { tags = [], metadata = {} } = {}) {
   return {
     ...(config.callbacks ? { callbacks: config.callbacks } : {}),

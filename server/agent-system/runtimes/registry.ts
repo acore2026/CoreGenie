@@ -23,8 +23,8 @@ const roleModelSchema = z
   })
   .strip();
 
-const loadLegacy = () => import("./default.js");
-const loadGoverned = async () => (await import("./governed.js")).default;
+const loadLegacy = () => import("./default.ts");
+const loadGoverned = () => import("./governed/index.ts");
 const loadResearch = () => import("./evidenceResearch.js");
 type RuntimeModule = Awaited<
   ReturnType<typeof loadLegacy | typeof loadGoverned | typeof loadResearch>

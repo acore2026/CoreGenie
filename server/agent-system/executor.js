@@ -17,7 +17,7 @@ const { resolveAgent } = require("../resources/agents.ts");
 const { normalizedHistory } = require("./message.ts");
 const { withAgentTrace } = require("./observability");
 const { requireRuntime } = require("./runtimes/registry.ts");
-const { consumeGraphStream } = require("./runtimes/stream");
+const { consumeGraphStream } = require("./runtimes/stream.ts");
 const { deleteCheckpointThread } = require("./checkpointer.ts");
 const {
   appendText,

@@ -1,7 +1,7 @@
 /* eslint-env jest, node */
 const {
   groundWorkerResultInToolExecutions,
-} = require("../../agent-system/runtimes/governed");
+} = require("../../agent-system/runtimes/governed/index.ts");
 
 describe("worker result grounding", () => {
   it("corrects a Chinese claim that a successfully completed tool was not called", () => {

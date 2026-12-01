@@ -11,11 +11,11 @@ const {
   interrupt,
 } = require("@langchain/langgraph");
 const { createChatModel } = require("../../resources/models.ts");
-const { buildAgentGraph } = require("../graph");
+const { buildAgentGraph } = require("../graph.ts");
 const { contentText, finalText, userContent } = require("../message.ts");
 const { getCustomCheckpointer } = require("../checkpointer.ts");
 const { childRunnableConfig, withAgentStepTrace } = require("../observability");
-const { consumeGraphStream } = require("./stream");
+const { consumeGraphStream } = require("./stream.ts");
 const { recursionLimitFor } = require("../executionLimits.ts");
 
 const MAX_WORKERS_PER_ROUND = 8;
@@ -133,6 +133,7 @@ function evidenceId(item) {
     .slice(0, 20)}`;
 }
 
+/** @param {object[]} items @param {{id:string}|null} workItem */
 function normalizeEvidence(items = [], workItem = null) {
   return items.map((item) => ({
     ...item,

@@ -1,9 +1,10 @@
-const { toolRegistry } = require("../../../tools");
-const { AgentToolContext } = require("../../../tools/context.ts");
-const { toLangChainTool } = require("../../../tools/descriptor.ts");
-const { resolveAvailableSkill } = require("../../../agent-skills/registry.ts");
-const { withAgentToolTrace } = require("../../observability");
-const { workspaceFileRelativePath } = require("../../attachments.ts");
+import type { GovernedContext } from "./types.ts";
+import { toolRegistry } from "../../../tools/index.ts";
+import { AgentToolContext } from "../../../tools/context.ts";
+import { executeRegisteredTool } from "../../../tools/descriptor.ts";
+import { resolveAvailableSkill } from "../../../agent-skills/registry.ts";
+import { withAgentToolTrace } from "../../observability.js";
+import { workspaceFileRelativePath } from "../../attachments.ts";
 
 type GovernedPlan = import("./types.ts").GovernedPlan;
 type GovernedTask = import("./types.ts").GovernedTask;
@@ -145,7 +146,7 @@ function parse3gppConversionRequest(
 }
 
 function is3gppMarkdownConversionAgent(
-  agent: { runtimeConfig?: { workflow?: string } } = {}
+  agent: { runtimeConfig?: Record<string, unknown> } = {}
 ): boolean {
   return agent.runtimeConfig?.workflow === "3gpp-markdown-conversion";
 }
@@ -257,13 +258,13 @@ async function executeQuick3gppLookup({
   activatedSkillScope = null,
 }: {
   request: string;
-  run: Record<string, any>;
-  workspace: Record<string, any>;
-  user: Record<string, any> | null;
-  agent: Record<string, any>;
+  run: GovernedContext["run"];
+  workspace: GovernedContext["workspace"];
+  user: GovernedContext["user"];
+  agent: GovernedContext["agent"];
   emit: (event: string, payload?: Record<string, unknown>) => Promise<void>;
   signal?: AbortSignal;
-  budget?: Record<string, any>;
+  budget?: GovernedContext["budget"];
   activatedSkillScope?: Map<string, any> | null;
 }): Promise<{ text: string; sources: Record<string, unknown>[] } | null> {
   const meeting = parse3gppMeetingRequest(request);
@@ -290,7 +291,7 @@ async function executeQuick3gppLookup({
     const descriptor = toolRegistry.get(toolId);
     if (!descriptor) return null;
     return JSON.parse(
-      await toLangChainTool(descriptor, context).func(args, undefined, {
+      await executeRegisteredTool(descriptor, context, args, {
         toolCall: { id: `${run.id}:quick-3gpp:${suffix}` },
       })
     );
@@ -326,13 +327,13 @@ async function execute3gppMarkdownConversion({
   activatedSkillScope = null,
 }: {
   args: { tdoc?: string; input_path?: string };
-  run: Record<string, any>;
-  workspace: Record<string, any>;
-  user: Record<string, any> | null;
-  agent: Record<string, any>;
+  run: GovernedContext["run"];
+  workspace: GovernedContext["workspace"];
+  user: GovernedContext["user"];
+  agent: GovernedContext["agent"];
   emit: (event: string, payload?: Record<string, unknown>) => Promise<void>;
   signal?: AbortSignal;
-  budget?: Record<string, any>;
+  budget?: GovernedContext["budget"];
   activatedSkillScope?: Map<string, any> | null;
 }): Promise<{
   text: string;
@@ -366,7 +367,7 @@ async function execute3gppMarkdownConversion({
       { input: toolArgs, metadata: { toolId: descriptor.id } },
       async () =>
         JSON.parse(
-          await toLangChainTool(descriptor, context).func(toolArgs, undefined, {
+          await executeRegisteredTool(descriptor, context, toolArgs, {
             toolCall: { id: `${run.id}:3gpp-convert:${suffix}` },
           })
         )
@@ -548,7 +549,7 @@ function normalized3gppReviewPlan(
   };
 }
 
-module.exports = {
+export {
   classify3gppRequest,
   execute3gppMarkdownConversion,
   executeQuick3gppLookup,

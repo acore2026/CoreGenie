@@ -1,7 +1,7 @@
 /* eslint-env jest, node */
 const {
   groundWorkerResultInToolExecutions,
-} = require("../../agent-system/runtimes/governed");
+} = require("../../agent-system/runtimes/governed/index.ts");
 
 describe("governed worker durable result grounding", () => {
   it("corrects a false no-execution summary without required completion tools", () => {

@@ -1,21 +1,27 @@
-const { Command } = require("@langchain/langgraph");
-const { buildAgentGraph } = require("../graph");
-const { finalText, userContent } = require("../message.ts");
-const { retrieveWorkspaceContext } = require("../../tools/rag.ts");
-const { withRetrieverTrace } = require("../observability");
-const { consumeGraphStream } = require("./stream");
-const {
+import {
+  runAttachments,
+  type RuntimeContext,
+  type RuntimeResult,
+} from "./types.ts";
+import { record } from "../message.ts";
+import { Command } from "@langchain/langgraph";
+import { buildAgentGraph } from "../graph.ts";
+import { finalText, userContent } from "../message.ts";
+import { retrieveWorkspaceContext } from "../../tools/rag.ts";
+import { withRetrieverTrace } from "../observability.js";
+import { consumeGraphStream } from "./stream.ts";
+import {
   activatedSkillsPrompt,
   restoreActivatedSkills,
-} = require("../activatedSkills.ts");
-const { recursionLimitFor } = require("../executionLimits.ts");
+} from "../activatedSkills.ts";
+import { recursionLimitFor } from "../executionLimits.ts";
 
 async function executeSegment({
   run,
   workspace,
   user,
   agent,
-  history,
+  history = [],
   emit,
   signal,
   runnableConfig,
@@ -26,7 +32,7 @@ async function executeSegment({
   inheritedSkills = [],
   depth = 0,
   maxLocalToolCalls = null,
-}) {
+}: RuntimeContext): Promise<RuntimeResult> {
   const sharedBudget = budget || {
     calls: 0,
     subagentCalls: 0,
@@ -41,8 +47,8 @@ async function executeSegment({
     user?.id ?? run?.user_id
   );
   const inheritedSkillContext = activatedSkillsPrompt(inheritedSkills);
-  let sources = [];
-  let retrievedContext = [];
+  let sources: unknown[] = [];
+  let retrievedContext: string[] = [];
   if (["query", "chat"].includes(run.mode)) {
     const retrieved = await withRetrieverTrace(
       "retrieve-workspace-context",
@@ -55,8 +61,18 @@ async function executeSegment({
           query: run.prompt,
         })
     );
-    retrievedContext = retrieved.map((entry) => entry.text).filter(Boolean);
-    sources = retrieved.map((entry) => entry.source).filter(Boolean);
+    retrievedContext = retrieved
+      .map(
+        (entry: Awaited<ReturnType<typeof retrieveWorkspaceContext>>[number]) =>
+          entry.text
+      )
+      .filter(Boolean);
+    sources = retrieved
+      .map(
+        (entry: Awaited<ReturnType<typeof retrieveWorkspaceContext>>[number]) =>
+          entry.source
+      )
+      .filter(Boolean);
     await emit("context.rag.recalled", {
       count: retrievedContext.length,
       sources,
@@ -84,7 +100,7 @@ async function executeSegment({
     depth,
     maxLocalToolCalls,
     systemPromptOverride: [
-      run.runtimeSnapshot?.systemPrompt || null,
+      record(run.runtimeSnapshot) ? run.runtimeSnapshot.systemPrompt : null,
       inheritedSkillContext || null,
     ]
       .filter(Boolean)
@@ -109,26 +125,29 @@ async function executeSegment({
                       )
                       .join("\n")}\n</retrieved_context>`
                   : run.prompt,
-                run.attachments
+                runAttachments(run.attachments)
               ),
             },
           ],
         };
   let streamedText = "";
-  let currentTurnId = null;
+  let currentTurnId: string | null = null;
   const graphRun = await graph.stream(graphInput, {
     ...runnableConfig,
     streamMode: ["messages", "values"],
     configurable: { thread_id: run.checkpointThreadId },
     recursionLimit: recursionLimitFor(
       run,
-      Math.min((run.configuration?.maxToolCalls || 10_000) * 2 + 100, 22_000)
+      Math.min(
+        (Number(run.configuration?.maxToolCalls) || 10_000) * 2 + 100,
+        22_000
+      )
     ),
     signal,
   });
   const finalState = await consumeGraphStream(
     graphRun,
-    async (token, { turnId } = {}) => {
+    async (token, { turnId }) => {
       if (currentTurnId && currentTurnId !== turnId)
         streamedText += streamedText.endsWith("\n") ? "\n" : "\n\n";
       currentTurnId = turnId || currentTurnId;
@@ -141,7 +160,9 @@ async function executeSegment({
       },
     }
   );
-  const pendingInterrupt = finalState?.__interrupt__?.[0]?.value;
+  const pendingInterrupt = Array.isArray(finalState?.__interrupt__)
+    ? finalState.__interrupt__[0]?.value
+    : null;
   if (pendingInterrupt)
     return { kind: "interrupt", interrupt: pendingInterrupt, sources };
   return {
@@ -151,4 +172,4 @@ async function executeSegment({
   };
 }
 
-module.exports = { executeSegment };
+export { executeSegment };

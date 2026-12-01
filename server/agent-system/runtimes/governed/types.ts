@@ -1,8 +1,12 @@
-const { z } = require("zod");
-const { Annotation } = require("@langchain/langgraph");
-const { agentMaxConcurrency } = require("../../concurrency.ts");
-const { mergeActivatedSkills } = require("../../activatedSkills.ts");
-const { evidenceSchema } = require("../evidenceResearch");
+import type { RuntimeContext } from "../types.ts";
+import type { BaseMessageLike } from "@langchain/core/messages";
+import type { Attachment } from "../../../utils/helpers/chat/responses.ts";
+import type { ActivatedSkill } from "../../activatedSkills.ts";
+import { z } from "zod";
+import { Annotation } from "@langchain/langgraph";
+import { agentMaxConcurrency } from "../../concurrency.ts";
+import { mergeActivatedSkills } from "../../activatedSkills.ts";
+import { evidenceSchema } from "../evidenceResearch.js";
 
 export interface GovernedDefaults {
   readonly maxTasks: number;
@@ -135,17 +139,12 @@ export interface ContextItem {
   source?: Record<string, unknown> | null;
 }
 
-export interface ActivatedSkillRecord {
-  name: string;
-  revision?: string | null;
-  [key: string]: unknown;
-}
-
+export type ActivatedSkillRecord = ActivatedSkill;
 export interface GovernedStateValue {
   request: string;
-  history: unknown[];
-  attachments: unknown[];
-  controllerAttachments: unknown[];
+  history: BaseMessageLike[];
+  attachments: Attachment[];
+  controllerAttachments: Attachment[];
   clarification: string;
   contextItems: ContextItem[];
   activatedSkills: ActivatedSkillRecord[];
@@ -162,23 +161,7 @@ export interface GovernedStateValue {
   sources: unknown[];
 }
 
-export interface GovernedContext {
-  run: Record<string, any>;
-  workspace: Record<string, any>;
-  user: Record<string, any> | null;
-  thread?: Record<string, any> | null;
-  agent: Record<string, any>;
-  history?: unknown[];
-  emit: (event: string, payload?: Record<string, unknown>) => Promise<void>;
-  signal?: AbortSignal;
-  runnableConfig?: Record<string, unknown>;
-  onToken: (token: string) => Promise<void> | void;
-  budget?: Record<string, any>;
-  activatedSkillScope?: Map<string, any>;
-  inheritedSkills?: ActivatedSkillRecord[];
-  depth?: number;
-}
-
+export type GovernedContext = RuntimeContext;
 function mergeById<T extends { id?: string }>(
   current: T[] = [],
   updates: T[] = []
@@ -191,30 +174,40 @@ function mergeById<T extends { id?: string }>(
 }
 
 const GovernedState = Annotation.Root({
-  request: Annotation({ default: () => "" }),
-  history: Annotation({ default: () => [] }),
-  attachments: Annotation({ default: () => [] }),
-  controllerAttachments: Annotation({ default: () => [] }),
-  clarification: Annotation({ default: () => "" }),
-  contextItems: Annotation({ reducer: mergeById, default: () => [] }),
-  activatedSkills: Annotation({
+  request: Annotation<GovernedStateValue["request"]>(),
+  history: Annotation<GovernedStateValue["history"]>(),
+  attachments: Annotation<GovernedStateValue["attachments"]>(),
+  controllerAttachments:
+    Annotation<GovernedStateValue["controllerAttachments"]>(),
+  clarification: Annotation<GovernedStateValue["clarification"]>(),
+  contextItems: Annotation<GovernedStateValue["contextItems"]>({
+    reducer: mergeById,
+    default: () => [],
+  }),
+  activatedSkills: Annotation<GovernedStateValue["activatedSkills"]>({
     reducer: mergeActivatedSkills,
     default: () => [],
   }),
-  planningFeedback: Annotation({ default: () => "" }),
-  planningAttempts: Annotation({ default: () => 0 }),
-  control: Annotation({ default: () => null }),
-  plan: Annotation({ default: () => null }),
-  workItem: Annotation({ default: () => null }),
-  taskResults: Annotation({ reducer: mergeById, default: () => [] }),
-  evidence: Annotation({ reducer: mergeById, default: () => [] }),
-  review: Annotation({ default: () => null }),
-  reviewRound: Annotation({ default: () => 0 }),
-  finalResponse: Annotation({ default: () => "" }),
-  sources: Annotation({ default: () => [] }),
+  planningFeedback: Annotation<GovernedStateValue["planningFeedback"]>(),
+  planningAttempts: Annotation<GovernedStateValue["planningAttempts"]>(),
+  control: Annotation<GovernedStateValue["control"]>(),
+  plan: Annotation<GovernedStateValue["plan"]>(),
+  workItem: Annotation<GovernedStateValue["workItem"]>(),
+  taskResults: Annotation<GovernedStateValue["taskResults"]>({
+    reducer: mergeById,
+    default: () => [],
+  }),
+  evidence: Annotation<GovernedStateValue["evidence"]>({
+    reducer: mergeById,
+    default: () => [],
+  }),
+  review: Annotation<GovernedStateValue["review"]>(),
+  reviewRound: Annotation<GovernedStateValue["reviewRound"]>(),
+  finalResponse: Annotation<GovernedStateValue["finalResponse"]>(),
+  sources: Annotation<GovernedStateValue["sources"]>(),
 });
 
-module.exports = {
+export {
   DEFAULTS,
   GovernedState,
   mergeById,

@@ -1,17 +1,17 @@
-const { AgentRunTask } = require("../../../../models/agentRunTask.ts");
-const { AgentRunEvidence } = require("../../../../models/agentRunEvidence.ts");
-const { agentListForPrompt } = require("../../../../resources/agents.ts");
-const { createChatModel } = require("../../../../resources/models.ts");
-const { activatedSkillsPrompt } = require("../../../activatedSkills.ts");
-const { contentText } = require("../../../message.ts");
-const {
+import { AgentRunTask } from "../../../../models/agentRunTask.ts";
+import { AgentRunEvidence } from "../../../../models/agentRunEvidence.ts";
+import { agentListForPrompt } from "../../../../resources/agents.ts";
+import { createChatModel } from "../../../../resources/models.ts";
+import { activatedSkillsPrompt } from "../../../activatedSkills.ts";
+import { contentText } from "../../../message.ts";
+import {
   childRunnableConfig,
   withAgentStepTrace,
-} = require("../../../observability");
-const { sourceFromEvidence } = require("../../evidenceResearch");
-const { DEFAULTS, reviewSchema } = require("../types.ts");
-const { normalizeReviewDecision } = require("../grounding.ts");
-const { invokeStructured, roleModel, validatePlan } = require("../planning.ts");
+} from "../../../observability.js";
+import { sourceFromEvidence } from "../../evidenceResearch.js";
+import { DEFAULTS, reviewSchema } from "../types.ts";
+import { normalizeReviewDecision } from "../grounding.ts";
+import { invokeStructured, roleModel, validatePlan } from "../planning.ts";
 
 type GovernedContext = import("../types.ts").GovernedContext;
 type GovernedStateValue = import("../types.ts").GovernedStateValue;
@@ -39,7 +39,7 @@ function createReviewNode(
         name: "review-agent-work",
         system: `${basePrompt}${activatedSkillContext ? `\n\n${activatedSkillContext}` : ""}\n\nReview completed and failed tasks against the user's request and the activated Skill instructions. Accept when supported, partial when the best possible answer should be returned with explicit gaps, or revise only for a material repair that can succeed with a different task. If the user requested a list or named fields but task results contain only a count, artifact path, truncated table, or incomplete rows, revise with a focused read task that returns every requested row and field in a compact form. Shared sources and directories should be stated once instead of repeated in every row. Do not accept a file path, output-length truncation, or fields omitted by truncation as a substitute for requested user-visible content. Do not repeat failed work unchanged.`,
         user: `Request:\n${state.request}\n\nPlan:\n${JSON.stringify(state.plan)}\n\nResults:\n${JSON.stringify(state.taskResults)}\n\nEvidence:\n${JSON.stringify(state.evidence)}`,
-        runnableConfig,
+        runnableConfig: runnableConfig ?? {},
       });
       return {
         review: normalizeReviewDecision(decision, state.taskResults),
@@ -139,7 +139,10 @@ function createSynthesizeNode(
         const model = createChatModel({
           workspace,
           model: roleModel(run, "controller"),
-          temperature: run.configuration?.temperature ?? 0.2,
+          temperature:
+            typeof run.configuration.temperature === "number"
+              ? run.configuration.temperature
+              : 0.2,
           thinking: run.configuration?.thinking !== false,
         });
         let text = "";
@@ -197,7 +200,9 @@ function createSynthesizeNode(
         const usedEvidence = [...used]
           .map((index) => evidence[index])
           .filter(Boolean);
-        await AgentRunEvidence.markUsed(usedEvidence.map((item) => item.id));
+        await AgentRunEvidence.markUsed(
+          usedEvidence.flatMap((item) => (item.id ? [item.id] : []))
+        );
         return {
           finalResponse: text,
           sources: usedEvidence.map(sourceFromEvidence),
@@ -206,7 +211,7 @@ function createSynthesizeNode(
     );
 }
 
-module.exports = {
+export {
   afterReview,
   createApplyRevisionNode,
   createReviewNode,

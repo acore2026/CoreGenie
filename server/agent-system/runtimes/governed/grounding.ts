@@ -1,6 +1,6 @@
-const { isGraphInterrupt } = require("@langchain/langgraph");
-const { normalizeToolId, toolRegistry } = require("../../../tools");
-const { finalText } = require("../../message.ts");
+import { isGraphInterrupt } from "@langchain/langgraph";
+import { normalizeToolId, toolRegistry } from "../../../tools/index.ts";
+import { finalText } from "../../message.ts";
 
 type EvidenceRecord = import("./types.ts").EvidenceRecord;
 type GovernedTask = import("./types.ts").GovernedTask;
@@ -471,7 +471,7 @@ function workerResultFromPlainText(
   return { summary, evidence: [], unresolved: [] };
 }
 
-module.exports = {
+export {
   blockedTaskResults,
   claimSaysNoToolResults,
   claimSaysToolDidNotRun,

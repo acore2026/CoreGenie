@@ -1,21 +1,32 @@
-const { ResourceRegistry } = require("../resources/registry.ts");
-const { toLangChainTool } = require("./descriptor.ts");
-const sandbox = require("./sandbox.ts");
-const filesystem = require("./filesystem.ts");
-const memory = require("./memory.ts");
-const web = require("./web.ts");
-const rag = require("./rag.ts");
-const userInput = require("./userInput.ts");
-const skills = require("./skills.ts");
-const vision = require("./vision.ts");
-const knowledge = require("./knowledge.ts");
-const globalKnowledge = require("./globalKnowledge.ts");
-const threeGpp = require("./threeGpp/index.ts");
-const schedule = require("./schedule.ts");
-const { readCatalog } = require("./referenceCatalog.ts");
+import type { RegisteredTool } from "./descriptor.ts";
+import type { RosterEntry } from "./subagent.ts";
+import type { AgentToolContext } from "./context.ts";
+type Selection = Iterable<string> | null;
+type Agent = { tools?: unknown };
+interface SelectionOptions {
+  allowActions?: boolean;
+  availableAgents?: RosterEntry[];
+  excludeToolIds?: string[];
+  strictSelection?: boolean;
+}
+import { ResourceRegistry } from "../resources/registry.ts";
+import { toLangChainTool } from "./descriptor.ts";
+import * as sandbox from "./sandbox.ts";
+import * as filesystem from "./filesystem.ts";
+import * as memory from "./memory.ts";
+import * as web from "./web.ts";
+import * as rag from "./rag.ts";
+import * as userInput from "./userInput.ts";
+import * as skills from "./skills.ts";
+import * as vision from "./vision.ts";
+import * as knowledge from "./knowledge.ts";
+import * as globalKnowledge from "./globalKnowledge.ts";
+import * as threeGpp from "./threeGpp/index.ts";
+import * as schedule from "./schedule.ts";
+import { readCatalog } from "./referenceCatalog.ts";
 
 /** @type {ResourceRegistry<ReturnType<typeof import("./descriptor.ts").defineTool>>} */
-const toolRegistry = new ResourceRegistry("tool");
+const toolRegistry = new ResourceRegistry<RegisteredTool>("tool");
 for (const descriptor of [
   ...Object.values(sandbox),
   ...Object.values(filesystem),
@@ -42,7 +53,7 @@ for (const descriptor of [
   toolRegistry.register(descriptor);
 }
 
-const TOOL_ID_ALIASES = Object.freeze({
+const TOOL_ID_ALIASES: Readonly<Record<string, string>> = Object.freeze({
   "rag.search": "knowledge.search",
   rag_search: "knowledge.search",
   "filesystem-search": "filesystem.search",
@@ -61,7 +72,7 @@ const TOOL_ID_ALIASES = Object.freeze({
   filesystem_edit_file: "filesystem.write",
 });
 
-function normalizeToolId(toolId) {
+function normalizeToolId(toolId: unknown) {
   const value = String(toolId || "").trim();
   const normalized = TOOL_ID_ALIASES[value] || value;
   return (
@@ -74,12 +85,14 @@ function normalizeToolId(toolId) {
   );
 }
 
-function normalizedSelection(allowed) {
-  if (!allowed) return null;
+function normalizedSelection(allowed: Iterable<string>) {
   return new Set([...allowed].map(normalizeToolId));
 }
 
-function legacySelectionAllows(allowed, descriptor) {
+function legacySelectionAllows(
+  allowed: Selection,
+  descriptor: { id: string; name: string }
+) {
   if (!allowed) return true;
   const normalized = normalizedSelection(allowed);
   if (
@@ -104,7 +117,11 @@ function legacySelectionAllows(allowed, descriptor) {
   return false;
 }
 
-function taskSelectionAllows(allowed, descriptor, strictSelection = false) {
+function taskSelectionAllows(
+  allowed: Selection,
+  descriptor: { id: string; name: string },
+  strictSelection = false
+) {
   if (
     !strictSelection &&
     (descriptor.id.startsWith("skill.") || descriptor.id === "schedule.create")
@@ -114,8 +131,12 @@ function taskSelectionAllows(allowed, descriptor, strictSelection = false) {
 }
 
 function visibleToolDescriptorsForAgent(
-  agent,
-  { allowActions = true, excludeToolIds = [], strictSelection = false } = {}
+  agent: Agent,
+  {
+    allowActions = true,
+    excludeToolIds = [],
+    strictSelection = false,
+  }: SelectionOptions = {}
 ) {
   const allowed = Array.isArray(agent?.tools) ? new Set(agent.tools) : null;
   const excluded = new Set(excludeToolIds.map(normalizeToolId));
@@ -129,14 +150,14 @@ function visibleToolDescriptorsForAgent(
 }
 
 async function toolsForAgent(
-  agent,
-  context,
+  agent: Agent,
+  context: AgentToolContext,
   {
     allowActions = true,
     availableAgents = [],
     excludeToolIds = [],
     strictSelection = false,
-  } = {}
+  }: SelectionOptions = {}
 ) {
   const allowed = Array.isArray(agent?.tools) ? new Set(agent.tools) : null;
   const tools = visibleToolDescriptorsForAgent(agent, {
@@ -149,22 +170,23 @@ async function toolsForAgent(
     availableAgents.length > 0 &&
     legacySelectionAllows(allowed, { id: "agent.call", name: "call_agent" })
   ) {
-    const { createSubagentTool } = require("./subagent");
+    const { createSubagentTool } = await import("./subagent.ts");
     tools.push(createSubagentTool(context, availableAgents));
   }
   if (allowActions) {
-    const { activeMcpTools } = require("./mcp");
+    const { activeMcpTools } = await import("./mcp.ts");
     tools.push(...(await activeMcpTools(context, allowed)));
   }
   return tools;
 }
 
-module.exports = {
+export {
   legacySelectionAllows,
   normalizeToolId,
   taskSelectionAllows,
   toolRegistry,
   toolsForAgent,
   visibleToolDescriptorsForAgent,
-  ...require("./descriptor.ts"),
 };
+
+export * from "./descriptor.ts";

@@ -45,8 +45,8 @@ function normalizeRun(run: agent_runs | null) {
     configuration: parseJsonObject(run.configuration),
     runtimeKey: run.runtimeKey || "governed-agent",
     runtimeVersion: Number(run.runtimeVersion) || 1,
-    runtimeSnapshot: safeJsonParse(run.runtimeSnapshot, {}),
-    policySnapshot: safeJsonParse(run.policySnapshot, {}),
+    runtimeSnapshot: parseJsonObject(run.runtimeSnapshot),
+    policySnapshot: parseJsonObject(run.policySnapshot),
   };
 }
 

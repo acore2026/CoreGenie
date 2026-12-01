@@ -3,7 +3,7 @@ const {
   normalizeToolId,
   toolRegistry,
   visibleToolDescriptorsForAgent,
-} = require("../../tools");
+} = require("../../tools/index.ts");
 const { skillCatalogPrompt } = require("../../agent-skills/registry.ts");
 
 describe("Agent tool visibility", () => {

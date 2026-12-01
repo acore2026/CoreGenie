@@ -18,7 +18,7 @@ export const scheduledJobTools = {
   },
 
   availableTools: async function () {
-    const { toolRegistry } = await import("../../tools/index.js");
+    const { toolRegistry } = await import("../../tools/index.ts");
     const { MCPCompatibilityLayer } = await import("../../utils/MCP/index.ts");
     const categories = [
       {

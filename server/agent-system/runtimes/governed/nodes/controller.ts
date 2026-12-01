@@ -1,28 +1,30 @@
-const { interrupt } = require("@langchain/langgraph");
-const { AgentRunTask } = require("../../../../models/agentRunTask.ts");
-const { agentListForPrompt } = require("../../../../resources/agents.ts");
-const { createChatModel } = require("../../../../resources/models.ts");
-const {
+import { record } from "../../../message.ts";
+import { runAttachments } from "../../types.ts";
+import { interrupt } from "@langchain/langgraph";
+import { AgentRunTask } from "../../../../models/agentRunTask.ts";
+import { agentListForPrompt } from "../../../../resources/agents.ts";
+import { createChatModel } from "../../../../resources/models.ts";
+import {
   legacySelectionAllows,
   normalizeToolId,
   toolRegistry,
   visibleToolDescriptorsForAgent,
-} = require("../../../../tools");
-const {
+} from "../../../../tools/index.ts";
+import {
   activatedSkillSnapshot,
   activatedSkillsPrompt,
   restoreActivatedSkills,
-} = require("../../../activatedSkills.ts");
-const {
-  allowedToolIds: skillAllowedToolIds,
+} from "../../../activatedSkills.ts";
+import {
+  allowedToolIds as skillAllowedToolIds,
   availableSkills,
   skillCatalogPrompt,
-} = require("../../../../agent-skills/registry.ts");
-const {
+} from "../../../../agent-skills/registry.ts";
+import {
   childRunnableConfig,
   withAgentStepTrace,
-} = require("../../../observability");
-const {
+} from "../../../observability.js";
+import {
   activateSkillBeforePlanning,
   activateSkillControlTool,
   askUserTool,
@@ -39,8 +41,8 @@ const {
   skillToolRestrictionsEnabled,
   usedContextSources,
   validatePlan,
-} = require("../planning.ts");
-const {
+} from "../planning.ts";
+import {
   classify3gppRequest,
   execute3gppMarkdownConversion,
   executeQuick3gppLookup,
@@ -48,7 +50,7 @@ const {
   knowledgeToolGuidance,
   normalized3gppLookupPlan,
   parse3gppConversionRequest,
-} = require("../workflows.ts");
+} from "../workflows.ts";
 
 type GovernedContext = import("../types.ts").GovernedContext;
 type GovernedStateValue = import("../types.ts").GovernedStateValue;
@@ -61,7 +63,7 @@ function createControllerNode(
     activatedSkillScope,
   }: {
     basePrompt: string;
-    sharedBudget: Record<string, any>;
+    sharedBudget: NonNullable<GovernedContext["budget"]>;
     activatedSkillScope: Map<string, any>;
   }
 ) {
@@ -89,7 +91,10 @@ function createControllerNode(
           },
         });
         const conversionArgs = is3gppMarkdownConversionAgent(agent)
-          ? parse3gppConversionRequest(state.request, run.attachments)
+          ? parse3gppConversionRequest(
+              state.request,
+              runAttachments(run.attachments)
+            )
           : null;
         if (conversionArgs) {
           await emit("request.classified", {
@@ -259,7 +264,10 @@ function createControllerNode(
           createChatModel({
             workspace,
             model: roleModel(run, "controller"),
-            temperature: run.configuration?.temperature ?? 0.2,
+            temperature:
+              typeof run.configuration.temperature === "number"
+                ? run.configuration.temperature
+                : 0.2,
             thinking,
           }).bindTools(
             [
@@ -290,7 +298,9 @@ function createControllerNode(
         };
         const controllerThinking =
           run.configuration?.thinking ??
-          run.runtimeSnapshot?.runtimeConfig?.thinking ??
+          (record(run.runtimeSnapshot?.runtimeConfig)
+            ? run.runtimeSnapshot.runtimeConfig.thinking
+            : undefined) ??
           true;
         const decision = await controllerDecisionWithFallback({
           primaryModel: createControlModel(controllerThinking !== false),
@@ -476,7 +486,4 @@ function createRequestInputNode(context: GovernedContext) {
   };
 }
 
-module.exports = {
-  createControllerNode,
-  createRequestInputNode,
-};
+export { createControllerNode, createRequestInputNode };

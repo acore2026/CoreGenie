@@ -1,6 +1,5 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { filesystem } from "../services/workspaceFiles/manager.ts";
 import type { AgentSubmission } from "./submission.ts";
 import type { Attachment } from "../utils/helpers/chat/responses.ts";
 
@@ -40,6 +39,7 @@ async function normalizeAgentAttachments({
     (attachment) => attachment?.mime === WORKSPACE_FILE_MIME
   );
   if (!workspaceFiles.length) return attachments;
+  const { filesystem } = await import("../services/workspaceFiles/manager.ts");
   const manager = filesystem.forWorkspace(workspace?.id);
   await manager.ensureInitialized();
   const validated = new Map<Attachment, Attachment>();

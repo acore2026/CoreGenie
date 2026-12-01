@@ -10,7 +10,7 @@ jest.mock("../../models/agentToolExecution.ts", () => ({
 jest.mock("../../resources/agents.ts", () => ({
   resolveAgent: jest.fn(),
 }));
-jest.mock("../../agent-system/runtimes/invoke", () => ({
+jest.mock("../../agent-system/runtimes/invoke.ts", () => ({
   invokeAgentRuntime: jest.fn(),
 }));
 jest.mock("../../agent-system/observability", () => ({
@@ -18,12 +18,12 @@ jest.mock("../../agent-system/observability", () => ({
 }));
 
 const { resolveAgent } = require("../../resources/agents.ts");
-const { invokeAgentRuntime } = require("../../agent-system/runtimes/invoke");
+const { invokeAgentRuntime } = require("../../agent-system/runtimes/invoke.ts");
 const { AgentToolContext } = require("../../tools/context.ts");
 const {
   createSubagentTool,
   inheritedSkillSnapshots,
-} = require("../../tools/subagent");
+} = require("../../tools/subagent.ts");
 
 describe("subagent Skill inheritance", () => {
   it("passes every activated Skill as a serializable child snapshot", () => {

@@ -54,7 +54,7 @@ const {
   workerContinuationInstruction,
   workerResultFromPlainText,
   workerSystemPrompt,
-} = require("../../agent-system/runtimes/governed");
+} = require("../../agent-system/runtimes/governed/index.ts");
 const {
   Annotation,
   Command,
@@ -69,7 +69,7 @@ const {
   normalizeToolId,
   taskSelectionAllows,
   toolRegistry,
-} = require("../../tools");
+} = require("../../tools/index.ts");
 
 const context = {
   run: { id: "run-1", prompt: "Research the latest meeting agenda" },

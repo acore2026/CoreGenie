@@ -1,18 +1,48 @@
-const {
+import type { RuntimeContext } from "./runtimes/types.ts";
+import type { BaseCheckpointSaver } from "@langchain/langgraph";
+import { updatePlan } from "../tools/plan.ts";
+import { toLangChainTool } from "../tools/descriptor.ts";
+interface Options extends Pick<
+  RuntimeContext,
+  | "run"
+  | "workspace"
+  | "user"
+  | "agent"
+  | "emit"
+  | "signal"
+  | "budget"
+  | "depth"
+  | "maxLocalToolCalls"
+  | "activatedSkillScope"
+> {
+  systemPromptOverride?: string | null;
+  checkpointerOverride?: BaseCheckpointSaver | null;
+  excludeToolIds?: string[];
+  disableTools?: boolean;
+  taskId?: string | null;
+  taskTitle?: string | null;
+  maxConsecutiveNoProgress?: number;
+  onNoProgress?: ((error: Error) => void) | null;
+  includeSkillCatalog?: boolean;
+}
+import {
   createAgent,
   modelCallLimitMiddleware,
   humanInTheLoopMiddleware,
-} = require("langchain");
-const { createChatModel, selectedProvider } = require("../resources/models.ts");
-const { composeAgentPrompt } = require("../resources/prompts.ts");
-const { agentListForPrompt } = require("../resources/agents.ts");
-const { toolsForAgent, visibleToolDescriptorsForAgent } = require("../tools");
-const { AgentToolContext } = require("../tools/context.ts");
-const { getCheckpointer } = require("./checkpointer.ts");
-const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
-const { reasoningOnlyFallbackMiddleware } = require("./modelMiddleware.ts");
-const { skillCatalogPrompt } = require("../agent-skills/registry.ts");
-const { executionLimitsDisabled } = require("./executionLimits.ts");
+} from "langchain";
+import { createChatModel, selectedProvider } from "../resources/models.ts";
+import { composeAgentPrompt } from "../resources/prompts.ts";
+import { agentListForPrompt } from "../resources/agents.ts";
+import {
+  toolsForAgent,
+  visibleToolDescriptorsForAgent,
+} from "../tools/index.ts";
+import { AgentToolContext } from "../tools/context.ts";
+import { getCheckpointer } from "./checkpointer.ts";
+import { AgentSkillWhitelist } from "../models/agentSkillWhitelist.ts";
+import { reasoningOnlyFallbackMiddleware } from "./modelMiddleware.ts";
+import { skillCatalogPrompt } from "../agent-skills/registry.ts";
+import { executionLimitsDisabled } from "./executionLimits.ts";
 
 async function buildAgentGraph({
   run,
@@ -34,7 +64,7 @@ async function buildAgentGraph({
   onNoProgress = null,
   includeSkillCatalog = true,
   activatedSkillScope = null,
-}) {
+}: Options) {
   const effectiveExcludedToolIds = [
     ...new Set([
       ...excludeToolIds,
@@ -69,7 +99,10 @@ async function buildAgentGraph({
     agent: configuredAgent,
     emit,
     signal,
-    approvalMode: run.configuration?.approvalMode || "always_allow",
+    approvalMode:
+      typeof run.configuration.approvalMode === "string"
+        ? run.configuration.approvalMode
+        : "always_allow",
     budget,
     depth,
     maxLocalToolCalls,
@@ -98,10 +131,7 @@ async function buildAgentGraph({
     depth === 0 &&
     !effectiveExcludedToolIds.includes("plan.update")
   ) {
-    const { updatePlan } = require("../tools/plan.ts");
-    tools.push(
-      require("../tools/descriptor.ts").toLangChainTool(updatePlan, context)
-    );
+    tools.push(toLangChainTool(updatePlan, context));
     visibleToolIds.add(updatePlan.id);
   }
   const systemPrompt = systemPromptOverride
@@ -109,7 +139,7 @@ async function buildAgentGraph({
         systemPromptOverride,
         includeSkillCatalog
           ? await skillCatalogPrompt(configuredAgent, workspace, null, {
-              visibleToolIds,
+              visibleToolIds: [...visibleToolIds],
               userId: user?.id ?? run?.user_id,
               enforceAllowedTools:
                 run?.configuration?.enforceSkillToolRestrictions === true ||
@@ -123,16 +153,25 @@ async function buildAgentGraph({
         agent: configuredAgent,
         user,
         workspace,
-        runtimePrompt: run.configuration?.systemPrompt || null,
-        visibleToolIds,
+        runtimePrompt:
+          typeof run.configuration.systemPrompt === "string"
+            ? run.configuration.systemPrompt
+            : null,
+        visibleToolIds: [...visibleToolIds],
         enforceSkillToolRestrictions:
           run?.configuration?.enforceSkillToolRestrictions === true ||
           run?.policySnapshot?.enforceSkillToolRestrictions === true,
       });
   const modelOptions = {
     workspace,
-    model: run.configuration?.model || null,
-    temperature: run.configuration?.temperature,
+    model:
+      typeof run.configuration.model === "string"
+        ? run.configuration.model
+        : null,
+    temperature:
+      typeof run.configuration.temperature === "number"
+        ? run.configuration.temperature
+        : undefined,
     thinking: run.configuration?.thinking !== false,
   };
   const model = createChatModel(modelOptions);
@@ -141,10 +180,8 @@ async function buildAgentGraph({
     run.runtimeKey === "default-react" &&
     run.configuration?.contextCompactionEnabled === true
   ) {
-    const {
-      contextCompactionMiddleware,
-      SUMMARY_TOKENS,
-    } = require("./contextCompaction");
+    const { contextCompactionMiddleware, SUMMARY_TOKENS } =
+      await import("./contextCompaction.js");
     middleware.push(
       contextCompactionMiddleware({
         run,
@@ -211,7 +248,9 @@ async function buildAgentGraph({
         .map((name) => [
           name,
           {
-            allowedDecisions: ["approve", "reject"],
+            allowedDecisions: ["approve", "reject"] satisfies (
+              "approve" | "reject"
+            )[],
             description: `Approve ${name} execution`,
           },
         ])
@@ -222,7 +261,7 @@ async function buildAgentGraph({
 
   return createAgent({
     name: `agent_${agent?.id || "default"}`,
-    description: agent?.description || "AnythingLLM Agent",
+
     model,
     tools,
     systemPrompt,
@@ -231,4 +270,4 @@ async function buildAgentGraph({
   });
 }
 
-module.exports = { buildAgentGraph };
+export { buildAgentGraph };

@@ -48,7 +48,7 @@ function mergeActivatedSkills<T extends { name: string }>(
 
 function activatedSkillsPrompt(
   skills: ActivatedSkill[] = [],
-  visibleToolIds: string[] | null = null
+  visibleToolIds: Iterable<string> | null = null
 ) {
   if (!skills.length) return "";
   const blocks = skills.map((skill) => {

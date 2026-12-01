@@ -40,7 +40,16 @@ interface Options {
   run: ToolRun;
   workspace: AgentSubmission["workspace"];
   user?: Pick<users, "id" | "username"> | null;
-  agent: ReturnType<typeof agentSnapshot>;
+  agent: Omit<ReturnType<typeof agentSnapshot>, "skills"> & {
+    skills?: {
+      id: number;
+      name: string;
+      description?: string;
+      revision?: string | null;
+    }[];
+    runtimeKey?: string;
+    runtimeConfig?: Record<string, unknown>;
+  };
   emit: (event: string, payload?: Record<string, unknown>) => Promise<void>;
   signal?: AbortSignal;
   approvalMode?: string;

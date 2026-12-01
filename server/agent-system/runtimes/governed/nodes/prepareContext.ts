@@ -1,26 +1,26 @@
-const crypto = require("crypto");
-const { Memory } = require("../../../../models/memory.ts");
-const { ModelCapability } = require("../../../../models/modelCapability.ts");
-const {
+import * as crypto from "crypto";
+import { Memory } from "../../../../models/memory.ts";
+import { ModelCapability } from "../../../../models/modelCapability.ts";
+import {
   createChatModel,
   selectedProvider,
-} = require("../../../../resources/models.ts");
-const { retrieveWorkspaceContext } = require("../../../../tools/rag.ts");
-const {
+} from "../../../../resources/models.ts";
+import { retrieveWorkspaceContext } from "../../../../tools/rag.ts";
+import {
   contentText,
   isImageAttachment,
   userContent,
-} = require("../../../message.ts");
-const {
+} from "../../../message.ts";
+import {
   childRunnableConfig,
   withRetrieverTrace,
-} = require("../../../observability");
-const { roleModel } = require("../planning.ts");
-const {
+} from "../../../observability.js";
+import { roleModel } from "../planning.ts";
+import {
   is3gppMarkdownConversionAgent,
   shouldRecallPersonalMemory,
   shouldRetrieveWorkspaceContext,
-} = require("../workflows.ts");
+} from "../workflows.ts";
 
 type ContextItem = import("../types.ts").ContextItem;
 type GovernedContext = import("../types.ts").GovernedContext;
@@ -41,11 +41,17 @@ function createPrepareContextNode(context: GovernedContext) {
     }
 
     const recallMemory = shouldRecallPersonalMemory(state.request, {
-      autoRecall: run.configuration?.autoRecall,
+      autoRecall:
+        typeof run.configuration?.autoRecall === "boolean"
+          ? run.configuration.autoRecall
+          : undefined,
       userId: user?.id,
     });
     const recallWorkspace = shouldRetrieveWorkspaceContext(state.request, {
-      autoRecall: run.configuration?.autoRecall,
+      autoRecall:
+        typeof run.configuration?.autoRecall === "boolean"
+          ? run.configuration.autoRecall
+          : undefined,
       mode: run.mode,
     });
     const summaryKey = recallMemory
@@ -230,4 +236,4 @@ function createPrepareContextNode(context: GovernedContext) {
   };
 }
 
-module.exports = { createPrepareContextNode };
+export { createPrepareContextNode };

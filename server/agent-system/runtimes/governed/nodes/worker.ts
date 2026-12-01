@@ -1,28 +1,25 @@
-const { Send } = require("@langchain/langgraph");
-const { AgentRunTask } = require("../../../../models/agentRunTask.ts");
-const { AgentRunEvidence } = require("../../../../models/agentRunEvidence.ts");
-const {
-  AgentToolExecution,
-} = require("../../../../models/agentToolExecution.ts");
-const { resolveAgent } = require("../../../../resources/agents.ts");
-const { buildAgentGraph } = require("../../../graph");
-const {
+import type { RunnableConfig } from "@langchain/core/runnables";
+import { record } from "../../../message.ts";
+import { Send } from "@langchain/langgraph";
+import { AgentRunTask } from "../../../../models/agentRunTask.ts";
+import { AgentRunEvidence } from "../../../../models/agentRunEvidence.ts";
+import { AgentToolExecution } from "../../../../models/agentToolExecution.ts";
+import { resolveAgent } from "../../../../resources/agents.ts";
+import { buildAgentGraph } from "../../../graph.ts";
+import {
   executionLimitsDisabled,
   recursionLimitFor,
-} = require("../../../executionLimits.ts");
-const {
+} from "../../../executionLimits.ts";
+import {
   activatedSkillsPrompt,
   restoreActivatedSkills,
-} = require("../../../activatedSkills.ts");
-const { getCheckpointer } = require("../../../checkpointer.ts");
-const { finalText } = require("../../../message.ts");
-const { childRunnableConfig } = require("../../../observability");
-const {
-  normalizeEvidence,
-  parseJsonObject,
-} = require("../../evidenceResearch");
-const { DEFAULTS, workerResultSchema } = require("../types.ts");
-const {
+} from "../../../activatedSkills.ts";
+import { getCheckpointer } from "../../../checkpointer.ts";
+import { finalText } from "../../../message.ts";
+import { childRunnableConfig } from "../../../observability.js";
+import { normalizeEvidence, parseJsonObject } from "../../evidenceResearch.js";
+import { DEFAULTS, workerResultSchema } from "../types.ts";
+import {
   blockedTaskResults,
   groundWorkerResultInToolExecutions,
   isTerminalTaskError,
@@ -36,19 +33,43 @@ const {
   workerContinuationInstruction,
   workerResultFromPlainText,
   workerSystemPrompt,
-} = require("../grounding.ts");
-const {
+} from "../grounding.ts";
+import {
   contextPrompt,
   effectiveTaskToolIds,
   roleModel,
   skillToolRestrictionsEnabled,
-} = require("../planning.ts");
-const { isQuick3gppLookupTask } = require("../workflows.ts");
+} from "../planning.ts";
+import { isQuick3gppLookupTask } from "../workflows.ts";
 
 type GovernedContext = import("../types.ts").GovernedContext;
 type GovernedStateValue = import("../types.ts").GovernedStateValue;
 type TaskResult = import("../types.ts").TaskResult;
 
+async function taskHistory(runId: string, taskId: string) {
+  const rows = await AgentToolExecution.listForTask(runId, taskId);
+  return rows
+    .filter((row) => row !== null)
+    .map((row) => ({
+      ...row,
+      operation_key: row.operation_key ?? undefined,
+      result_summary: row.result_summary ?? undefined,
+      arguments: record(row.arguments) ? row.arguments : undefined,
+      result: record(row.result)
+        ? {
+            ...row.result,
+            ok: typeof row.result.ok === "boolean" ? row.result.ok : undefined,
+            code:
+              typeof row.result.code === "string" ? row.result.code : undefined,
+            summary:
+              typeof row.result.summary === "string"
+                ? row.result.summary
+                : undefined,
+            data: row.result.data,
+          }
+        : undefined,
+    }));
+}
 function createScheduleNode(context: GovernedContext) {
   const { emit } = context;
   return async (state: GovernedStateValue) => {
@@ -97,13 +118,13 @@ function createWorkerNode(
     activatedSkillScope,
   }: {
     basePrompt: string;
-    sharedBudget: Record<string, any>;
+    sharedBudget: NonNullable<GovernedContext["budget"]>;
     activatedSkillScope: Map<string, any>;
   }
 ) {
   const { run, workspace, user, agent, emit, signal } = context;
 
-  return async (state: GovernedStateValue, config: Record<string, unknown>) => {
+  return async (state: GovernedStateValue, config: RunnableConfig) => {
     const taskItem = state.workItem!;
     const startedAt = Date.now();
     const workerAgent = taskItem.assignedAgentId
@@ -194,7 +215,9 @@ function createWorkerNode(
         thinking:
           run.configuration?.thinking ??
           workerAgent.runtimeConfig?.thinking ??
-          run.runtimeSnapshot?.runtimeConfig?.thinking ??
+          (record(run.runtimeSnapshot?.runtimeConfig)
+            ? run.runtimeSnapshot.runtimeConfig.thinking
+            : undefined) ??
           true,
         model: roleModel(run, "worker"),
         toolOverrides: allowedToolIds,
@@ -238,7 +261,10 @@ function createWorkerNode(
       taskTimeout?.unref?.();
       try {
         const durableTask = await AgentRunTask.get(taskItem.id);
-        if (["cancelled", "skipped"].includes(durableTask?.status)) {
+        if (
+          durableTask &&
+          ["cancelled", "skipped"].includes(durableTask.status)
+        ) {
           const stopped = {
             id: taskItem.id,
             status: durableTask.status,
@@ -252,9 +278,7 @@ function createWorkerNode(
           return { taskResults: [stopped] };
         }
         const priorExecutions =
-          attempt > 1
-            ? await AgentToolExecution.listForTask(run.id, taskItem.id)
-            : [];
+          attempt > 1 ? await taskHistory(run.id, taskItem.id) : [];
         const workerGraph = await buildAgentGraph({
           run: workerRun,
           workspace,
@@ -308,7 +332,9 @@ function createWorkerNode(
           ),
           signal: taskSignal,
         };
-        let invocationInput: { messages: unknown[] } = {
+        let invocationInput: {
+          messages: import("@langchain/core/messages").BaseMessageLike[];
+        } = {
           messages: [
             {
               role: "user",
@@ -334,10 +360,7 @@ function createWorkerNode(
             parsed = null;
             parseError = error as Error;
           }
-          const taskExecutions = await AgentToolExecution.listForTask(
-            run.id,
-            taskItem.id
-          );
+          const taskExecutions = await taskHistory(run.id, taskItem.id);
           const completedToolIds = new Set<string>(
             taskExecutions
               .filter(
@@ -411,13 +434,16 @@ function createWorkerNode(
           parsed,
           taskItem,
           requiredToolIds,
-          await AgentToolExecution.listForTask(run.id, taskItem.id)
+          await taskHistory(run.id, taskItem.id)
         );
         const evidence = normalizeEvidence(parsed.evidence, {
           id: taskItem.id,
         });
         const latestTask = await AgentRunTask.get(taskItem.id);
-        if (["cancelled", "skipped"].includes(latestTask?.status)) {
+        if (
+          latestTask &&
+          ["cancelled", "skipped"].includes(latestTask.status)
+        ) {
           return {
             taskResults: [
               {
@@ -461,7 +487,7 @@ function createWorkerNode(
         if (signal?.aborted) throw taskError;
         const priorExecutions =
           (taskError as any)?.code === "TASK_NO_PROGRESS"
-            ? await AgentToolExecution.listForTask(run.id, taskItem.id)
+            ? await taskHistory(run.id, taskItem.id)
             : [];
         const retryNoProgress = shouldRetryNoProgressTask({
           error: taskError,
@@ -510,8 +536,4 @@ function createWorkerNode(
   };
 }
 
-module.exports = {
-  createDispatchRouter,
-  createScheduleNode,
-  createWorkerNode,
-};
+export { createDispatchRouter, createScheduleNode, createWorkerNode };

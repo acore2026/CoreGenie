@@ -1,3 +1,4 @@
+import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 let checkpointerPromise: ReturnType<typeof createCheckpointer> | null = null;
 let customCheckpointerPromise: ReturnType<typeof createCheckpointer> | null =
   null;
@@ -28,8 +29,6 @@ function postgresSchema(custom = false) {
 }
 
 async function createCheckpointer(custom = false) {
-  const { PostgresSaver } =
-    await import("@langchain/langgraph-checkpoint-postgres");
   const saver = PostgresSaver.fromConnString(postgresConnectionString(), {
     schema: postgresSchema(custom),
   });

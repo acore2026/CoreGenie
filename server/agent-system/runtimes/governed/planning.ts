@@ -1,28 +1,28 @@
-const { tool } = require("@langchain/core/tools");
-const { z } = require("zod");
-const { createChatModel } = require("../../../resources/models.ts");
-const {
+import type { RunnableConfig } from "@langchain/core/runnables";
+import type { GovernedContext } from "./types.ts";
+import { tool } from "@langchain/core/tools";
+import { z } from "zod";
+import { createChatModel } from "../../../resources/models.ts";
+import {
   legacySelectionAllows,
   normalizeToolId,
   toolRegistry,
-} = require("../../../tools");
-const { AgentToolContext } = require("../../../tools/context.ts");
-const { toLangChainTool } = require("../../../tools/descriptor.ts");
-const { activatedSkillSnapshot } = require("../../activatedSkills.ts");
-const {
-  allowedToolIds: skillAllowedToolIds,
-} = require("../../../agent-skills/registry.ts");
-const { contentText, userContent } = require("../../message.ts");
-const { childRunnableConfig } = require("../../observability");
-const { parseJsonObject } = require("../evidenceResearch");
-const { DEFAULTS, planSchema } = require("./types.ts");
-const {
+} from "../../../tools/index.ts";
+import { AgentToolContext } from "../../../tools/context.ts";
+import { executeRegisteredTool } from "../../../tools/descriptor.ts";
+import { activatedSkillSnapshot } from "../../activatedSkills.ts";
+import { allowedToolIds as skillAllowedToolIds } from "../../../agent-skills/registry.ts";
+import { contentText, userContent } from "../../message.ts";
+import { childRunnableConfig } from "../../observability.js";
+import { parseJsonObject } from "../evidenceResearch.js";
+import { DEFAULTS, planSchema } from "./types.ts";
+import {
   scopedTaskId,
   taskHasWriteTool,
   taskRequestsArtifactWrite,
   taskRequestsKnowledgePublish,
-} = require("./grounding.ts");
-const { requestAllowsWrite } = require("./workflows.ts");
+} from "./grounding.ts";
+import { requestAllowsWrite } from "./workflows.ts";
 
 type ActivatedSkillRecord = import("./types.ts").ActivatedSkillRecord;
 type ContextItem = import("./types.ts").ContextItem;
@@ -243,8 +243,8 @@ function validatePlan(
     availableAgents = [],
     activatedSkills = [],
   }: {
-    run: Record<string, any>;
-    agent: Record<string, any>;
+    run: GovernedContext["run"];
+    agent: GovernedContext["agent"];
     availableAgents?: Array<{ id: number | string }>;
     activatedSkills?: ActivatedSkillRecord[];
   }
@@ -289,6 +289,7 @@ function validatePlan(
       legacySelectionAllows(configuredTools, publishDescriptor)
     );
     if (
+      publishDescriptor &&
       shouldAddPublishTool &&
       !normalizedAllowedToolIds.includes(publishDescriptor.id)
     )
@@ -309,8 +310,8 @@ function validatePlan(
           ? { id: "agent.call", name: "call_agent" }
           : toolRegistry.get(toolId);
       if (
-        !descriptor.id.startsWith("skill.") &&
-        !legacySelectionAllows(configuredTools, descriptor)
+        (!descriptor || !descriptor.id.startsWith("skill.")) &&
+        (!descriptor || !legacySelectionAllows(configuredTools, descriptor))
       )
         throw new Error(`Task ${task.id} selected disallowed tool ${toolId}.`);
     }
@@ -389,7 +390,7 @@ function modelMessages(
   system: string,
   state: { history?: unknown[] },
   userText: string,
-  attachments: unknown[] = []
+  attachments: import("./types.ts").GovernedStateValue["attachments"] = []
 ) {
   return [
     { role: "system", content: system },
@@ -456,13 +457,13 @@ async function activateSkillBeforePlanning({
 }: {
   name: string;
   skills: ActivatedSkillRecord[];
-  run: Record<string, any>;
-  workspace: Record<string, any>;
-  user: Record<string, any> | null;
-  agent: Record<string, any>;
+  run: GovernedContext["run"];
+  workspace: GovernedContext["workspace"];
+  user: GovernedContext["user"];
+  agent: GovernedContext["agent"];
   emit: (event: string, payload?: Record<string, unknown>) => Promise<void>;
   signal?: AbortSignal;
-  budget?: Record<string, any>;
+  budget?: GovernedContext["budget"];
   visibleToolIds: Set<string>;
   activatedSkillScope?: Map<string, any> | null;
 }) {
@@ -484,17 +485,22 @@ async function activateSkillBeforePlanning({
     activatedSkillScope,
   });
   const descriptor = toolRegistry.get("skill.activate");
+  if (!descriptor) throw new Error("Skill activation tool is unavailable.");
   const result = JSON.parse(
-    await toLangChainTool(descriptor, context).func({ name }, undefined, {
-      toolCall: {
-        id: `${run.id}:preplan:activate:${name}:${selected.revision}`,
-      },
-    })
+    await executeRegisteredTool(
+      descriptor,
+      context,
+      { name },
+      {
+        toolCall: {
+          id: `${run.id}:preplan:activate:${name}:${selected.revision}`,
+        },
+      }
+    )
   );
   if (!result?.ok)
     throw new Error(result?.summary || `Unable to activate Skill "${name}".`);
   const activated = context.activatedSkill(name) || selected;
-  context.activateSkill(activated);
   return activatedSkillSnapshot(activated);
 }
 
@@ -576,14 +582,14 @@ async function invokeStructured({
   user,
   runnableConfig,
 }: {
-  run: Record<string, any>;
-  workspace: Record<string, any>;
+  run: GovernedContext["run"];
+  workspace: GovernedContext["workspace"];
   role: string;
   schema: any;
   name: string;
   system: string;
   user: string;
-  runnableConfig?: Record<string, unknown>;
+  runnableConfig?: RunnableConfig;
 }) {
   const model = createChatModel({
     workspace,
@@ -640,7 +646,7 @@ function usedContextSources(text: string, items: ContextItem[] = []) {
   return [...used].map((index) => items[index]?.source).filter(Boolean);
 }
 
-module.exports = {
+export {
   DELEGATED_FALLBACK_WRITE_TOOLS,
   activateSkillBeforePlanning,
   activateSkillControlTool,

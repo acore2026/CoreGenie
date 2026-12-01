@@ -1,27 +1,27 @@
-const { Command, END, START, StateGraph } = require("@langchain/langgraph");
-const { recursionLimitFor } = require("../../executionLimits.ts");
-const { getCheckpointer } = require("../../checkpointer.ts");
-const { consumeGraphStream } = require("../stream");
-const types = require("./types.ts");
-const grounding = require("./grounding.ts");
-const workflows = require("./workflows.ts");
-const planning = require("./planning.ts");
-const { createPrepareContextNode } = require("./nodes/prepareContext.ts");
-const {
+import { record } from "../../message.ts";
+import { runAttachments, type RuntimeResult } from "../types.ts";
+import type { SharedBudget } from "../../../tools/context.ts";
+import { Command, END, START, StateGraph } from "@langchain/langgraph";
+import { recursionLimitFor } from "../../executionLimits.ts";
+import { getCheckpointer } from "../../checkpointer.ts";
+import { consumeGraphStream } from "../stream.ts";
+import * as types from "./types.ts";
+import { createPrepareContextNode } from "./nodes/prepareContext.ts";
+import {
   createControllerNode,
   createRequestInputNode,
-} = require("./nodes/controller.ts");
-const {
+} from "./nodes/controller.ts";
+import {
   createDispatchRouter,
   createScheduleNode,
   createWorkerNode,
-} = require("./nodes/worker.ts");
-const {
+} from "./nodes/worker.ts";
+import {
   afterReview,
   createApplyRevisionNode,
   createReviewNode,
   createSynthesizeNode,
-} = require("./nodes/reviewAndSynthesize.ts");
+} from "./nodes/reviewAndSynthesize.ts";
 
 type GovernedContext = import("./types.ts").GovernedContext;
 type GovernedStateValue = import("./types.ts").GovernedStateValue;
@@ -29,8 +29,12 @@ type GovernedStateValue = import("./types.ts").GovernedStateValue;
 async function createGovernedGraph(context: GovernedContext) {
   const { run, agent } = context;
   const basePrompt =
-    run.runtimeSnapshot?.systemPrompt || agent.systemPrompt || "";
-  const sharedBudget = context.budget || {
+    (typeof run.runtimeSnapshot?.systemPrompt === "string"
+      ? run.runtimeSnapshot.systemPrompt
+      : null) ||
+    agent.systemPrompt ||
+    "";
+  const sharedBudget: SharedBudget = context.budget || {
     calls: 0,
     subagentCalls: 0,
     actionTail: Promise.resolve(),
@@ -88,18 +92,20 @@ async function createGovernedGraph(context: GovernedContext) {
     .compile({ checkpointer: await getCheckpointer() });
 }
 
-async function executeSegment(context: GovernedContext) {
+async function executeSegment(
+  context: GovernedContext
+): Promise<RuntimeResult> {
   const { run, history, signal, runnableConfig } = context;
   const graph = await createGovernedGraph(context);
   const resume = run.configuration?.resume || null;
   const graphInput = run.configuration?.recover
     ? null
     : resume
-      ? new Command({ resume })
+      ? new Command<unknown, Record<string, unknown>, never>({ resume })
       : {
           request: run.prompt,
           history,
-          attachments: run.attachments || [],
+          attachments: runAttachments(run.attachments),
           controllerAttachments: [],
           reviewRound: 0,
           taskResults: [],
@@ -117,26 +123,26 @@ async function executeSegment(context: GovernedContext) {
     maxConcurrency: types.DEFAULTS.maxConcurrency,
     signal,
   });
-  const finalState = await consumeGraphStream(graphRun, async () => null);
-  const pendingInterrupt = finalState?.__interrupt__?.[0]?.value;
+  const finalState = await consumeGraphStream(graphRun, async () => {});
+  const pendingInterrupt = Array.isArray(finalState?.__interrupt__)
+    ? finalState.__interrupt__[0]?.value
+    : null;
   if (pendingInterrupt)
     return { kind: "interrupt", interrupt: pendingInterrupt, sources: [] };
   return {
     kind: "completed",
-    text: finalState?.finalResponse || "",
-    sources: finalState?.sources || [],
-    partial: finalState?.review?.status === "partial",
+    text:
+      typeof finalState?.finalResponse === "string"
+        ? finalState.finalResponse
+        : "",
+    sources: Array.isArray(finalState?.sources) ? finalState.sources : [],
+    partial:
+      record(finalState?.review) && finalState.review.status === "partial",
   };
 }
 
-module.exports = {
-  DEFAULTS: types.DEFAULTS,
-  GovernedState: types.GovernedState,
-  mergeById: types.mergeById,
-  taskSchema: types.taskSchema,
-  ...grounding,
-  ...workflows,
-  ...planning,
-  createGovernedGraph,
-  executeSegment,
-};
+export { DEFAULTS, GovernedState, mergeById, taskSchema } from "./types.ts";
+export * from "./grounding.ts";
+export * from "./workflows.ts";
+export * from "./planning.ts";
+export { createGovernedGraph, executeSegment };

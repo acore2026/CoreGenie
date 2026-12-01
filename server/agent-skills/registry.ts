@@ -236,7 +236,7 @@ async function skillCatalogPrompt(
     enforceAllowedTools = false,
     userId = null,
   }: {
-    visibleToolIds?: string[] | null;
+    visibleToolIds?: Iterable<string> | null;
     enforceAllowedTools?: boolean;
     userId?: number | null;
   } = {}

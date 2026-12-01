@@ -13,7 +13,7 @@ jest.mock("../../resources/prompts.ts", () => ({
 jest.mock("../../resources/agents.ts", () => ({
   agentListForPrompt: jest.fn(async () => []),
 }));
-jest.mock("../../tools", () => ({
+jest.mock("../../tools/index.ts", () => ({
   toolsForAgent: jest.fn(async () => []),
   visibleToolDescriptorsForAgent: jest.fn(() => []),
 }));
@@ -37,7 +37,7 @@ jest.mock("../../agent-system/contextCompaction", () => ({
   contextCompactionMiddleware: jest.fn(() => ({ name: "ContextCompaction" })),
   SUMMARY_TOKENS: 4000,
 }));
-const { buildAgentGraph } = require("../../agent-system/graph");
+const { buildAgentGraph } = require("../../agent-system/graph.ts");
 const {
   contextCompactionMiddleware,
 } = require("../../agent-system/contextCompaction");

@@ -4,7 +4,7 @@ const {
   blockedTaskResults,
   taskCanDispatch,
   validatePlan,
-} = require("../../agent-system/runtimes/governed");
+} = require("../../agent-system/runtimes/governed/index.ts");
 
 describe("governed execution bounds", () => {
   it("keeps ordinary Agent runs within practical limits", () => {

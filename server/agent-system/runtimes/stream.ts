@@ -1,19 +1,27 @@
-const { contentText, isAssistantMessage } = require("../message.ts");
+import type { Turn } from "./types.ts";
+import { record } from "../message.ts";
+interface StreamOptions {
+  visibleNodes?: Set<string> | null;
+  onTurnStart?: ((turn: Turn) => void | Promise<void>) | null;
+}
+import { contentText, isAssistantMessage } from "../message.ts";
 
 async function consumeGraphStream(
-  graphRun,
-  onToken,
-  { visibleNodes = null, onTurnStart = null } = {}
+  graphRun: AsyncIterable<unknown>,
+  onToken: (token: string, turn: Turn) => void | Promise<void>,
+  { visibleNodes = null, onTurnStart = null }: StreamOptions = {}
 ) {
   let finalState = null;
-  let currentTurnKey = null;
+  let currentTurnKey: string | null = null;
   let turnNumber = 0;
-  for await (const [mode, data] of graphRun) {
+  for await (const frame of graphRun) {
+    if (!Array.isArray(frame)) continue;
+    const [mode, data] = frame;
     if (mode === "values") {
-      finalState = data;
+      if (record(data)) finalState = data;
       continue;
     }
-    if (mode !== "messages") continue;
+    if (mode !== "messages" || !Array.isArray(data)) continue;
     const [message, metadata = {}] = data;
     if (!isAssistantMessage(message)) continue;
     if (
@@ -28,7 +36,7 @@ async function consumeGraphStream(
       continue;
     const node = metadata.langgraph_node || metadata.langgraphNode || "model";
     const step = metadata.langgraph_step ?? metadata.langgraphStep;
-    const turnKey =
+    const turnKey: string =
       step !== undefined && step !== null
         ? `${node}:${step}`
         : message?.id
@@ -45,4 +53,4 @@ async function consumeGraphStream(
   return finalState;
 }
 
-module.exports = { consumeGraphStream };
+export { consumeGraphStream };

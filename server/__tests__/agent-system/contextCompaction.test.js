@@ -19,7 +19,7 @@ const {
   NOTE_KEY,
   INTERNAL_TAG,
 } = require("../../agent-system/contextCompaction");
-const { consumeGraphStream } = require("../../agent-system/runtimes/stream");
+const { consumeGraphStream } = require("../../agent-system/runtimes/stream.ts");
 
 const estimate = (messages) =>
   messages.reduce(

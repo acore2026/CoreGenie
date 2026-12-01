@@ -37,11 +37,18 @@ function parseIds(value: string | null) {
 }
 function normalizeAgent(agent: predefined_agents | null) {
   if (!agent) return null;
+  const toolIds = safeJsonParse(agent.tools, []);
+  const tools =
+    agent.tools === null
+      ? null
+      : Array.isArray(toolIds)
+        ? toolIds.filter((item): item is string => typeof item === "string")
+        : [];
   const skillIds = parseIds(agent.skillIds);
   const quickTaskIds = parseIds(agent.quickTaskIds);
   return {
     ...agent,
-    tools: agent.tools === null ? null : safeJsonParse(agent.tools, []),
+    tools,
     examplePrompts: safeJsonParse(agent.examplePrompts, []),
     wizard: safeJsonParse(agent.wizard, null),
     runtimeKey: agent.runtimeKey || DEFAULT_RUNTIME_KEY,

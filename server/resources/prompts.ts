@@ -1,5 +1,3 @@
-import type { resolveAgent } from "./agents.ts";
-type Agent = NonNullable<Awaited<ReturnType<typeof resolveAgent>>>;
 import { composeSystemPrompt } from "../utils/systemPrompt.ts";
 import { skillCatalogPrompt } from "../agent-skills/registry.ts";
 
@@ -12,7 +10,9 @@ async function composeAgentPrompt({
   visibleToolIds = null,
   enforceSkillToolRestrictions = false,
 }: Omit<Parameters<typeof composeSystemPrompt>[0], "basePrompt"> & {
-  agent: Agent;
+  agent: Parameters<typeof skillCatalogPrompt>[0] & {
+    systemPrompt?: string | null;
+  };
   runtimePrompt?: string | null;
   includeSkillCatalog?: boolean;
   visibleToolIds?: string[] | null;

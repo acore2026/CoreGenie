@@ -1,19 +1,27 @@
-const { z } = require("zod");
-const { v4: uuidv4 } = require("uuid");
-const { interrupt } = require("@langchain/langgraph");
-const { defineTool, toLangChainTool } = require("./descriptor.ts");
-const { resolveAgent } = require("../resources/agents.ts");
-const { childRunnableConfig } = require("../agent-system/observability");
-const { invokeAgentRuntime } = require("../agent-system/runtimes/invoke");
-const {
-  activatedSkillSnapshot,
-} = require("../agent-system/activatedSkills.ts");
+import type { AgentToolContext } from "./context.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+export type RosterEntry = {
+  id: number;
+  name: string;
+  description?: string | null;
+};
+import { z } from "zod";
+import { randomUUID as uuidv4 } from "node:crypto";
+import { interrupt } from "@langchain/langgraph";
+import { defineTool, toLangChainTool } from "./descriptor.ts";
+import { resolveAgent } from "../resources/agents.ts";
+import { childRunnableConfig } from "../agent-system/observability.js";
+import { invokeAgentRuntime } from "../agent-system/runtimes/invoke.ts";
+import { activatedSkillSnapshot } from "../agent-system/activatedSkills.ts";
 
-function inheritedSkillSnapshots(context) {
+function inheritedSkillSnapshots(context: AgentToolContext) {
   return context.activatedSkills().map(activatedSkillSnapshot);
 }
 
-function createSubagentTool(context, availableAgents = []) {
+function createSubagentTool(
+  context: AgentToolContext,
+  availableAgents: RosterEntry[] = []
+) {
   const roster = availableAgents
     .map(
       (agent) =>
@@ -118,7 +126,7 @@ function createSubagentTool(context, availableAgents = []) {
           parentRunId: context.run.id,
           task,
           agent: { id: child.id, name: child.name },
-          error: error.message,
+          error: errorMessage(error),
         });
         throw error;
       }
@@ -127,4 +135,4 @@ function createSubagentTool(context, availableAgents = []) {
   return toLangChainTool(descriptor, context);
 }
 
-module.exports = { createSubagentTool, inheritedSkillSnapshots };
+export { createSubagentTool, inheritedSkillSnapshots };

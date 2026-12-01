@@ -18,7 +18,7 @@ describe("Agent task concurrency", () => {
     expect(DEFAULT_AGENT_CONCURRENCY).toBe(12);
     expect(agentMaxConcurrency()).toBe(12);
     expect(
-      require("../../agent-system/runtimes/governed").DEFAULTS.maxConcurrency
+      require("../../agent-system/runtimes/governed/index.ts").DEFAULTS.maxConcurrency
     ).toBe(12);
   });
 
