@@ -1,26 +1,36 @@
-const path = require("path");
-const { EventLogs } = require("../models/eventLogs.ts");
-
-/** @type {Map<string, { worker: ChildProcess, jobId: string }>} */
-const runningWorkers = new Map();
-
-/** @type {Map<string, Set<import("express").Response>>} */
-const sseConnections = new Map();
-
-/** @type {Map<string, object[]>} Buffered events per workspace for SSE replay */
-const eventHistory = new Map();
-
+import type { ChildProcess } from "node:child_process";
+import type { Response } from "express";
+import path from "node:path";
+import { EventLogs } from "../models/eventLogs.ts";
+interface ProgressEvent {
+  type: string;
+  workspaceSlug?: string;
+  filename?: string;
+  filenames?: string[];
+  totalDocs?: number;
+  userId?: number | null;
+  [key: string]: unknown;
+}
+const runningWorkers = new Map<
+  string,
+  { worker: ChildProcess; jobId: string }
+>();
+const sseConnections = new Map<string, Set<Response>>();
+const eventHistory = new Map<string, ProgressEvent[]>();
 /**
  * Write an SSE event payload to all connected clients for a workspace.
  * Also called by Document.addDocuments for the non-native embedder path.
  */
-function emitProgress(slug, event) {
+function emitProgress(slug: string, event: ProgressEvent | string) {
   if (typeof event === "object" && event !== null) {
-    if (!eventHistory.has(slug)) eventHistory.set(slug, []);
-    eventHistory.get(slug).push(event);
+    const history = eventHistory.get(slug) ?? [];
+    history.push(event);
+    eventHistory.set(slug, history);
 
     if (event.type === "all_complete")
-      setTimeout(() => eventHistory.delete(slug), 10_000);
+      setTimeout(() => {
+        if (eventHistory.get(slug) === history) eventHistory.delete(slug);
+      }, 10_000);
   }
 
   const connections = sseConnections.get(slug);
@@ -35,7 +45,7 @@ function emitProgress(slug, event) {
   }
 }
 
-function logEmbeddingEvent(msg) {
+function logEmbeddingEvent(msg: ProgressEvent) {
   EventLogs.logEvent(
     "workspace_documents_added",
     {
@@ -49,9 +59,10 @@ function logEmbeddingEvent(msg) {
   ).catch(() => {});
 }
 
-function addSSEConnection(slug, res) {
-  if (!sseConnections.has(slug)) sseConnections.set(slug, new Set());
-  sseConnections.get(slug).add(res);
+function addSSEConnection(slug: string, res: Response) {
+  const connections = sseConnections.get(slug) ?? new Set<Response>();
+  connections.add(res);
+  sseConnections.set(slug, connections);
 
   // Only replay buffered events when a worker is actively running.
   // If the worker has already exited the history is stale (e.g. contains
@@ -71,7 +82,7 @@ function addSSEConnection(slug, res) {
   }
 }
 
-function removeSSEConnection(slug, res) {
+function removeSSEConnection(slug: string, res: Response) {
   const set = sseConnections.get(slug);
   if (!set) return;
   set.delete(res);
@@ -88,9 +99,15 @@ function removeSSEConnection(slug, res) {
  * @param {number} workspaceId - Workspace DB id
  * @param {number|null} userId
  */
-async function embedFiles(slug, files, workspaceId, userId) {
-  if (runningWorkers.has(slug)) {
-    const { worker } = runningWorkers.get(slug);
+async function embedFiles(
+  slug: string,
+  files: string[],
+  workspaceId: number,
+  userId: number | null
+) {
+  const existing = runningWorkers.get(slug);
+  if (existing) {
+    const { worker } = existing;
     try {
       worker.send({ type: "add_files", files });
       return;
@@ -103,14 +120,14 @@ async function embedFiles(slug, files, workspaceId, userId) {
   // connections don't replay old events (including all_complete).
   eventHistory.delete(slug);
 
-  const { BackgroundService } = require("./BackgroundWorkers");
+  const { BackgroundService } = await import("./BackgroundWorkers/index.ts");
   const bg = new BackgroundService();
   const scriptPath = path.resolve(bg.jobsRoot, "embedding-worker.js");
   const { worker, jobId } = await bg.spawnWorker(scriptPath);
 
   runningWorkers.set(slug, { worker, jobId });
   let workerCompleted = false;
-  worker.on("message", (msg) => {
+  worker.on("message", (msg: ProgressEvent) => {
     if (!msg || !msg.type) return;
     if (msg.type === "all_complete") {
       workerCompleted = true;
@@ -161,7 +178,7 @@ async function embedFiles(slug, files, workspaceId, userId) {
  * @param {string} filename - Document path to dequeue
  * @returns {boolean} true if the message was sent to the worker
  */
-function removeQueuedFile(slug, filename) {
+function removeQueuedFile(slug: string, filename: string) {
   const entry = runningWorkers.get(slug);
   if (!entry) return false;
   try {
@@ -192,7 +209,7 @@ function isNativeEmbedder() {
   return !engine || engine === "native";
 }
 
-module.exports = {
+export {
   emitProgress,
   addSSEConnection,
   removeSSEConnection,

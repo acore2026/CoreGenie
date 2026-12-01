@@ -98,7 +98,7 @@ const Document = {
     const VectorDb = getVectorDbClass();
     if (additions.length === 0) return { failed: [], embedded: [] };
     const { fileData } = await import("../utils/files/index.ts");
-    const { emitProgress } = await import("../utils/EmbeddingWorkerManager.js");
+    const { emitProgress } = await import("../utils/EmbeddingWorkerManager.ts");
     const embedded = [];
     const failedToEmbed = [];
     const errors = new Set();

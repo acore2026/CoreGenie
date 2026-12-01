@@ -14,7 +14,7 @@ jest.mock("../../models/predefinedAgent.ts", () => ({
     all: jest.fn(async () => []),
   },
 }));
-jest.mock("../../utils/BackgroundWorkers", () => ({
+jest.mock("../../utils/BackgroundWorkers/index.ts", () => ({
   BackgroundService: class BackgroundService {
     addScheduledJob(...args) {
       return mockAddScheduledJob(...args);

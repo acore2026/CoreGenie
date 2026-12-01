@@ -88,7 +88,7 @@ export const validations: Record<string, (value: unknown) => unknown> = {
     try {
       const enabled = String(update) === "true";
       const { BackgroundService } =
-        await import("../../utils/BackgroundWorkers/index.js");
+        await import("../../utils/BackgroundWorkers/index.ts");
       const bgService = new BackgroundService();
       const { SystemSettings } = await import("../systemSettings.ts");
       const autoSetting = await SystemSettings.get({
@@ -109,7 +109,7 @@ export const validations: Record<string, (value: unknown) => unknown> = {
     try {
       const enabled = String(update) === "true";
       const { BackgroundService } =
-        await import("../../utils/BackgroundWorkers/index.js");
+        await import("../../utils/BackgroundWorkers/index.ts");
       const bgService = new BackgroundService();
       const { SystemSettings } = await import("../systemSettings.ts");
       const memoriesOn = await SystemSettings.memoriesEnabled();

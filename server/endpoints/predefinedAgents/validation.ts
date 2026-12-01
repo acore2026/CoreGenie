@@ -108,7 +108,7 @@ function validateAgentPayload(body: Record<string, any>) {
   let runtimeConfig;
   let wizard;
   try {
-    wizard = require("../../utils/agentWizard").validateWizard(body.wizard);
+    wizard = require("../../utils/agentWizard.ts").validateWizard(body.wizard);
     runtimeConfig = normalizeRuntimeConfig(runtimeKey, body.runtimeConfig);
   } catch (error: unknown) {
     return { error: (error as Error).message };

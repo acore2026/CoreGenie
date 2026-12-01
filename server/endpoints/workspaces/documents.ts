@@ -151,7 +151,7 @@ function registerWorkspaceDocumentEndpoints(app: Record<string, any>): void {
         const {
           isNativeEmbedder,
           embedFiles,
-        } = require("../../utils/EmbeddingWorkerManager");
+        } = require("../../utils/EmbeddingWorkerManager.ts");
 
         if (isNativeEmbedder() && adds.length > 0) {
           await embedFiles(
@@ -388,7 +388,7 @@ function registerWorkspaceDocumentEndpoints(app: Record<string, any>): void {
         const {
           addSSEConnection,
           removeSSEConnection,
-        } = require("../../utils/EmbeddingWorkerManager");
+        } = require("../../utils/EmbeddingWorkerManager.ts");
 
         response.setHeader("Cache-Control", "no-cache");
         response.setHeader("Content-Type", "text/event-stream");
@@ -426,7 +426,7 @@ function registerWorkspaceDocumentEndpoints(app: Record<string, any>): void {
           const workspace = response.locals.workspace;
           const {
             removeQueuedFile,
-          } = require("../../utils/EmbeddingWorkerManager");
+          } = require("../../utils/EmbeddingWorkerManager.ts");
           const sent = removeQueuedFile(workspace.slug, body.filename);
           response.status(200).json({ success: sent });
         } catch (e: unknown) {

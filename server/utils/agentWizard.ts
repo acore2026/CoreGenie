@@ -1,5 +1,19 @@
+import { GROUPS } from "./threeGppCatalog.ts";
+import type { WizardField } from "@coregenie/contracts/predefinedAgents";
+
+function fail(): never {
+  throw new Error("快捷任务配置无效，请检查字段、选项和显示条件。");
+}
+function object(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function text(value: unknown, max: number): value is string {
+  return typeof value === "string" && !!value.trim() && value.length <= max;
+}
 // Declarative UI configuration only: no scripts, expressions, or model calls.
-function validateWizard(wizard) {
+function validateWizard(wizard: null | undefined): null;
+function validateWizard<T>(wizard: T): T;
+function validateWizard(wizard: unknown): unknown {
   if (wizard == null) return null;
   if (Array.isArray(wizard)) {
     if (wizard.length > 12 || JSON.stringify(wizard).length > 180000)
@@ -21,13 +35,6 @@ function validateWizard(wizard) {
     }
     return wizard;
   }
-  const fail = () => {
-    throw new Error("快捷任务配置无效，请检查字段、选项和显示条件。");
-  };
-  const object = (value) =>
-    value && typeof value === "object" && !Array.isArray(value);
-  const text = (value, max) =>
-    typeof value === "string" && value.trim() && value.length <= max;
   if (
     !object(wizard) ||
     wizard.version !== 1 ||
@@ -39,7 +46,7 @@ function validateWizard(wizard) {
     JSON.stringify(wizard).length > 40000
   )
     fail();
-  const seen = new Map();
+  const seen = new Map<string, WizardField>();
   if (wizard.description != null && !text(wizard.description, 500)) fail();
   for (const field of wizard.fields) {
     if (
@@ -49,6 +56,7 @@ function validateWizard(wizard) {
       !/^[a-z][a-z0-9_]{0,39}$/.test(field.id) ||
       seen.has(field.id) ||
       !text(field.label, 150) ||
+      typeof field.type !== "string" ||
       !["text", "textarea", "single", "multi", "meeting", "agenda"].includes(
         field.type
       ) ||
@@ -69,7 +77,8 @@ function validateWizard(wizard) {
         if (parent?.type !== "single" || !object(limits)) fail();
         for (const [option, limit] of Object.entries(limits)) {
           if (
-            !parent.options.some((item) => item.value === option) ||
+            !parent.options?.some((item) => item.value === option) ||
+            typeof limit !== "number" ||
             !Number.isInteger(limit) ||
             limit < 1 ||
             limit > 999
@@ -86,15 +95,19 @@ function validateWizard(wizard) {
     )
       fail();
     if (["meeting", "agenda"].includes(field.type)) {
-      const group = seen.get(field.groupField);
+      const group =
+        typeof field.groupField === "string"
+          ? seen.get(field.groupField)
+          : null;
       if (group?.type !== "single") fail();
-      const groups = require("./threeGppCatalog.ts").GROUPS;
-      if (group.options.some((option) => !groups.includes(option.value)))
+      const groups = GROUPS;
+      if (group.options?.some((option) => !groups.includes(option.value)))
         fail();
       if (
         field.type === "agenda" &&
-        (seen.get(field.meetingField)?.type !== "meeting" ||
-          seen.get(field.meetingField).groupField !== field.groupField)
+        (typeof field.meetingField !== "string" ||
+          seen.get(field.meetingField)?.type !== "meeting" ||
+          seen.get(field.meetingField)?.groupField !== field.groupField)
       )
         fail();
     }
@@ -154,22 +167,25 @@ function validateWizard(wizard) {
       )
         fail();
       for (const condition of field.when) {
-        const parent = seen.get(condition?.field);
+        if (!object(condition) || typeof condition.field !== "string") fail();
+        const parent = seen.get(condition.field);
         if (
           !parent ||
+          !parent.type ||
           !["single", "multi"].includes(parent.type) ||
           !Array.isArray(condition.values) ||
           !condition.values.length ||
           condition.values.some(
-            (value) => !parent.options.some((option) => option.value === value)
+            (value: unknown) =>
+              !parent.options?.some((option) => option.value === value)
           )
         )
           fail();
       }
     }
-    seen.set(field.id, field);
+    seen.set(field.id, { ...field, id: field.id } as WizardField);
   }
   return wizard;
 }
 
-module.exports = { validateWizard };
+export { validateWizard };

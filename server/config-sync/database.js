@@ -32,7 +32,9 @@ function agentValue(value) {
       new Set(value.quickTasks).size !== value.quickTasks.length)
   )
     throw new Error("最多绑定 12 个不重复的快捷任务。");
-  const wizard = require("../utils/agentWizard").validateWizard(value.wizard);
+  const wizard = require("../utils/agentWizard.ts").validateWizard(
+    value.wizard
+  );
   for (const key of Object.keys(value))
     if (!AGENT_FIELDS.includes(key)) throw new Error(`未知 Agent 配置：${key}`);
   for (const [key, limit, required] of [
@@ -107,7 +109,7 @@ function quickTaskValue(value) {
   if (value.archived != null && typeof value.archived !== "boolean")
     throw new Error("archived 必须是布尔值。");
   const { archived = false, ...definition } = value;
-  require("../utils/agentWizard").validateWizard([definition]);
+  require("../utils/agentWizard.ts").validateWizard([definition]);
   return { ...definition, archived };
 }
 

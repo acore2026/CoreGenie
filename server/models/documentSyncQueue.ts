@@ -1,4 +1,4 @@
-import { BackgroundService } from "../utils/BackgroundWorkers/index.js";
+import { BackgroundService } from "../utils/BackgroundWorkers/index.ts";
 import type {
   Prisma,
   workspace_documents,

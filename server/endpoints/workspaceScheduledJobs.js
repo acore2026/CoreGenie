@@ -16,7 +16,7 @@ const {
   safeJsonParse,
   userFromSession,
 } = require("../utils/http/index.ts");
-const { BackgroundService } = require("../utils/BackgroundWorkers");
+const { BackgroundService } = require("../utils/BackgroundWorkers/index.ts");
 const { validateScheduleConfig } = require("../utils/scheduleRules.ts");
 
 const backgroundService = new BackgroundService();

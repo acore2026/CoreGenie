@@ -2,7 +2,7 @@ const { z } = require("zod");
 const { defineTool } = require("./descriptor");
 const { ScheduledJob } = require("../models/scheduledJob.ts");
 const { PredefinedAgent } = require("../models/predefinedAgent.ts");
-const { BackgroundService } = require("../utils/BackgroundWorkers");
+const { BackgroundService } = require("../utils/BackgroundWorkers/index.ts");
 const { validateScheduleConfig } = require("../utils/scheduleRules.ts");
 
 const scheduleConfigSchema = z.object({

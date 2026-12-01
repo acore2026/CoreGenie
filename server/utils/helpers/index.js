@@ -247,7 +247,7 @@ function reportEmbeddingProgress(chunksProcessed, totalChunks) {
     return;
   }
 
-  const { emitProgress } = require("../EmbeddingWorkerManager");
+  const { emitProgress } = require("../EmbeddingWorkerManager.ts");
   emitProgress(ctx.workspaceSlug, event);
 }
 

@@ -2,7 +2,7 @@ import type { Express } from "express";
 import https from "node:https";
 import fs from "node:fs";
 import { errorMessage } from "../errors/message.ts";
-import { BackgroundService } from "../BackgroundWorkers/index.js";
+import { BackgroundService } from "../BackgroundWorkers/index.ts";
 import { EncryptionManager } from "../EncryptionManager/index.ts";
 import { CommunicationKey } from "../comKey/index.ts";
 import { markOnboarded } from "./markOnboarded.ts";

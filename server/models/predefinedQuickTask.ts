@@ -18,7 +18,7 @@ export interface Bindings {
   wizard?: AgentWizardConfig | AgentWizardConfig[] | null;
 }
 import { DisplayOrder } from "./displayOrder.ts";
-import { validateWizard } from "../utils/agentWizard.js";
+import { validateWizard } from "../utils/agentWizard.ts";
 import { createHash } from "node:crypto";
 
 function normalize(record: predefined_quick_tasks): Omit<

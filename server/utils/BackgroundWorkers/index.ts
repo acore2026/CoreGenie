@@ -1,22 +1,38 @@
-const path = require("path");
-const Graceful = require("@ladjs/graceful");
-const Bree = require("@mintplex-labs/bree");
-const later = require("@breejs/later");
-const PQueue = require("p-queue").default;
-const { setLogger } = require("../logger/index.ts");
-const { safeJsonParse } = require("../http/index.ts");
+import path from "node:path";
+import { serverCodeRoot } from "../paths.mts";
+import { randomUUID } from "node:crypto";
+import type { ChildProcess } from "node:child_process";
+import type { scheduled_jobs } from "@prisma/client";
+import Graceful from "@ladjs/graceful";
+import Bree from "@mintplex-labs/bree";
+import later from "@breejs/later";
+import QueueExport from "p-queue";
+import { setLogger } from "../logger/index.ts";
+import { safeJsonParse } from "../http/index.ts";
+
+// p-queue v6 exports a CommonJS object. Native ESM and the test runner
+// unwrap its default export differently.
+const queueModule: typeof QueueExport | { default: typeof QueueExport } =
+  QueueExport;
+const PQueue =
+  typeof queueModule === "function"
+    ? queueModule
+    : (queueModule as { default: typeof QueueExport }).default;
 
 // Use UTC time for cron interpretation. This ensures consistent behavior
 // regardless of server timezone (e.g., when running in containers).
 later.date.UTC();
 
-class BackgroundService {
+export class BackgroundService {
+  logger!: ReturnType<typeof setLogger>;
+  bree: Bree | null = null;
+  graceful: Graceful | null = null;
   name = "BackgroundWorkerService";
-  static _instance = null;
+  static _instance: BackgroundService | null = null;
   documentSyncEnabled = false;
   memoryExtractionEnabled = false;
-  #root = path.resolve(__dirname, "../../jobs");
-  #scheduledJobTimers = new Map();
+  #root = path.join(serverCodeRoot, "jobs");
+  #scheduledJobTimers = new Map<number, { clear(): void }>();
   #scheduledJobQueue = new PQueue({
     concurrency: Number(process.env.SCHEDULED_JOB_MAX_CONCURRENT) || 1,
   });
@@ -24,9 +40,9 @@ class BackgroundService {
   // active runs when the job is deleted. Without this, a running worker
   // outlives the cascade-delete of its scheduled_job_runs row and throws when
   // it tries to write the result back (prisma.update on a missing row).
-  #scheduledJobWorkers = new Map();
+  #scheduledJobWorkers = new Map<number, Set<ChildProcess>>();
 
-  #alwaysRunJobs = [
+  #alwaysRunJobs: Bree.JobOptions[] = [
     {
       name: "sync-three-gpp-catalog",
       timeout: "10s",
@@ -70,7 +86,7 @@ class BackgroundService {
     BackgroundService._instance = this;
   }
 
-  #log(text, ...args) {
+  #log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[${this.name}]\x1b[0m ${text}`, ...args);
   }
 
@@ -91,22 +107,30 @@ class BackgroundService {
    */
   #makeBreeLogger() {
     const base = this.logger;
-    const isSilent = (args) => args.length === 1 && args[0]?.silent === true;
-
-    const wrapped = Object.create(base);
-    wrapped.info = (...args) => {
-      if (!isSilent(args)) base.info(...args);
+    return {
+      info: (message: unknown, ...args: unknown[]) => {
+        if (
+          !args.length &&
+          message &&
+          typeof message === "object" &&
+          "silent" in message &&
+          message.silent === true
+        )
+          return;
+        base.info(String(message), ...args);
+      },
+      warn: (message: unknown, ...args: unknown[]) =>
+        base.warn(String(message), ...args),
+      error: (message: unknown, ...args: unknown[]) =>
+        base.error(String(message), ...args),
     };
-    wrapped.log = (...args) => {
-      if (!isSilent(args)) base.log(...args);
-    };
-    return wrapped;
   }
 
   async boot() {
-    const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
-    const { SystemSettings } = require("../../models/systemSettings.ts");
-    const { ScheduledJobRun } = require("../../models/scheduledJobRun.ts");
+    const { DocumentSyncQueue } =
+      await import("../../models/documentSyncQueue.ts");
+    const { SystemSettings } = await import("../../models/systemSettings.ts");
+    const { ScheduledJobRun } = await import("../../models/scheduledJobRun.ts");
 
     this.documentSyncEnabled = await DocumentSyncQueue.enabled();
     this.memoryExtractionEnabled = await SystemSettings.autoMemoriesEnabled();
@@ -126,14 +150,14 @@ class BackgroundService {
       logger: this.#makeBreeLogger(),
       root: this.#root,
       jobs: jobsToRun,
-      errorHandler: this.onError,
-      workerMessageHandler: this.onWorkerMessageHandler,
+      errorHandler: this.onError.bind(this),
+      workerMessageHandler: this.onWorkerMessageHandler.bind(this),
       runJobsAs: "process",
     });
     this.graceful = new Graceful({ brees: [this.bree], logger: this.logger });
     this.graceful.listen();
 
-    this.bree.start();
+    await this.bree.start();
     this.#log(
       `Service started with ${jobsToRun.length} jobs`,
       jobsToRun.map((j) => j.name)
@@ -156,7 +180,8 @@ class BackgroundService {
   async stop() {
     this.#log("Stopping...");
     this.#cleanupScheduledJobs();
-    if (!!this.graceful && !!this.bree) this.graceful.stopBree(this.bree, 0);
+    if (this.bree)
+      await this.bree.stop().catch((error) => this.logger.error(String(error)));
     this.bree = null;
     this.graceful = null;
     this.#log("Service stopped");
@@ -175,7 +200,7 @@ class BackgroundService {
    * Called when memory_enabled or memory_auto_extraction changes.
    * @param {boolean} enabled - The desired state (should the extraction job run?)
    */
-  async syncMemoryJob(enabled) {
+  async syncMemoryJob(enabled: boolean) {
     if (!this.bree) return;
 
     const jobName = this.#memoryJobs[0].name;
@@ -196,15 +221,23 @@ class BackgroundService {
     }
   }
 
-  onError(error, _workerMetadata) {
+  onError(error: Error) {
     this.logger.error(`${error.message}`, {
       service: "bg-worker",
       origin: error.name,
     });
   }
 
-  onWorkerMessageHandler(message, _workerMetadata) {
-    if (message?.silent || message?.message?.silent) return;
+  onWorkerMessageHandler(message: {
+    name?: string;
+    silent?: boolean;
+    message?: string | { silent?: boolean };
+  }) {
+    if (
+      message?.silent ||
+      (typeof message.message === "object" && message.message?.silent)
+    )
+      return;
     this.logger.info(`${message.message}`, {
       service: "bg-worker",
       origin: message.name,
@@ -216,11 +249,11 @@ class BackgroundService {
    * @param {string} scriptPath - Absolute path to the worker JS file
    * @returns {Promise<{ worker: ChildProcess, jobId: string }>}
    */
-  async spawnWorker(scriptPath) {
+  async spawnWorker(scriptPath: string) {
     if (!this.bree)
       throw new Error("BackgroundService has not been booted yet");
 
-    const jobId = `${path.basename(scriptPath, ".js")}-${Date.now()}`;
+    const jobId = `${path.basename(scriptPath, path.extname(scriptPath))}-${randomUUID()}`;
 
     await this.bree.add({
       name: jobId,
@@ -230,7 +263,8 @@ class BackgroundService {
     await this.bree.run(jobId);
     const worker = this.bree.workers.get(jobId);
 
-    if (!worker) throw new Error("Failed to get worker reference from Bree");
+    if (!worker || !("send" in worker))
+      throw new Error("Bree did not start a child process");
 
     return { worker, jobId };
   }
@@ -239,7 +273,7 @@ class BackgroundService {
    * Remove a one-off Bree job registration so stale entries don't accumulate.
    * @param {string} jobId
    */
-  async removeJob(jobId) {
+  async removeJob(jobId: string) {
     if (!jobId) return;
     try {
       if (this.bree) await this.bree.remove(jobId);
@@ -272,7 +306,7 @@ class BackgroundService {
    * Register cron timers for all enabled scheduled jobs on startup.
    */
   async #bootScheduledJobs() {
-    const { ScheduledJob } = require("../../models/scheduledJob.ts");
+    const { ScheduledJob } = await import("../../models/scheduledJob.ts");
     const enabledJobs = await ScheduledJob.allEnabled();
 
     for (const job of enabledJobs) {
@@ -294,14 +328,24 @@ class BackgroundService {
    * When the cron fires, the jobId is enqueued for execution.
    * @param {object} job - scheduled_jobs DB record
    */
-  addScheduledJob(job) {
+  addScheduledJob(
+    job: Pick<
+      scheduled_jobs,
+      "id" | "scheduleConfig" | "schedule" | "nextRunAt"
+    >
+  ) {
     this.removeScheduledJob(job.id, { killWorkers: false });
     const visualConfig = safeJsonParse(job.scheduleConfig, null);
-    if (visualConfig?.type) {
+    if (
+      visualConfig &&
+      typeof visualConfig === "object" &&
+      "type" in visualConfig &&
+      visualConfig.type
+    ) {
       const target = job.nextRunAt ? new Date(job.nextRunAt).getTime() : 0;
       const delay = Math.min(Math.max(target - Date.now(), 0), 2_147_000_000);
       const timeout = setTimeout(async () => {
-        const { ScheduledJob } = require("../../models/scheduledJob.ts");
+        const { ScheduledJob } = await import("../../models/scheduledJob.ts");
         const claimed = await ScheduledJob.claimScheduledTrigger(job.id);
         if (claimed) {
           const run = await this.enqueueScheduledJob(job.id);
@@ -326,7 +370,7 @@ class BackgroundService {
     const timer = later.setInterval(() => {
       this.enqueueScheduledJob(job.id);
     }, sched);
-    this.#scheduledJobTimers.set(job.id, timer);
+    if (timer) this.#scheduledJobTimers.set(job.id, timer);
   }
 
   /**
@@ -336,7 +380,7 @@ class BackgroundService {
    * a subsequent ScheduledJob.delete) is about to remove.
    * @param {number} jobId - scheduled_jobs.id
    */
-  removeScheduledJob(jobId, { killWorkers = true } = {}) {
+  removeScheduledJob(jobId: number, { killWorkers = true } = {}) {
     const timer = this.#scheduledJobTimers.get(jobId);
     if (timer) timer.clear();
     this.#scheduledJobTimers.delete(jobId);
@@ -360,8 +404,8 @@ class BackgroundService {
    * Removes the old timer and re-adds if still enabled.
    * @param {number} jobId - scheduled_jobs.id
    */
-  async syncScheduledJob(jobId) {
-    const { ScheduledJob } = require("../../models/scheduledJob.ts");
+  async syncScheduledJob(jobId: number) {
+    const { ScheduledJob } = await import("../../models/scheduledJob.ts");
     this.removeScheduledJob(jobId, { killWorkers: false });
     const job = await ScheduledJob.get({ id: Number(jobId) });
     if (job && job.enabled) {
@@ -379,7 +423,7 @@ class BackgroundService {
    *   future multi-run support; currently we kill all workers for the jobId)
    * @returns {boolean} true if a worker was found and killed, false otherwise
    */
-  killRun(jobId, _runId) {
+  killRun(jobId: number, _runId?: number) {
     const workers = this.#scheduledJobWorkers.get(Number(jobId));
     if (!workers || workers.size === 0) return false;
 
@@ -404,8 +448,8 @@ class BackgroundService {
    * @returns {Promise<object|null>} the created run row, or null if skipped
    *   because a run is already in flight for this job.
    */
-  async enqueueScheduledJob(jobId) {
-    const { ScheduledJobRun } = require("../../models/scheduledJobRun.ts");
+  async enqueueScheduledJob(jobId: number) {
+    const { ScheduledJobRun } = await import("../../models/scheduledJobRun.ts");
 
     const run = await ScheduledJobRun.start(jobId);
     // if start returns null, skip enqueuing, schueduled job already has a run in flight
@@ -429,18 +473,18 @@ class BackgroundService {
    * @param {number} runId
    * @returns {Promise<void>}
    */
-  async #runScheduledJobWorker(jobId, runId) {
+  async #runScheduledJobWorker(jobId: number, runId: number) {
     const scriptPath = path.resolve(this.jobsRoot, "run-scheduled-job.js");
     const { worker, jobId: workerId } = await this.spawnWorker(scriptPath);
 
-    if (!this.#scheduledJobWorkers.has(jobId)) {
-      this.#scheduledJobWorkers.set(jobId, new Set());
-    }
-    this.#scheduledJobWorkers.get(jobId).add(worker);
+    const active =
+      this.#scheduledJobWorkers.get(jobId) ?? new Set<ChildProcess>();
+    active.add(worker);
+    this.#scheduledJobWorkers.set(jobId, active);
 
     try {
       worker.send({ jobId, runId });
-      await new Promise((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         worker.on("exit", (code, signal) => {
           // SIGTERM is sent by removeScheduledJob when the job is deleted
           // mid-run; treat that as a normal exit rather than a worker failure.
@@ -462,5 +506,3 @@ class BackgroundService {
     }
   }
 }
-
-module.exports.BackgroundService = BackgroundService;

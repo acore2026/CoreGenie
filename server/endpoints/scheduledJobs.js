@@ -5,7 +5,7 @@ const {
   isSingleUserMode,
 } = require("../utils/middleware/multiUserProtected.ts");
 const { reqBody, safeJsonParse } = require("../utils/http/index.ts");
-const { BackgroundService } = require("../utils/BackgroundWorkers");
+const { BackgroundService } = require("../utils/BackgroundWorkers/index.ts");
 
 // BackgroundService is a singleton, so `new BackgroundService()` anywhere in
 // the codebase returns the same instance that `server/index.js` booted. We
