@@ -37,7 +37,7 @@ export function baseHeaders(
   };
 }
 
-export function safeJsonParse<T = any>(
+export function safeJsonParse<T = unknown>(
   jsonString: string | null | undefined,
   fallback: T = null as T
 ): T {

@@ -23,8 +23,8 @@
     "test:contracts": "pnpm --filter @coregenie/contracts test",
     "test:frontend": "pnpm --filter anything-llm-frontend test:unit",
     "typecheck": "node scripts/typecheck.ts",
-    "lint": "pnpm --filter anything-llm-server lint && pnpm --filter anything-llm-frontend lint && pnpm --filter @coregenie/collector lint",
-    "lint:ci": "node scripts/check-source-extensions.ts && pnpm --filter anything-llm-server lint:check && pnpm --filter anything-llm-frontend lint:check && pnpm --filter @coregenie/collector lint:check",
+    "lint": "eslint --fix packages/contracts/src && pnpm --filter anything-llm-server lint && pnpm --filter anything-llm-frontend lint && pnpm --filter @coregenie/collector lint",
+    "lint:ci": "node scripts/check-source-extensions.ts && eslint packages/contracts/src && pnpm --filter anything-llm-server lint:check && pnpm --filter anything-llm-frontend lint:check && pnpm --filter @coregenie/collector lint:check",
     "setup": "pnpm install && pnpm setup:envs && pnpm prisma:setup && echo \"Please run pnpm dev:server and pnpm dev:frontend in separate terminal tabs.\"",
     "setup:envs": "cp -n ./frontend/.env.example ./frontend/.env; cp -n ./server/.env.example ./server/.env.development; cp -n ./docker/.env.example ./docker/.env; echo \"All ENV files copied!\\n\"",
     "dev:server": "pnpm --filter @coregenie/collector build && pnpm --filter anything-llm-server dev",
@@ -41,14 +41,17 @@
     "prod:frontend": "pnpm --filter anything-llm-frontend build",
     "test:collector": "pnpm --filter @coregenie/collector test",
     "test:server": "pnpm --filter anything-llm-server test",
-    "build:deploy-helper": "tsx scripts/build-deployment-helper.ts"
+    "build:deploy-helper": "tsx scripts/build-deployment-helper.ts",
+    "build": "pnpm --filter @coregenie/contracts build && pnpm --filter @coregenie/collector build && pnpm --filter anything-llm-server build && pnpm --filter anything-llm-frontend build"
   },
   "private": true,
   "devDependencies": {
     "@types/node": "^24.19.4",
     "concurrently": "^9.1.2",
+    "eslint": "9.39.5",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
+    "typescript-eslint": "8.46.4",
     "vitest": "5.1.2"
   }
 }

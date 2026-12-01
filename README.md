@@ -243,19 +243,19 @@ flowchart LR
 
 ```bash
 # 检查整个项目
-yarn lint:ci
+pnpm lint:ci
 
 # 检查并构建前端
 cd frontend
-yarn lint:check
-yarn build
+pnpm lint:check
+pnpm build
 
 # 检查服务端
 cd server
-yarn lint:check
+pnpm lint:check
 
 # 运行指定测试
-npx jest path/to/test.js --runInBand
+pnpm exec vitest run --config vitest.config.ts __tests__/endpoints/agentWizard.test.ts
 ```
 
 修改 Agent、Skill、任务完成条件、工具权限或恢复逻辑时，请补充针对性测试。修改种子 Agent 时，同时更新种子版本和对应测试。

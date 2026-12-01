@@ -1,3 +1,4 @@
+import type { AgentToolContext } from "../context.ts";
 import { load } from "cheerio";
 import fs from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
@@ -48,8 +49,8 @@ function parseTdoc(value: unknown): ParsedTdoc | null {
 }
 
 async function ensureConversionSkill(
-  skill: Record<string, any> | null,
-  context: Record<string, any>
+  skill: Parameters<AgentToolContext["activateSkill"]>[0] | null,
+  context: AgentToolContext
 ) {
   if (!skill) return null;
   const active = context.activatedSkill(skill.name);
@@ -210,10 +211,14 @@ function kiNumber(value: unknown): string | null {
   return match ? match[1] : null;
 }
 
-function agendaItemsForKi(
-  items: Array<Record<string, any>>,
-  ki: unknown
-): Array<Record<string, any>> {
+function agendaItemsForKi<
+  T extends {
+    label?: unknown;
+    title?: unknown;
+    description?: unknown;
+    referenceTitle?: unknown;
+  },
+>(items: T[], ki: unknown): T[] {
   const number = kiNumber(ki);
   if (!number) return [];
   const escaped = number.replace(/\./g, "\\.");

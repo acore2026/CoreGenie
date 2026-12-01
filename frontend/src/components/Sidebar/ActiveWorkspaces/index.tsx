@@ -201,7 +201,7 @@ function WorkspaceList({
 
   useEffect(() => {
     if (loading || !workspaces.length) return;
-    const lastVisited = safeJsonParse(
+    const lastVisited = safeJsonParse<{ slug?: string } | null>(
       localStorage.getItem(LAST_VISITED_WORKSPACE)
     );
     const initialSlug =
@@ -348,7 +348,7 @@ function WorkspaceList({
         },
       })
     );
-    const lastVisited = safeJsonParse(
+    const lastVisited = safeJsonParse<{ slug?: string } | null>(
       localStorage.getItem(LAST_VISITED_WORKSPACE)
     );
     if (lastVisited?.slug === workspace.slug) {
@@ -362,7 +362,7 @@ function WorkspaceList({
 
   const virtualActiveSlug = (() => {
     if (!isHomePage || workspaces.length === 0) return null;
-    const lastVisited = safeJsonParse(
+    const lastVisited = safeJsonParse<{ slug?: string } | null>(
       localStorage.getItem(LAST_VISITED_WORKSPACE)
     );
     if (

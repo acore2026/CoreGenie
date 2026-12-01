@@ -1,3 +1,4 @@
+import type { AgentToolContext } from "../context.ts";
 import { z } from "zod";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -122,7 +123,7 @@ const resolveMeeting = defineTool({
       latest?: boolean;
       include_invitation?: boolean;
     },
-    context: Record<string, any>
+    context: AgentToolContext
   ) => {
     if (context.signal?.aborted) throw new Error("Agent run was cancelled.");
     const normalizedGroup = String(group).toUpperCase();

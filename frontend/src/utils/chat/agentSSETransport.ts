@@ -60,9 +60,10 @@ export class AgentSSETransport extends EventTarget {
 
   send(jsonData: string) {
     if (this.readyState !== WebSocket.OPEN) return;
-    const message = safeJsonParse(jsonData) ?? {};
+    const message =
+      safeJsonParse<{ feedback?: string; type?: string }>(jsonData) ?? {};
     const command = ["stop", "cancel", "/exit"].includes(
-      message?.feedback || message?.type
+      message.feedback || message.type || ""
     )
       ? { type: "cancel" }
       : message;

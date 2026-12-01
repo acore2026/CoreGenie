@@ -1,3 +1,4 @@
+import type { AgentToolContext } from "../context.ts";
 import { z } from "zod";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -75,7 +76,7 @@ const downloadProposals = defineTool({
       agenda_item?: string;
       work_item?: string;
     },
-    context: Record<string, any>
+    context: AgentToolContext
   ) => {
     context.signal?.throwIfAborted();
     if (!DIRECTORY_BY_GROUP[group])
@@ -151,11 +152,25 @@ const downloadProposals = defineTool({
     const runId = `${Date.now()}-${String(context.run.id).slice(0, 12)}`;
     const temporaryRoot = `tmp/3gpp/${runId}`;
     const temporaryPath = await manager.validatePath(temporaryRoot);
-    const outputs: Array<Record<string, any>> = [];
-    const failures: Array<Record<string, any>> = [];
-    const selections: Array<Record<string, any>> = [];
-    const selectionSnapshots: Array<Record<string, any>> = [];
-    const pendingDocuments: Array<Record<string, any>> = [];
+    const outputs: Array<{
+      ki: string | null;
+      scope: { type: string; agendaItem: unknown };
+      directory: string;
+      files: Record<string, unknown>[];
+      agendaItem: unknown;
+      status: string;
+    }> = [];
+    const failures: Array<{
+      ki: string | null;
+      code?: string;
+      error?: string;
+      retryable?: boolean;
+      tdoc?: string;
+      candidates?: unknown;
+    }> = [];
+    const selections: Array<Record<string, unknown>> = [];
+    const selectionSnapshots: Array<Record<string, unknown>> = [];
+    const pendingDocuments: Array<Record<string, unknown>> = [];
     try {
       for (const requestedKi of hasKi ? [...new Set(ki)] : [null]) {
         const normalizedKi = kiNumber(requestedKi);
@@ -213,30 +228,28 @@ const downloadProposals = defineTool({
           agendaItem: selection.agendaItem,
           proposals: selection.documents,
         });
-        const downloadable = selection.documents.filter(
-          (document: Record<string, any>) => {
-            if (document.availability === "reserved") {
-              pendingDocuments.push({
-                ki: requestedKi,
-                tdoc: document.document,
-                status: document.status,
-                title: document.title,
-              });
-              return false;
-            }
-            if (document.availability === "missing") {
-              failures.push({
-                ki: requestedKi,
-                tdoc: document.document,
-                code: "TDOC_ARCHIVE_NOT_LISTED",
-                error: "官方清单已列出该提案，但 Docs 目录中没有对应 ZIP。",
-                retryable: true,
-              });
-              return false;
-            }
-            return true;
+        const downloadable = selection.documents.filter((document) => {
+          if (document.availability === "reserved") {
+            pendingDocuments.push({
+              ki: requestedKi,
+              tdoc: document.document,
+              status: document.status,
+              title: document.title,
+            });
+            return false;
           }
-        );
+          if (document.availability === "missing") {
+            failures.push({
+              ki: requestedKi,
+              tdoc: document.document,
+              code: "TDOC_ARCHIVE_NOT_LISTED",
+              error: "官方清单已列出该提案，但 Docs 目录中没有对应 ZIP。",
+              retryable: true,
+            });
+            return false;
+          }
+          return true;
+        });
         const tdocs: string[] = [
           ...new Set<string>(
             downloadable.map((d: { document: string }) => d.document)
@@ -246,7 +259,7 @@ const downloadProposals = defineTool({
         const proposalRelative = `3gpp/${rootName}/proposal`;
         const proposalRoot = await manager.validatePath(proposalRelative);
         await fs.mkdir(proposalRoot, { recursive: true });
-        const files: Array<Record<string, any>> = [];
+        const files: Array<Record<string, unknown>> = [];
         const kiTempRelative = `${temporaryRoot}/${safeWorkspaceSegment(scopeKey)}`;
         const manifestRelative = `${kiTempRelative}/proposals.json`;
         const kiTempPath = await manager.validatePath(kiTempRelative);
@@ -300,7 +313,7 @@ const downloadProposals = defineTool({
             const markdownPath = await manager.validatePath(
               `${proposalRelative}/${tdoc}.md`
             );
-            let receipt: Record<string, any> | undefined;
+            let receipt: Record<string, unknown> | undefined;
             try {
               receipt = JSON.parse(await fs.readFile(receiptPath, "utf8"));
             } catch {}

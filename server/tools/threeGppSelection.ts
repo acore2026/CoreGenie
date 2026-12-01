@@ -2,7 +2,11 @@ import type {
   CatalogMeeting,
   AgendaDocument,
 } from "../utils/threeGppCatalog.ts";
-type Doc = AgendaDocument & { downloadUrl?: string | null; spec?: string };
+type Doc = AgendaDocument & {
+  downloadUrl?: string | null;
+  spec?: string;
+  availability?: string;
+};
 interface Agenda {
   items?: { title?: string; value: string }[];
   documents?: Doc[];

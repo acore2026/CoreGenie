@@ -7,10 +7,13 @@ declare module "file-saver" {
 }
 
 declare module "lodash.debounce" {
-  export default function debounce<T extends (...args: any[]) => any>(
-    func: T,
+  export default function debounce<Args extends unknown[], Result>(
+    func: (...args: Args) => Result,
     wait?: number
-  ): T & { cancel: () => void; flush: () => void };
+  ): ((...args: Args) => Result | undefined) & {
+    cancel: () => void;
+    flush: () => Result | undefined;
+  };
 }
 
 declare module "js-levenshtein" {

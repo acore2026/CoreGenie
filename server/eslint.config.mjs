@@ -64,4 +64,8 @@ export default defineConfig([
       "unused-imports/no-unused-vars": "off",
     },
   },
+  {
+    files: ["{models,contracts,endpoints,lib}/**/*.{ts,mts}"],
+    rules: { "@typescript-eslint/no-explicit-any": "error" },
+  },
 ]);

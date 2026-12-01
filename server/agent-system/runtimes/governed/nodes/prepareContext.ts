@@ -76,10 +76,10 @@ function createPrepareContextNode(context: GovernedContext) {
       ]).catch(() => [[], []]);
       const memories = [...globalMemories, ...workspaceMemories].slice(0, 30);
       if (memories.length) {
-        await Memory.updateLastUsed(memories.map((item: any) => item.id));
+        await Memory.updateLastUsed(memories.map((item) => item.id));
         await emit("context.memory.recalled", {
           count: memories.length,
-          memories: memories.map(({ id, scope }: any) => ({ id, scope })),
+          memories: memories.map(({ id, scope }) => ({ id, scope })),
         });
         for (const memory of memories) {
           items.push({
@@ -114,9 +114,9 @@ function createPrepareContextNode(context: GovernedContext) {
         );
         await emit("context.rag.recalled", {
           count: retrieved.length,
-          sources: retrieved.map((item: any) => item.source).filter(Boolean),
+          sources: retrieved.map((item) => item.source).filter(Boolean),
         });
-        retrieved.slice(0, 12).forEach((item: any, index: number) =>
+        retrieved.slice(0, 12).forEach((item, index: number) =>
           items.push({
             id: `rag:${index}:${crypto
               .createHash("sha1")
@@ -124,7 +124,9 @@ function createPrepareContextNode(context: GovernedContext) {
               .digest("hex")
               .slice(0, 12)}`,
             kind: "rag",
-            title: item.source?.title || `Workspace source ${index + 1}`,
+            title:
+              (item.source && "title" in item.source && item.source.title) ||
+              `Workspace source ${index + 1}`,
             text: String(item.text || "").slice(0, 12_000),
             source: item.source,
           })

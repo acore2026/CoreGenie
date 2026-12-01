@@ -1,3 +1,4 @@
+import type { AgentToolContext } from "../../../../tools/context.ts";
 import { record } from "../../../message.ts";
 import { runAttachments } from "../../types.ts";
 import { interrupt } from "@langchain/langgraph";
@@ -64,7 +65,7 @@ function createControllerNode(
   }: {
     basePrompt: string;
     sharedBudget: NonNullable<GovernedContext["budget"]>;
-    activatedSkillScope: Map<string, any>;
+    activatedSkillScope: AgentToolContext["activatedSkillScope"];
   }
 ) {
   const { run, workspace, user, agent, emit, signal, runnableConfig, onToken } =
@@ -203,9 +204,8 @@ function createControllerNode(
           const configuredTools = Array.isArray(agent?.tools)
             ? new Set(agent.tools)
             : null;
-          const lookupSnapshot = activatedSkillScope.get(lookupSkill.name)
-            ? activatedSkillSnapshot(activatedSkillScope.get(lookupSkill.name))
-            : null;
+          const lookup = activatedSkillScope.get(lookupSkill.name);
+          const lookupSnapshot = lookup ? activatedSkillSnapshot(lookup) : null;
           const lookupToolIds = new Set<string>();
           const candidateLookupTools: string[] = skillToolRestrictionsEnabled(
             run
@@ -250,15 +250,12 @@ function createControllerNode(
         }
         const toolList = controllerToolDescriptors
           .map(
-            (item: any) =>
+            (item) =>
               `${item.id} (${item.effect || (item.action ? "write" : "read")}): ${item.description}`
           )
           .join("\n");
         const agentList = agents
-          .map(
-            (item: any) =>
-              `${item.id}: ${item.name} — ${item.description || ""}`
-          )
+          .map((item) => `${item.id}: ${item.name} — ${item.description || ""}`)
           .join("\n");
         const createControlModel = (thinking: boolean) =>
           createChatModel({
@@ -473,7 +470,9 @@ function createRequestInputNode(context: GovernedContext) {
     });
     const answers = Array.isArray(response?.answers)
       ? response.answers
-          .map((answer: any) => answer?.answer ?? answer?.value ?? answer)
+          .map((answer: unknown) =>
+            record(answer) ? (answer.answer ?? answer.value ?? answer) : answer
+          )
           .filter(Boolean)
           .join("\n")
       : "";

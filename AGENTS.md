@@ -7,7 +7,7 @@
 主要目录：
 
 - `frontend/`：React + Vite 前端。
-- `server/`：Node.js 服务端、Prisma 数据层、Agent 运行时和 Jest 测试。
+- `server/`：Node.js 24 + TypeScript 服务端、Prisma 数据层、Agent 运行时和 Vitest 测试。
 - `collector/`：文档采集与解析服务。
 - `server/agent-system/`：Agent 调度和运行逻辑。
 - `agent-config/`：全局提示词、Agent 定义和 Skill 包的唯一配置来源。
@@ -21,7 +21,7 @@
 - 不要编辑 `node_modules/`、`frontend/dist/`、数据库文件或临时测试产物。
 - 搜索文件和文本优先使用 `rg`、`rg --files`。
 - 修改种子 Agent 的名称、描述、提示词或绑定关系时，更新种子版本，并同步修改对应测试。
-- 提示词和 Skill 内容只改 `agent-config/`。不要在服务端代码中另存副本；未启用同步的安装使用 `server/agent-skills/seed.js` 中的统一种子版本。
+- 提示词和 Skill 内容只改 `agent-config/`。不要在服务端代码中另存副本；未启用同步的安装使用 `server/agent-skills/seed.ts` 中的统一种子版本。
 
 ## 语言与文案
 
@@ -74,13 +74,13 @@
 
 ```bash
 cd frontend
-yarn lint:check
-yarn build
+pnpm lint:check
+pnpm build
 ```
 
 ## 服务端与 Agent
 
-- 服务端以现有 CommonJS 风格为主，不要无故混用模块格式。
+- 服务端使用 ESM TypeScript。开发时通过 `tsx watch` 运行，生产环境使用 Node.js 24 运行编译后的 `server/dist/index.js`。
 - Agent 工具和 Skill 的行为要可测试；修改完成条件、工具权限或恢复逻辑时补充针对性测试。
 - 保留运行中的部分结果和错误信息，不要用模糊的“执行失败”覆盖具体原因。
 - 不要把内部文件路径、调试字段或实现术语直接显示给普通用户。
@@ -89,11 +89,22 @@ yarn build
 
 ```bash
 cd server
-yarn lint:check
-npx jest path/to/test.js --runInBand
+pnpm lint:check
+pnpm exec vitest run --config vitest.config.ts __tests__/endpoints/agentWizard.test.ts
 ```
 
 ## 验证与交付
+
+在仓库根目录使用 pnpm 安装和检查整个项目。浏览器回归首次运行前，执行 `pnpm --dir frontend exec playwright install chromium`。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm prisma:generate
+pnpm typecheck
+pnpm lint:ci
+pnpm test
+pnpm build
+```
 
 - 先运行与改动直接相关的测试，再根据风险决定是否运行完整 lint 或构建。
 - 前端文案或界面改动至少检查一次实际渲染结果。

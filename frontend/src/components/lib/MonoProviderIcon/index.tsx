@@ -1,26 +1,25 @@
-/* eslint-disable react-hooks/static-components */
 // https://lobehub.com/icons for all the icons
-import OpenAI from "@lobehub/icons/es/OpenAI/components/Mono";
-import Anthropic from "@lobehub/icons/es/Anthropic/components/Mono";
-import Google from "@lobehub/icons/es/Google/components/Mono";
-import Gemma from "@lobehub/icons/es/Gemma/components/Mono";
-import Gemini from "@lobehub/icons/es/Gemini/components/Mono";
-import Microsoft from "@lobehub/icons/es/Microsoft/components/Mono";
-import Meta from "@lobehub/icons/es/Meta/components/Mono";
-import Mistral from "@lobehub/icons/es/Mistral/components/Mono";
-import Azure from "@lobehub/icons/es/Azure/components/Mono";
-import AzureAI from "@lobehub/icons/es/AzureAI/components/Mono";
-import DeepSeek from "@lobehub/icons/es/DeepSeek/components/Mono";
-import HuggingFace from "@lobehub/icons/es/HuggingFace/components/Mono";
-import Qwen from "@lobehub/icons/es/Qwen/components/Mono";
-import IBM from "@lobehub/icons/es/IBM/components/Mono";
-import Bytedance from "@lobehub/icons/es/ByteDance/components/Mono";
-import Kimi from "@lobehub/icons/es/Kimi/components/Mono";
-import Snowflake from "@lobehub/icons/es/Snowflake/components/Mono";
-import Liquid from "@lobehub/icons/es/Liquid/components/Mono";
+import OpenAI from "@lobehub/icons-static-svg/icons/openai.svg";
+import Anthropic from "@lobehub/icons-static-svg/icons/anthropic.svg";
+import Google from "@lobehub/icons-static-svg/icons/google.svg";
+import Gemma from "@lobehub/icons-static-svg/icons/gemma.svg";
+import Gemini from "@lobehub/icons-static-svg/icons/gemini.svg";
+import Microsoft from "@lobehub/icons-static-svg/icons/microsoft.svg";
+import Meta from "@lobehub/icons-static-svg/icons/meta.svg";
+import Mistral from "@lobehub/icons-static-svg/icons/mistral.svg";
+import Azure from "@lobehub/icons-static-svg/icons/azure.svg";
+import AzureAI from "@lobehub/icons-static-svg/icons/azureai.svg";
+import DeepSeek from "@lobehub/icons-static-svg/icons/deepseek.svg";
+import HuggingFace from "@lobehub/icons-static-svg/icons/huggingface.svg";
+import Qwen from "@lobehub/icons-static-svg/icons/qwen.svg";
+import IBM from "@lobehub/icons-static-svg/icons/ibm.svg";
+import Bytedance from "@lobehub/icons-static-svg/icons/bytedance.svg";
+import Kimi from "@lobehub/icons-static-svg/icons/kimi.svg";
+import Snowflake from "@lobehub/icons-static-svg/icons/snowflake.svg";
+import Liquid from "@lobehub/icons-static-svg/icons/liquid.svg";
 
 // Direct provider key -> icon mapping for exact matches
-const providerIcons: Record<string, typeof OpenAI> = {
+const providerIcons: Record<string, string> = {
   openai: OpenAI,
   anthropic: Anthropic,
   google: Google,
@@ -69,26 +68,12 @@ const modelPatterns = [
   { pattern: /^lfm/i, icon: Liquid },
 ];
 
-/**
- * Find icon by matching model name against known patterns
- * @param {string} modelName - The model name to match
- * @returns {React.ComponentType|null}
- */
 function findIconByModelName(modelName?: string) {
   if (!modelName) return null;
   const match = modelPatterns.find(({ pattern }) => pattern.test(modelName));
   return match?.icon || null;
 }
 
-/**
- * @param {object} props - The props of the component.
- * @param {string} props.provider - The provider key (for exact match) or model name (for pattern match).
- * @param {('exact'|'pattern')} props.match - Match mode: 'exact' for provider key, 'pattern' for model name matching.
- * @param {number} props.size - The size of the icon.
- * @param {string} props.className - The class name of the icon.
- * @param {string} props.fallbackIconKey - The key of the fallback icon to use if no icon is found.
- * @returns {React.ReactNode}
- */
 export default function MonoProviderIcon({
   provider,
   match = "exact",
@@ -102,12 +87,25 @@ export default function MonoProviderIcon({
   className?: string;
   fallbackIconKey?: string | null;
 }) {
-  let Icon = null;
+  let icon: string | null = null;
 
-  if (match === "exact") Icon = providerIcons[provider?.toLowerCase() ?? ""];
-  else if (match === "pattern") Icon = findIconByModelName(provider);
-  if (!Icon && fallbackIconKey && providerIcons[fallbackIconKey])
-    Icon = providerIcons[fallbackIconKey];
-  if (!Icon) return null;
-  return <Icon size={size} className={className} />;
+  if (match === "exact") icon = providerIcons[provider?.toLowerCase() ?? ""];
+  else if (match === "pattern") icon = findIconByModelName(provider);
+  if (!icon && fallbackIconKey && providerIcons[fallbackIconKey])
+    icon = providerIcons[fallbackIconKey];
+  if (!icon) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className={className}
+      style={{
+        display: "inline-block",
+        flex: "none",
+        width: size,
+        height: size,
+        backgroundColor: "currentColor",
+        mask: `url("${icon}") center / contain no-repeat`,
+      }}
+    />
+  );
 }

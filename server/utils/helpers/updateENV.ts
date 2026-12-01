@@ -399,7 +399,7 @@ async function executeValidationChecks(
   force: boolean
 ) {
   const results = await Promise.all(
-    checks.map((validator) => validator(value, force))
+    checks.map(async (validator) => validator(value, force))
   );
   return results.filter((err) => typeof err === "string");
 }

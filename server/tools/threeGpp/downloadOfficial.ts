@@ -47,7 +47,7 @@ async function downloadOfficialTdoc(
     const listing = await fetchOfficial(baseUrl, context);
     if (!listing.ok)
       return {
-        ok: false,
+        ok: false as const,
         code: `HTTP_${listing.status}`,
         summary: `3GPP 官方目录返回 HTTP ${listing.status}，暂时无法查找 ${parsed.tdoc}。`,
         retryable: listing.status === 429 || listing.status >= 500,
@@ -60,7 +60,7 @@ async function downloadOfficialTdoc(
   }
   if (!folders || !folders.length)
     return {
-      ok: false,
+      ok: false as const,
       code: "MEETING_YEAR_NOT_FOUND",
       summary: `没有在 3GPP 官方目录中找到 ${parsed.group} ${parsed.year} 年的会议目录。`,
       retryable: false,
@@ -72,7 +72,7 @@ async function downloadOfficialTdoc(
     const docxPath = await manager.validatePath(docxRelative);
     if (((await existingFile(docxPath))?.size || 0) > 0) {
       return {
-        ok: true,
+        ok: true as const,
         folder,
         docxRelative,
         officialUrl:
@@ -100,7 +100,7 @@ async function downloadOfficialTdoc(
       await response.body?.cancel();
       if (response.status === 403 && !meetingFolder) continue;
       return {
-        ok: false,
+        ok: false as const,
         code: `HTTP_${response.status}`,
         summary: `下载 ${parsed.tdoc} 时，3GPP 官方网站返回 HTTP ${response.status}。`,
         retryable: response.status === 429 || response.status >= 500,
@@ -110,7 +110,7 @@ async function downloadOfficialTdoc(
     if (declaredSize > MAX_TDOC_ARCHIVE_BYTES) {
       await response.body?.cancel();
       return {
-        ok: false,
+        ok: false as const,
         code: "TDOC_TOO_LARGE",
         summary: `${parsed.tdoc} 的压缩包超过 100 MiB，已停止下载。`,
         retryable: false,
@@ -129,7 +129,7 @@ async function downloadOfficialTdoc(
     const buffer = Buffer.concat(chunks);
     if (buffer.length > MAX_TDOC_ARCHIVE_BYTES)
       return {
-        ok: false,
+        ok: false as const,
         code: "TDOC_TOO_LARGE",
         summary: `${parsed.tdoc} 的压缩包超过 100 MiB，已停止处理。`,
         retryable: false,
@@ -139,7 +139,7 @@ async function downloadOfficialTdoc(
       archive = new AdmZip(buffer);
     } catch {
       return {
-        ok: false,
+        ok: false as const,
         code: "INVALID_TDOC_ARCHIVE",
         summary: `${parsed.tdoc} 的官方文件不是有效的 ZIP。`,
         retryable: false,
@@ -159,14 +159,14 @@ async function downloadOfficialTdoc(
       ) || (docxEntries.length === 1 ? docxEntries[0] : null);
     if (!selected)
       return {
-        ok: false,
+        ok: false as const,
         code: "DOCX_NOT_UNIQUE",
         summary: `${parsed.tdoc} 的官方 ZIP 中没有找到唯一的 DOCX。`,
         retryable: false,
       };
     if (selected.header.size > MAX_TDOC_ARCHIVE_BYTES)
       return {
-        ok: false,
+        ok: false as const,
         code: "INVALID_DOCX",
         summary: `${parsed.tdoc} 解压后的 DOCX 超过 100 MiB。`,
         retryable: false,
@@ -174,7 +174,7 @@ async function downloadOfficialTdoc(
     const docx = selected.getData();
     if (!docx.length || docx.length > MAX_TDOC_ARCHIVE_BYTES)
       return {
-        ok: false,
+        ok: false as const,
         code: "INVALID_DOCX",
         summary: `${parsed.tdoc} 的 DOCX 为空或超过 100 MiB。`,
         retryable: false,
@@ -190,7 +190,7 @@ async function downloadOfficialTdoc(
       await fs.rm(part, { force: true });
     }
     return {
-      ok: true,
+      ok: true as const,
       folder,
       docxRelative,
       officialUrl,
@@ -199,7 +199,7 @@ async function downloadOfficialTdoc(
   }
 
   return {
-    ok: false,
+    ok: false as const,
     code: "TDOC_NOT_FOUND",
     summary: `没有在 ${parsed.group} ${parsed.year} 年的官方会议目录中找到 ${parsed.tdoc}。`,
     retryable: false,

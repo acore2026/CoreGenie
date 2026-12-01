@@ -1,6 +1,6 @@
 import { isGraphInterrupt } from "@langchain/langgraph";
 import { normalizeToolId, toolRegistry } from "../../../tools/index.ts";
-import { finalText } from "../../message.ts";
+import { finalText, record } from "../../message.ts";
 
 type EvidenceRecord = import("./types.ts").EvidenceRecord;
 type GovernedTask = import("./types.ts").GovernedTask;
@@ -167,12 +167,17 @@ function normalizedActionToolId(
 }
 
 function taskRequiredCompletionTools(
-  run: Record<string, any>,
+  run: Pick<import("./types.ts").GovernedContext["run"], "runtimeSnapshot">,
   allowedToolIds: string[] = [],
   taskItem: Partial<GovernedTask> | null = null
 ): string[] {
-  const requiredToolIds: string[] =
-    run.runtimeSnapshot?.runtimeConfig?.requiredCompletionTools || [];
+  const config = run.runtimeSnapshot?.runtimeConfig;
+  const requiredToolIds =
+    record(config) && Array.isArray(config.requiredCompletionTools)
+      ? config.requiredCompletionTools.filter(
+          (id): id is string => typeof id === "string"
+        )
+      : [];
   const normalizedToolId = normalizedActionToolId(taskItem);
   return [
     ...new Set([
@@ -180,6 +185,24 @@ function taskRequiredCompletionTools(
       ...(normalizedToolId ? [normalizedToolId] : []),
     ]),
   ];
+}
+
+interface RetrievedEvidence {
+  text?: string;
+  source?: {
+    title?: string;
+    name?: string;
+    url?: string;
+    chunkSource?: string;
+    text?: string;
+  };
+}
+
+interface WebEvidence {
+  title?: string;
+  url?: string;
+  snippet?: string;
+  text?: string;
 }
 
 function toolExecutionEvidence(
@@ -201,7 +224,7 @@ function toolExecutionEvidence(
       )
         return item.result.data
           .slice(0, 12)
-          .map((entry: any, index: number) => ({
+          .map((entry: RetrievedEvidence, index: number) => ({
             kind: "rag",
             title:
               entry?.source?.title ||
@@ -221,7 +244,7 @@ function toolExecutionEvidence(
       if (item.tool_id === "web.search" && Array.isArray(item.result?.data))
         return item.result.data
           .slice(0, 12)
-          .map((entry: any, index: number) => ({
+          .map((entry: WebEvidence, index: number) => ({
             kind: "web",
             title: entry?.title || `在线搜索结果 ${index + 1}`,
             uri: entry?.url || null,

@@ -1,3 +1,4 @@
+import type { AgentToolContext } from "../context.ts";
 import { z } from "zod";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -54,7 +55,7 @@ const convertMarkdown = defineTool({
       : `转换已上传的 ${path.basename(String(input_path || "DOCX"))}`,
   execute: async (
     { tdoc, input_path }: { tdoc?: string; input_path?: string },
-    context: Record<string, any>
+    context: AgentToolContext
   ) => {
     const skill = await resolveAvailableSkill(
       context.agent,
@@ -73,7 +74,8 @@ const convertMarkdown = defineTool({
     const manager = filesystem.forWorkspace(context.workspace.id);
     await manager.ensureInitialized();
     let sourceRelative: string;
-    let official: Record<string, any> | null = null;
+    let official: Awaited<ReturnType<typeof downloadOfficialTdoc>> | null =
+      null;
     let parsed: { tdoc: string; group: string; year: number } | null = null;
     if (tdoc) {
       parsed = parseTdoc(tdoc);
@@ -156,7 +158,7 @@ const convertMarkdown = defineTool({
 
     const summaryRelative = `${resultRelative}/conversion-summary.json`;
     const summaryPath = await manager.validatePath(summaryRelative);
-    let conversion: Record<string, any>;
+    let conversion: Record<string, unknown>;
     try {
       conversion = JSON.parse(await fs.readFile(summaryPath, "utf8"));
     } catch {

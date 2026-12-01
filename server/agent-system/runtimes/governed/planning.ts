@@ -1,3 +1,4 @@
+import type { BaseMessageLike, AIMessageChunk } from "@langchain/core/messages";
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { GovernedContext } from "./types.ts";
 import { tool } from "@langchain/core/tools";
@@ -12,7 +13,7 @@ import { AgentToolContext } from "../../../tools/context.ts";
 import { executeRegisteredTool } from "../../../tools/descriptor.ts";
 import { activatedSkillSnapshot } from "../../activatedSkills.ts";
 import { allowedToolIds as skillAllowedToolIds } from "../../../agent-skills/registry.ts";
-import { contentText, userContent } from "../../message.ts";
+import { contentText, userContent, record } from "../../message.ts";
 import { childRunnableConfig } from "../../observability.ts";
 import { parseJsonObject } from "../evidenceResearch.ts";
 import { DEFAULTS, planSchema } from "./types.ts";
@@ -174,7 +175,9 @@ function delegatedControllerActionPlan({
   };
 }
 
-function skillToolRestrictionsEnabled(run: Record<string, any> = {}): boolean {
+function skillToolRestrictionsEnabled(
+  run: Pick<GovernedContext["run"], "policySnapshot" | "configuration">
+): boolean {
   return (
     run?.policySnapshot?.enforceSkillToolRestrictions === true ||
     run?.configuration?.enforceSkillToolRestrictions === true
@@ -266,12 +269,12 @@ function validatePlan(
     skillToolRestrictionsEnabled(run)
   );
   const localToScoped = new Map<string, string>(
-    parsed.tasks.map((task: any) => [task.id, scopedTaskId(run.id, task.id)])
+    parsed.tasks.map((task) => [task.id, scopedTaskId(run.id, task.id)])
   );
   if (localToScoped.size !== parsed.tasks.length)
     throw new Error("Plan contains duplicate task IDs.");
   const allowWrites = requestAllowsWrite(run.prompt);
-  const tasks = parsed.tasks.map((task: any) => {
+  const tasks = parsed.tasks.map((task) => {
     if (task.assignedAgentId && !knownAgents.has(Number(task.assignedAgentId)))
       throw new Error(`Task ${task.id} selected an unavailable Agent.`);
     for (const dependency of task.dependsOn) {
@@ -356,7 +359,7 @@ function validatePlan(
 
   const visiting = new Set<string>();
   const visited = new Set<string>();
-  const byId = new Map<string, any>(tasks.map((task: any) => [task.id, task]));
+  const byId = new Map(tasks.map((task) => [task.id, task]));
   const visit = (id: string) => {
     if (visiting.has(id)) throw new Error("Plan contains a dependency cycle.");
     if (visited.has(id)) return;
@@ -378,20 +381,21 @@ function planValidationRetry(error: unknown, planningAttempts = 0) {
   };
 }
 
-function roleModel(run: Record<string, any>, role: string): string | null {
-  return (
-    run.runtimeSnapshot?.roleModels?.[role] ||
-    run.runtimeSnapshot?.selectedModel ||
-    null
-  );
+function roleModel(run: GovernedContext["run"], role: string): string | null {
+  const { roleModels, selectedModel } = run.runtimeSnapshot ?? {};
+  const preferred = record(roleModels) ? roleModels[role] : null;
+  if (typeof preferred === "string" && preferred) return preferred;
+  return typeof selectedModel === "string" && selectedModel
+    ? selectedModel
+    : null;
 }
 
 function modelMessages(
   system: string,
-  state: { history?: unknown[] },
+  state: { history?: BaseMessageLike[] },
   userText: string,
   attachments: import("./types.ts").GovernedStateValue["attachments"] = []
-) {
+): BaseMessageLike[] {
   return [
     { role: "system", content: system },
     ...(state.history || []),
@@ -465,7 +469,7 @@ async function activateSkillBeforePlanning({
   signal?: AbortSignal;
   budget?: GovernedContext["budget"];
   visibleToolIds: Set<string>;
-  activatedSkillScope?: Map<string, any> | null;
+  activatedSkillScope?: AgentToolContext["activatedSkillScope"] | null;
 }) {
   const selected = skills.find((skill) => skill.name === name);
   if (!selected) throw new Error(`Skill "${name}" is not available.`);
@@ -504,9 +508,12 @@ async function activateSkillBeforePlanning({
   return activatedSkillSnapshot(activated);
 }
 
+type ControllerModel = ReturnType<
+  ReturnType<typeof createChatModel>["bindTools"]
+>;
 async function streamControllerDecision(
-  model: { stream: (messages: unknown[], options?: unknown) => Promise<any> },
-  messages: unknown[],
+  model: ControllerModel,
+  messages: BaseMessageLike[],
   {
     onToken,
     streamOptions,
@@ -515,7 +522,7 @@ async function streamControllerDecision(
     streamOptions?: Record<string, unknown>;
   }
 ) {
-  let combined: any = null;
+  let combined: AIMessageChunk | null = null;
   let directText = "";
   const stream = await model.stream(messages, streamOptions);
   for await (const chunk of stream) {
@@ -543,9 +550,9 @@ async function controllerDecisionWithFallback({
   primaryStreamOptions,
   fallbackStreamOptions,
 }: {
-  primaryModel: any;
-  createFallbackModel: () => any;
-  messages: unknown[];
+  primaryModel: ControllerModel;
+  createFallbackModel: () => ControllerModel;
+  messages: BaseMessageLike[];
   onToken: (token: string) => Promise<void> | void;
   emit: (event: string, payload?: Record<string, unknown>) => Promise<void>;
   primaryStreamOptions?: Record<string, unknown>;
@@ -572,7 +579,7 @@ async function controllerDecisionWithFallback({
   });
 }
 
-async function invokeStructured({
+async function invokeStructured<S extends z.ZodObject>({
   run,
   workspace,
   role,
@@ -585,7 +592,7 @@ async function invokeStructured({
   run: GovernedContext["run"];
   workspace: GovernedContext["workspace"];
   role: string;
-  schema: any;
+  schema: S;
   name: string;
   system: string;
   user: string;
@@ -605,12 +612,14 @@ async function invokeStructured({
     runName: name,
   };
   try {
-    return await model.withStructuredOutput(schema, { name }).invoke(
-      [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-      config
+    return schema.parse(
+      await model.withStructuredOutput(schema, { name }).invoke(
+        [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        config
+      )
     );
   } catch {
     const response = await model.invoke(

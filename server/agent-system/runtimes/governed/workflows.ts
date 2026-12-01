@@ -194,13 +194,28 @@ function quick3gppResponse({
   data,
 }: {
   meeting: { group: string; meetingNumber: number };
-  data: Record<string, any> | null | undefined;
+  data:
+    | {
+        candidates?: { folder: string; url: string }[];
+        officialDetails?: {
+          invitationText: string;
+          invitationUrl: string;
+        } | null;
+      }
+    | null
+    | undefined;
 }): { text: string; sources: Record<string, unknown>[] } | null {
   const candidate = data?.candidates?.[0] || null;
   const details = data?.officialDetails || null;
   const facts = parse3gppInvitationFacts(details?.invitationText);
   const label = `${meeting.group}#${meeting.meetingNumber}`;
-  if (facts?.year && facts?.month && facts?.startDay && facts?.endDay) {
+  if (
+    details &&
+    facts?.year &&
+    facts?.month &&
+    facts?.startDay &&
+    facts?.endDay
+  ) {
     const countryNames: Record<string, string> = { china: "中国" };
     const cityNames: Record<string, string> = {
       athens: "雅典",
@@ -265,7 +280,9 @@ async function executeQuick3gppLookup({
   emit: (event: string, payload?: Record<string, unknown>) => Promise<void>;
   signal?: AbortSignal;
   budget?: GovernedContext["budget"];
-  activatedSkillScope?: Map<string, any> | null;
+  activatedSkillScope?:
+    | import("../../../tools/context.ts").AgentToolContext["activatedSkillScope"]
+    | null;
 }): Promise<{ text: string; sources: Record<string, unknown>[] } | null> {
   const meeting = parse3gppMeetingRequest(request);
   if (!meeting) return null;
@@ -334,7 +351,9 @@ async function execute3gppMarkdownConversion({
   emit: (event: string, payload?: Record<string, unknown>) => Promise<void>;
   signal?: AbortSignal;
   budget?: GovernedContext["budget"];
-  activatedSkillScope?: Map<string, any> | null;
+  activatedSkillScope?:
+    | import("../../../tools/context.ts").AgentToolContext["activatedSkillScope"]
+    | null;
 }): Promise<{
   text: string;
   sources: Record<string, unknown>[];

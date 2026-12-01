@@ -1,3 +1,4 @@
+import type { AgentToolContext } from "../../../../tools/context.ts";
 import type { RunnableConfig } from "@langchain/core/runnables";
 import { record } from "../../../message.ts";
 import { Send } from "@langchain/langgraph";
@@ -119,7 +120,7 @@ function createWorkerNode(
   }: {
     basePrompt: string;
     sharedBudget: NonNullable<GovernedContext["budget"]>;
-    activatedSkillScope: Map<string, any>;
+    activatedSkillScope: AgentToolContext["activatedSkillScope"];
   }
 ) {
   const { run, workspace, user, agent, emit, signal } = context;
@@ -342,8 +343,9 @@ function createWorkerNode(
             },
           ],
         };
-        let resultState: any;
-        let parsed: any = null;
+        let resultState:
+          Awaited<ReturnType<typeof workerGraph.invoke>> | undefined;
+        let parsed: ReturnType<typeof workerResultFromPlainText> = null;
         let parseError: Error | null = null;
         let missingToolIds: string[] = [];
         for (let continuation = 0; continuation < 3; continuation += 1) {
@@ -364,10 +366,10 @@ function createWorkerNode(
           const completedToolIds = new Set<string>(
             taskExecutions
               .filter(
-                (item: any) =>
+                (item) =>
                   item.status === "completed" && item.result?.ok !== false
               )
-              .map((item: any) => item.tool_id)
+              .map((item) => item.tool_id)
           );
           missingToolIds = requiredToolIds.filter(
             (toolId: string) => !completedToolIds.has(toolId)
@@ -430,12 +432,13 @@ function createWorkerNode(
           throw new Error(
             `此任务缺少成功的必要工具调用：${missingToolIds.join(", ")}`
           );
-        parsed = groundWorkerResultInToolExecutions(
-          parsed,
-          taskItem,
-          requiredToolIds,
-          await taskHistory(run.id, taskItem.id)
-        );
+        parsed =
+          groundWorkerResultInToolExecutions(
+            parsed,
+            taskItem,
+            requiredToolIds,
+            await taskHistory(run.id, taskItem.id)
+          ) ?? parsed;
         const evidence = normalizeEvidence(parsed.evidence, {
           id: taskItem.id,
         });
@@ -486,7 +489,7 @@ function createWorkerNode(
         lastError = taskError as Error;
         if (signal?.aborted) throw taskError;
         const priorExecutions =
-          (taskError as any)?.code === "TASK_NO_PROGRESS"
+          record(taskError) && taskError.code === "TASK_NO_PROGRESS"
             ? await taskHistory(run.id, taskItem.id)
             : [];
         const retryNoProgress = shouldRetryNoProgressTask({

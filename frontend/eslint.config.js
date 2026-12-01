@@ -55,4 +55,8 @@ export default [
       "no-unused-vars": "off",
     },
   },
+  {
+    files: ["src/**/{models,contracts,endpoints,lib}/**/*.{ts,tsx,mts}"],
+    rules: { "@typescript-eslint/no-explicit-any": "error" },
+  },
 ]
