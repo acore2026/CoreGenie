@@ -278,8 +278,18 @@ body {
     height: 111.111111vh !important;
   }
 
+  .h-\[100dvh\] {
+    height: 111.111111vh !important;
+    height: 111.111111dvh !important;
+  }
+
   .min-h-screen {
     min-height: 111.111111vh !important;
+  }
+
+  .min-h-\[100dvh\] {
+    min-height: 111.111111vh !important;
+    min-height: 111.111111dvh !important;
   }
 
   .w-screen {

@@ -46,19 +46,6 @@ export function useTheme() {
     }
   }, [resolvedTheme, theme]);
 
-  // In development, attach keybind combinations to toggle theme
-  useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    function toggleOnKeybind(e: KeyboardEvent) {
-      if (e.metaKey && e.key === ".") {
-        e.preventDefault();
-        _setTheme((prev) => (prev === "light" ? "dark" : "light"));
-      }
-    }
-    document.addEventListener("keydown", toggleOnKeybind);
-    return () => document.removeEventListener("keydown", toggleOnKeybind);
-  }, []);
-
   /**
    * Sets the theme of the application and runs any
    * other necessary side effects

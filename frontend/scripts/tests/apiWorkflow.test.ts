@@ -775,7 +775,7 @@ test("Clauses affected are sorted in ascending 3GPP clause order and pCR covers 
 
 test("UI rendering & interaction across Catalog, API CR Generator, and TDoc Allocation (desktop + mobile)", async () => {
   // 1. Catalog renders all 4 standard tools, updated step badges, and contributor labels cleanly
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${baseURL}/tools`);
   await page.getByRole("heading", { name: "API 版本更新 CR 生成" }).waitFor();
   await page.getByRole("heading", { name: "文稿号申请表导出" }).waitFor();
@@ -783,6 +783,23 @@ test("UI rendering & interaction across Catalog, API CR Generator, and TDoc Allo
   await page.getByText("贡献人：刘佳明/景昊").waitFor();
   assert.equal(await page.getByText("贡献人：张雪飞").count(), 2);
   await page.getByText("贡献人：戚彩霞").waitFor();
+
+  // Desktop zoom: 0.9 must compensate h-[100dvh] so /tools fills the full viewport height
+  const mainBottom = await page.evaluate(() =>
+    Math.round(document.querySelector("main")!.getBoundingClientRect().bottom)
+  );
+  assert.ok(
+    mainBottom >= 898,
+    `Expected /tools shell to fill 900px viewport height, got bottom=${mainBottom}`
+  );
+
+  // Disabled global shortcuts must not hijack browser keys (Ctrl+L/H/K, F1)
+  for (const combo of ["Control+l", "Control+h", "Control+k", "F1"]) {
+    await page.keyboard.press(combo);
+  }
+  assert.equal(new URL(page.url()).pathname, "/tools");
+  assert.equal(await page.getByText("键盘快捷键").count(), 0);
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
   const cardTextByTitle = async (title) =>
     page

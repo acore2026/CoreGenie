@@ -29,30 +29,6 @@ export function useSidebarToggle() {
     /^\/workspace\/[^/]+\/t\/[^/]+$/.test(pathname);
 
   useEffect(() => {
-    function toggleSidebar(e: KeyboardEvent) {
-      if (!canToggleSidebar) return;
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === "s"
-      ) {
-        setShowSidebar((prev) => {
-          const newState = !prev;
-          window.localStorage.setItem(
-            SIDEBAR_TOGGLE_STORAGE_KEY,
-            newState ? "open" : "closed"
-          );
-          return newState;
-        });
-      }
-    }
-    window.addEventListener("keydown", toggleSidebar);
-    return () => {
-      window.removeEventListener("keydown", toggleSidebar);
-    };
-  }, [canToggleSidebar]);
-
-  useEffect(() => {
     window.localStorage.setItem(
       SIDEBAR_TOGGLE_STORAGE_KEY,
       showSidebar ? "open" : "closed"
@@ -75,8 +51,6 @@ export function ToggleSidebarButton({
   setShowSidebar: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const { t } = useTranslation();
-  const isMac = navigator.userAgent.includes("Mac");
-  const shortcut = isMac ? "⌘ + Shift + S" : "Ctrl + Shift + S";
 
   return (
     <>
@@ -86,9 +60,7 @@ export function ToggleSidebarButton({
         onClick={() => setShowSidebar((prev) => !prev)}
         data-tooltip-id="sidebar-toggle"
         data-tooltip-content={
-          showSidebar
-            ? `${t("workbench_nav.collapse")} (${shortcut})`
-            : `${t("workbench_nav.expand")} (${shortcut})`
+          showSidebar ? t("workbench_nav.collapse") : t("workbench_nav.expand")
         }
         aria-label={
           showSidebar ? t("workbench_nav.collapse") : t("workbench_nav.expand")

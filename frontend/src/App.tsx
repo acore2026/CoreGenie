@@ -13,7 +13,6 @@ import { LogoProvider } from "./LogoContext";
 import { FullScreenLoader } from "./components/Preloader";
 import { ThemeProvider } from "./ThemeContext";
 import { PWAModeProvider } from "./PWAContext";
-import KeyboardShortcutsHelp from "@/components/KeyboardShortcutsHelp";
 import ImageLightbox from "@/components/ImageLightbox";
 import { ErrorBoundary } from "react-error-boundary";
 import ErrorBoundaryFallback from "./components/ErrorBoundaryFallback";
@@ -60,7 +59,6 @@ export default function App() {
                         <StableOutlet />
                       </Suspense>
                       <ToastContainer />
-                      <KeyboardShortcutsHelp />
                       <ImageLightbox />
                     </AnnouncementProvider>
                   </I18nextProvider>
