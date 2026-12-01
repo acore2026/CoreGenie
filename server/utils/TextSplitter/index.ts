@@ -1,25 +1,24 @@
-/**
- * @typedef {object} DocumentMetadata
- * @property {string} id - eg; "123e4567-e89b-12d3-a456-426614174000"
- * @property {string} url - eg; "file://example.com/index.html"
- * @property {string} title - eg; "example.com/index.html"
- * @property {string} docAuthor - eg; "no author found"
- * @property {string} description - eg; "No description found."
- * @property {string} docSource - eg; "URL link uploaded by the user."
- * @property {string} chunkSource - eg; link://https://example.com
- * @property {string} published - ISO 8601 date string
- * @property {number} wordCount - Number of words in the document
- * @property {string} pageContent - The raw text content of the document
- * @property {number} token_count_estimate - Number of tokens in the document
- */
-
-function isNullOrNaN(value) {
+import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
+interface Config {
+  chunkSize?: number;
+  chunkOverlap?: number;
+  chunkPrefix?: string;
+  chunkHeaderMeta?: Record<string, unknown> | null;
+}
+interface Metadata {
+  title?: string;
+  published?: string;
+  chunkSource?: string;
+  [key: string]: unknown;
+}
+function isNullOrNaN(value: unknown) {
   if (value === null) return true;
-  return isNaN(value);
+  return Number.isNaN(Number(value));
 }
 
 class TextSplitter {
-  #splitter;
+  #splitter: RecursiveSplitter;
+  config: Config;
 
   /**
    * Creates a new TextSplitter instance.
@@ -29,12 +28,12 @@ class TextSplitter {
    * @param {number} [config.chunkOverlap = 20] - The overlap between chunks.
    * @param {Object} [config.chunkHeaderMeta = null] - Metadata to be added to the start of each chunk - will come after the prefix.
    */
-  constructor(config = {}) {
+  constructor(config: Config = {}) {
     this.config = config;
     this.#splitter = this.#setSplitter(config);
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[35m[TextSplitter]\x1b[0m ${text}`, ...args);
   }
 
@@ -44,7 +43,10 @@ class TextSplitter {
    * so here we want to allow override of the default 1000, but up to the models maximum, which is
    * sometimes user defined.
    */
-  static determineMaxChunkSize(preferred = null, embedderLimit = 1000) {
+  static determineMaxChunkSize(
+    preferred: string | number | null = null,
+    embedderLimit = 1000
+  ) {
     const prefValue = isNullOrNaN(preferred)
       ? Number(embedderLimit)
       : Number(preferred);
@@ -61,24 +63,24 @@ class TextSplitter {
    * @param {DocumentMetadata} metadata - Metadata to be prepended to each chunk.
    * @returns {{[key: ('title' | 'published' | 'source')]: string}} Object of metadata that will be prepended to each chunk.
    */
-  static buildHeaderMeta(metadata = {}) {
+  static buildHeaderMeta(metadata: Metadata = {}) {
     if (!metadata || Object.keys(metadata).length === 0) return null;
     const PLUCK_MAP = {
       title: {
         as: "sourceDocument",
-        pluck: (metadata) => {
+        pluck: (metadata: Metadata) => {
           return metadata?.title || null;
         },
       },
       published: {
         as: "published",
-        pluck: (metadata) => {
+        pluck: (metadata: Metadata) => {
           return metadata?.published || null;
         },
       },
       chunkSource: {
         as: "source",
-        pluck: (metadata) => {
+        pluck: (metadata: Metadata) => {
           const validPrefixes = ["link://", "youtube://"];
           // If the chunkSource is a link or youtube link, we can add the URL
           // as its source in the metadata so the LLM can use it for context.
@@ -88,7 +90,7 @@ class TextSplitter {
             !metadata?.chunkSource.length || // Is not empty
             typeof metadata.chunkSource !== "string" || // Is a string
             !validPrefixes.some(
-              (prefix) => metadata.chunkSource.startsWith(prefix) // Has a valid prefix we respect
+              (prefix) => metadata.chunkSource?.startsWith(prefix) // Has a valid prefix we respect
             )
           )
             return null;
@@ -106,7 +108,7 @@ class TextSplitter {
       },
     };
 
-    const pluckedData = {};
+    const pluckedData: Record<string, string> = {};
     Object.entries(PLUCK_MAP).forEach(([key, value]) => {
       if (!(key in metadata)) return; // Skip if the metadata key is not present.
       const pluckedValue = value.pluck(metadata);
@@ -153,28 +155,37 @@ class TextSplitter {
    * @param {number} [config.chunkSize = 1000] - The size of each chunk.
    * @param {number} [config.chunkOverlap = 20] - The overlap between chunks.
    */
-  #setSplitter(config = {}) {
+  #setSplitter(config: Config = {}) {
     // if (!config?.splitByFilename) {// TODO do something when specific extension is present? }
     return new RecursiveSplitter({
-      chunkSize: isNaN(config?.chunkSize) ? 1_000 : Number(config?.chunkSize),
-      chunkOverlap: isNaN(config?.chunkOverlap)
+      chunkSize: Number.isNaN(Number(config?.chunkSize))
+        ? 1_000
+        : Number(config?.chunkSize),
+      chunkOverlap: Number.isNaN(Number(config?.chunkOverlap))
         ? 20
         : Number(config?.chunkOverlap),
       chunkHeader: this.stringifyHeader(),
     });
   }
 
-  async splitText(documentText) {
+  async splitText(documentText: string) {
     return this.#splitter._splitText(documentText);
   }
 }
 
 // Wrapper for Langchain default RecursiveCharacterTextSplitter class.
 class RecursiveSplitter {
-  constructor({ chunkSize, chunkOverlap, chunkHeader = null }) {
-    const {
-      RecursiveCharacterTextSplitter,
-    } = require("@langchain/textsplitters");
+  engine: RecursiveCharacterTextSplitter;
+  chunkHeader: string | null;
+  constructor({
+    chunkSize,
+    chunkOverlap,
+    chunkHeader = null,
+  }: {
+    chunkSize: number;
+    chunkOverlap: number;
+    chunkHeader?: string | null;
+  }) {
     this.log(`Will split with`, {
       chunkSize,
       chunkOverlap,
@@ -187,11 +198,11 @@ class RecursiveSplitter {
     });
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[35m[RecursiveSplitter]\x1b[0m ${text}`, ...args);
   }
 
-  async _splitText(documentText) {
+  async _splitText(documentText: string) {
     if (!this.chunkHeader) return this.engine.splitText(documentText);
     const strings = await this.engine.splitText(documentText);
     const documents = await this.engine.createDocuments(strings, [], {
@@ -203,4 +214,4 @@ class RecursiveSplitter {
   }
 }
 
-module.exports.TextSplitter = TextSplitter;
+export { TextSplitter };

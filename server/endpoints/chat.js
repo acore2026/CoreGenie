@@ -16,7 +16,7 @@ const {
   validWorkspaceSlug,
   manageWorkspaceThread,
 } = require("../utils/middleware/validWorkspace.ts");
-const { writeResponseChunk } = require("../utils/helpers/chat/responses");
+const { writeResponseChunk } = require("../utils/helpers/chat/responses.ts");
 const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const { User } = require("../models/user.ts");
 const { acceptThreadSubmission } = require("../models/threadLifecycle.ts");

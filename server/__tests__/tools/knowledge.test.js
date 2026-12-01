@@ -43,7 +43,7 @@ jest.mock("../../utils/files", () => ({
   directUploadsPath: "/storage/direct-uploads",
   documentsPath: "/storage/documents",
 }));
-jest.mock("../../utils/helpers/chat/LLMPerformanceMonitor", () => ({
+jest.mock("../../utils/helpers/chat/LLMPerformanceMonitor.ts", () => ({
   LLMPerformanceMonitor: { countTokens: jest.fn(() => 100) },
 }));
 

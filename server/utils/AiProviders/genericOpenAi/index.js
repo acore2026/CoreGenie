@@ -1,12 +1,12 @@
 const { NativeEmbedder } = require("../../EmbeddingEngines/native");
 const {
   LLMPerformanceMonitor,
-} = require("../../helpers/chat/LLMPerformanceMonitor");
+} = require("../../helpers/chat/LLMPerformanceMonitor.ts");
 const {
   formatChatHistory,
   writeResponseChunk,
   clientAbortedHandler,
-} = require("../../helpers/chat/responses");
+} = require("../../helpers/chat/responses.ts");
 const { v4: uuidv4 } = require("uuid");
 const { toValidNumber } = require("../../http/index.ts");
 const { getAnythingLLMUserAgent } = require("../../../endpoints/utils");

@@ -7,7 +7,7 @@ const { validatedRequest } = require("../utils/middleware/validatedRequest.ts");
 const {
   validExportTypes,
   sendChatHistoryFile,
-} = require("../utils/chats/exportChatToFile");
+} = require("../utils/chats/exportChatToFile.ts");
 const {
   multiUserMode,
   reqBody,

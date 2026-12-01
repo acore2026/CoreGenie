@@ -13,7 +13,7 @@ const { directUploadsPath, documentsPath } = require("../utils/files");
 const filesystem = require("../services/workspaceFiles");
 const {
   LLMPerformanceMonitor,
-} = require("../utils/helpers/chat/LLMPerformanceMonitor");
+} = require("../utils/helpers/chat/LLMPerformanceMonitor.ts");
 
 const MAX_REPORT_BYTES = 5 * 1024 * 1024;
 const MAX_INGEST_FILES = 50;

@@ -1,7 +1,68 @@
-const { v4: uuidv4 } = require("uuid");
-const moment = require("moment");
+import { randomUUID } from "node:crypto";
+import type { Response } from "express";
+import type { workspace_chats } from "@prisma/client";
+import { errorMessage } from "../../errors/message.ts";
 
-function clientAbortedHandler(resolve, fullText) {
+type SavedChat = Pick<workspace_chats, "id" | "prompt" | "response"> & {
+  createdAt?: Date | string | number;
+  feedbackScore?: boolean | null;
+};
+export interface Attachment {
+  name?: string;
+  contentString?: string;
+  [key: string]: unknown;
+}
+interface Survey {
+  questions?: { question: string }[];
+  result?: {
+    timedOut?: boolean;
+    skipped?: boolean;
+    answers?: { skipped?: boolean; answer?: unknown }[];
+  };
+}
+interface SavedResponse {
+  text?: string;
+  attachments?: Attachment[];
+  sources?: unknown[];
+  parts?: unknown[];
+  agentTrace?: unknown[];
+  outputs?: unknown[];
+  clarifyingQuestions?: Survey[];
+  subagentRuns?: unknown[];
+  contextTraces?: unknown[];
+  type?: string;
+  agentRunId?: string;
+  runtime?: unknown;
+  metrics?: unknown;
+  responseEvaluation?: unknown;
+  error?: unknown;
+}
+interface Chunk {
+  choices?: {
+    delta?: {
+      content?: string;
+      reasoning?: string;
+      reasoning_content?: string;
+    };
+    finish_reason?: string | null;
+  }[];
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    time_info?: { completion_time?: number };
+  };
+}
+type Usage = {
+  completion_tokens: number;
+  prompt_tokens?: number;
+  duration?: number;
+};
+type Stream = AsyncIterable<Chunk> & { endMeasurement(usage: Usage): unknown };
+
+function clientAbortedHandler(
+  resolve: (text: string) => void,
+  fullText: string
+) {
   console.log(
     "\x1b[43m\x1b[34m[STREAM ABORTED]\x1b[0m Client requested to abort stream. Exiting LLM stream handler early."
   );
@@ -12,12 +73,16 @@ function clientAbortedHandler(resolve, fullText) {
 /**
  * Handles the default stream response for a chat.
  * @param {import("express").Response} response
- * @param {import('./LLMPerformanceMonitor').MonitoredStream} stream
+ * @param {import('./LLMPerformanceMonitor.ts').MonitoredStream} stream
  * @param {Object} responseProps
  * @returns {Promise<string>}
  */
-function handleDefaultStreamResponseV2(response, stream, responseProps) {
-  const { uuid = uuidv4(), sources = [] } = responseProps;
+function handleDefaultStreamResponseV2(
+  response: Response,
+  stream: Stream,
+  responseProps: { uuid?: string; sources?: unknown[] }
+) {
+  const { uuid = randomUUID(), sources = [] } = responseProps;
 
   // Why are we doing this?
   // OpenAI do enable the usage metrics in the stream response but:
@@ -26,13 +91,13 @@ function handleDefaultStreamResponseV2(response, stream, responseProps) {
   // 3. We need to track the usage metrics for every provider that uses this function - not just OpenAI
   // Other keys are added by the LLMPerformanceMonitor.measureStream method
   let hasUsageMetrics = false;
-  let usage = {
+  const usage: Usage = {
     // prompt_tokens can be in this object if the provider supports it - otherwise we manually count it
     // When the stream is created in the LLMProviders `streamGetChatCompletion` `LLMPerformanceMonitor.measureStream` call.
     completion_tokens: 0,
   };
 
-  return new Promise(async (resolve) => {
+  return new Promise<string>(async (resolve) => {
     let fullText = "";
     let reasoningText = "";
 
@@ -77,7 +142,7 @@ function handleDefaultStreamResponseV2(response, stream, responseProps) {
           // Some providers, like Cerebras, return the completion time in the usage metrics.
           // This is used to report the real-time duration of the completion.
           if (chunk.usage.hasOwnProperty("time_info")) {
-            usage.duration = chunk.usage.time_info.completion_time;
+            usage.duration = chunk.usage.time_info?.completion_time;
           }
         }
 
@@ -160,14 +225,16 @@ function handleDefaultStreamResponseV2(response, stream, responseProps) {
         }
       }
     } catch (e) {
-      console.log(`\x1b[43m\x1b[34m[STREAMING ERROR]\x1b[0m ${e.message}`);
+      console.log(
+        `\x1b[43m\x1b[34m[STREAMING ERROR]\x1b[0m ${errorMessage(e)}`
+      );
       writeResponseChunk(response, {
         uuid,
         type: "abort",
         textResponse: null,
         sources: [],
         close: true,
-        error: e.message,
+        error: errorMessage(e),
       });
       stream?.endMeasurement(usage);
       resolve(fullText); // Return what we currently have - if anything.
@@ -175,11 +242,11 @@ function handleDefaultStreamResponseV2(response, stream, responseProps) {
   });
 }
 
-function convertToChatHistory(history = []) {
+function convertToChatHistory(history: SavedChat[] = []) {
   const formattedHistory = [];
   for (const record of history) {
     const { prompt, response, createdAt, feedbackScore = null, id } = record;
-    const data = JSON.parse(response);
+    const data: SavedResponse = JSON.parse(response);
 
     // In the event that a bad response was stored - we should skip its entire record
     // because it was likely an error and cannot be used in chats and will fail to render on UI.
@@ -195,11 +262,15 @@ function convertToChatHistory(history = []) {
       continue;
     }
 
+    const sentAt = Math.floor(
+      (createdAt === undefined ? Date.now() : new Date(createdAt).getTime()) /
+        1000
+    );
     formattedHistory.push([
       {
         role: "user",
         content: prompt,
-        sentAt: moment(createdAt).unix(),
+        sentAt: sentAt,
         attachments: data?.attachments ?? [],
         chatId: id,
       },
@@ -209,7 +280,7 @@ function convertToChatHistory(history = []) {
         content: data.text,
         sources: data.sources || [],
         chatId: id,
-        sentAt: moment(createdAt).unix(),
+        sentAt: sentAt,
         feedbackScore,
         responseEvaluation:
           data.responseEvaluation ||
@@ -225,17 +296,17 @@ function convertToChatHistory(history = []) {
         ...(data?.agentRunId ? { agentRunId: data.agentRunId } : {}),
         ...(data?.runtime ? { runtime: data.runtime } : {}),
         ...(Array.isArray(data?.parts) ? { messageParts: data.parts } : {}),
-        ...(data?.agentTrace?.length > 0
+        ...((data?.agentTrace?.length ?? 0) > 0
           ? { agentTrace: data.agentTrace }
           : {}),
-        ...(data?.outputs?.length > 0 ? { outputs: data.outputs } : {}),
-        ...(data?.clarifyingQuestions?.length > 0
+        ...((data?.outputs?.length ?? 0) > 0 ? { outputs: data.outputs } : {}),
+        ...((data?.clarifyingQuestions?.length ?? 0) > 0
           ? { clarifyingQuestions: data.clarifyingQuestions }
           : {}),
-        ...(data?.subagentRuns?.length > 0
+        ...((data?.subagentRuns?.length ?? 0) > 0
           ? { subagentRuns: data.subagentRuns }
           : {}),
-        ...(data?.contextTraces?.length > 0
+        ...((data?.contextTraces?.length ?? 0) > 0
           ? { contextTraces: data.contextTraces }
           : {}),
       },
@@ -250,7 +321,7 @@ function convertToChatHistory(history = []) {
  * Mirrors the answer-casing rules in formatAnswersForAgent (request-user-input.js)
  * so the model sees the same wording it saw mid-turn when the tool resolved.
  */
-function formatClarifyingSurveyForPrompt(survey) {
+function formatClarifyingSurveyForPrompt(survey: Survey) {
   const questions = Array.isArray(survey?.questions) ? survey.questions : [];
   const result = survey?.result || {};
   if (!questions.length) return "";
@@ -283,11 +354,13 @@ function formatClarifyingSurveyForPrompt(survey) {
  * @param {Object[]} history - The chat history to convert
  * @returns {{role: string, content: string, attachments?: import("..").Attachment}[]}
  */
-function convertToPromptHistory(history = []) {
+function convertToPromptHistory(
+  history: Pick<workspace_chats, "prompt" | "response" | "id">[] = []
+) {
   const formattedHistory = [];
   for (const record of history) {
     const { prompt, response } = record;
-    const data = JSON.parse(response);
+    const data: SavedResponse = JSON.parse(response);
 
     // In the event that a bad response was stored - we should skip its entire record
     // because it was likely an error and cannot be used in chats and will fail to render on UI.
@@ -307,8 +380,8 @@ function convertToPromptHistory(history = []) {
     // record, append them to the assistant content so future LLM turns
     // (agent or normal chat) can recall what the user answered.
     let assistantContent = data.text;
-    if (data?.clarifyingQuestions?.length > 0) {
-      const surveyBlocks = data.clarifyingQuestions
+    if ((data?.clarifyingQuestions?.length ?? 0) > 0) {
+      const surveyBlocks = (data.clarifyingQuestions ?? [])
         .map(formatClarifyingSurveyForPrompt)
         .filter(Boolean)
         .join("\n\n");
@@ -321,7 +394,7 @@ function convertToPromptHistory(history = []) {
         role: "user",
         content: prompt,
         // if there are attachments, add them as a property to the user message so we can reuse them in chat history later if supported by the llm.
-        ...(data?.attachments?.length > 0
+        ...((data?.attachments?.length ?? 0) > 0
           ? { attachments: data?.attachments }
           : {}),
       },
@@ -339,14 +412,14 @@ function convertToPromptHistory(history = []) {
  * @param {*} obj - Anything to stringify that might contain BigInt values
  * @returns {string} JSON string with BigInt values converted to strings
  */
-function safeJSONStringify(obj) {
+function safeJSONStringify(obj: unknown) {
   return JSON.stringify(obj, (_, value) => {
     if (typeof value === "bigint") return value.toString();
     return value;
   });
 }
 
-function writeResponseChunk(response, data) {
+function writeResponseChunk(response: Pick<Response, "write">, data: unknown) {
   response.write(`data: ${safeJSONStringify(data)}\n\n`);
   return;
 }
@@ -359,10 +432,16 @@ function writeResponseChunk(response, data) {
  * @param {('asProperty'|'spread')} mode - "asProperty" or "spread". Determines how the content is formatted in the message object.
  * @returns {object[]}
  */
-function formatChatHistory(
-  chatHistory = [],
-  formatterFunction,
-  mode = "asProperty"
+function formatChatHistory<
+  T extends { role: string; content: string; attachments?: Attachment[] },
+  R,
+>(
+  chatHistory: T[] = [],
+  formatterFunction: (input: {
+    userPrompt: string;
+    attachments: Attachment[];
+  }) => R,
+  mode: "asProperty" | "spread" = "asProperty"
 ) {
   return chatHistory.map((historicalMessage) => {
     if (
@@ -394,7 +473,7 @@ function formatChatHistory(
   });
 }
 
-module.exports = {
+export {
   handleDefaultStreamResponseV2,
   convertToChatHistory,
   convertToPromptHistory,

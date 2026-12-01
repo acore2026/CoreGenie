@@ -1,6 +1,13 @@
+import { OpenAI as OpenAIApi } from "openai";
+import { NativeEmbedder } from "../EmbeddingEngines/native/index.js";
+import { errorMessage } from "../errors/message.ts";
 const SUPPORT_CUSTOM_MODELS = ["openai", "generic-openai", "native-embedder"];
 
-async function getCustomModels(provider = "", apiKey = null, basePath = null) {
+async function getCustomModels(
+  provider = "",
+  apiKey: string | null = null,
+  basePath: string | null = null
+) {
   if (!SUPPORT_CUSTOM_MODELS.includes(provider))
     return { models: [], error: "Invalid provider for custom models" };
 
@@ -16,8 +23,7 @@ async function getCustomModels(provider = "", apiKey = null, basePath = null) {
   }
 }
 
-async function openAiModels(apiKey = null) {
-  const { OpenAI: OpenAIApi } = require("openai");
+async function openAiModels(apiKey: string | null = null) {
   const openai = new OpenAIApi({
     apiKey: apiKey || process.env.OPEN_AI_KEY,
   });
@@ -25,7 +31,7 @@ async function openAiModels(apiKey = null) {
     .list()
     .then((results) => results.data)
     .catch((e) => {
-      console.error(`OpenAI:listModels`, e.message);
+      console.error(`OpenAI:listModels`, errorMessage(e));
       return [
         {
           name: "gpt-3.5-turbo",
@@ -116,12 +122,15 @@ async function openAiModels(apiKey = null) {
   return { models: [...gpts, ...customModels], error: null };
 }
 
-async function getGenericOpenAiModels(basePath = null, apiKey = null) {
+async function getGenericOpenAiModels(
+  basePath: string | null = null,
+  apiKey: string | null = null
+) {
   try {
-    const { OpenAI: OpenAIApi } = require("openai");
     const openai = new OpenAIApi({
       baseURL: basePath || process.env.GENERIC_OPEN_AI_BASE_PATH,
-      apiKey: apiKey || process.env.GENERIC_OPEN_AI_API_KEY || null,
+      // An unauthenticated compatible server must not inherit the OpenAI account key.
+      apiKey: String(apiKey || process.env.GENERIC_OPEN_AI_API_KEY || null),
     });
     const models = await openai.models
       .list()
@@ -134,7 +143,7 @@ async function getGenericOpenAiModels(basePath = null, apiKey = null) {
         }))
       )
       .catch((e) => {
-        console.error(`GenericOpenAI:listModels`, e.message);
+        console.error(`GenericOpenAI:listModels`, errorMessage(e));
         return [];
       });
 
@@ -142,17 +151,13 @@ async function getGenericOpenAiModels(basePath = null, apiKey = null) {
       process.env.GENERIC_OPEN_AI_API_KEY = apiKey;
     return { models, error: null };
   } catch (e) {
-    console.error(`GenericOpenAI:getGenericOpenAiModels`, e.message);
+    console.error(`GenericOpenAI:getGenericOpenAiModels`, errorMessage(e));
     return { models: [], error: "Could not fetch Generic OpenAI Models" };
   }
 }
 
 function getNativeEmbedderModels() {
-  const { NativeEmbedder } = require("../EmbeddingEngines/native");
   return { models: NativeEmbedder.availableModels(), error: null };
 }
 
-module.exports = {
-  getCustomModels,
-  SUPPORT_CUSTOM_MODELS,
-};
+export { getCustomModels, SUPPORT_CUSTOM_MODELS };

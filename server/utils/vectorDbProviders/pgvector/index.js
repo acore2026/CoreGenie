@@ -1,6 +1,6 @@
 const pgsql = require("pg");
 const { toChunks, getEmbeddingEngineSelection } = require("../../helpers");
-const { TextSplitter } = require("../../TextSplitter");
+const { TextSplitter } = require("../../TextSplitter/index.ts");
 const { v4: uuidv4 } = require("uuid");
 const { sourceIdentifier } = require("../../chats");
 const { VectorDatabase } = require("../base");

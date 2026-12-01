@@ -1,4 +1,4 @@
-const chalk = require("chalk");
+import chalk from "chalk";
 
 /**
  * Checks if a skill is auto-approved by the ENV variable AGENT_AUTO_APPROVED_SKILLS.
@@ -8,7 +8,7 @@ const chalk = require("chalk");
  * @param {string} options.skillName - The name of the skill
  * @returns {boolean} True if the skill is auto-approved, false otherwise
  */
-function skillIsAutoApproved({ skillName }) {
+function skillIsAutoApproved({ skillName }: { skillName: string }) {
   if (!("AGENT_AUTO_APPROVED_SKILLS" in process.env)) return false;
   const autoApprovedSkills = String(process.env.AGENT_AUTO_APPROVED_SKILLS)
     .split(",")
@@ -30,6 +30,4 @@ function skillIsAutoApproved({ skillName }) {
   return true;
 }
 
-module.exports = {
-  skillIsAutoApproved,
-};
+export { skillIsAutoApproved };

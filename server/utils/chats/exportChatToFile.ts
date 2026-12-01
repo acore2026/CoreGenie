@@ -1,6 +1,16 @@
-const moment = require("moment");
-const { applyBranding } = require("../../services/generatedFiles/pdfBranding");
-const { convertToChatHistory } = require("../helpers/chat/responses.js");
+import type { Response } from "express";
+import { formatExportDate } from "../localDate.ts";
+import { applyBranding } from "../../services/generatedFiles/pdfBranding.js";
+import {
+  convertToChatHistory,
+  type Attachment,
+} from "../helpers/chat/responses.ts";
+
+type History = ReturnType<typeof convertToChatHistory>;
+interface ExportInfo {
+  workspaceName: string;
+  threadName?: string | null;
+}
 
 const THOUGHT_TAGS = "thinking|think|thought|thought_chain";
 const validExportTypes = ["pdf", "markdown", "plaintext", "json", "html"];
@@ -32,7 +42,7 @@ function stripThoughtChain(text = "") {
 }
 
 // Render uploaded image attachments as markdown images so they appear in the PDF.
-function imagesToMarkdown(attachments = []) {
+function imagesToMarkdown(attachments: Attachment[] = []) {
   return attachments
     .filter((a) => a?.contentString?.startsWith("data:image"))
     .map((a) => `![${a.name || "attachment"}](${a.contentString})`)
@@ -40,10 +50,13 @@ function imagesToMarkdown(attachments = []) {
 }
 
 // Build a clean markdown document from a converted chat history.
-function chatHistoryToMarkdown(history = [], { workspaceName, threadName }) {
+function chatHistoryToMarkdown(
+  history: History = [],
+  { workspaceName, threadName }: ExportInfo
+) {
   const lines = [`**Workspace:** ${workspaceName}  `];
   if (threadName) lines.push(`**Thread:** ${threadName}  `);
-  lines.push(`**Exported:** ${moment().format("MMMM D, YYYY h:mm A")}`, "");
+  lines.push(`**Exported:** ${formatExportDate(new Date())}`, "");
 
   for (const msg of history) {
     if (msg.role !== "user" && msg.role !== "assistant") continue;
@@ -67,10 +80,13 @@ function chatHistoryToMarkdown(history = [], { workspaceName, threadName }) {
   return lines.join("\n");
 }
 
-function chatHistoryToPlainText(history = [], { workspaceName, threadName }) {
+function chatHistoryToPlainText(
+  history: History = [],
+  { workspaceName, threadName }: ExportInfo
+) {
   const lines = [`Workspace: ${workspaceName}`];
   if (threadName) lines.push(`Thread: ${threadName}`);
-  lines.push(`Exported: ${moment().format("MMMM D, YYYY h:mm A")}`, "");
+  lines.push(`Exported: ${formatExportDate(new Date())}`, "");
 
   for (const msg of history) {
     if (msg.role !== "user" && msg.role !== "assistant") continue;
@@ -87,7 +103,10 @@ function chatHistoryToPlainText(history = [], { workspaceName, threadName }) {
   return lines.join("\n");
 }
 
-function chatHistoryToJSON(history = [], { workspaceName, threadName }) {
+function chatHistoryToJSON(
+  history: History = [],
+  { workspaceName, threadName }: ExportInfo
+) {
   const messages = [];
   for (const msg of history) {
     if (msg.role !== "user" && msg.role !== "assistant") continue;
@@ -96,7 +115,10 @@ function chatHistoryToJSON(history = [], { workspaceName, threadName }) {
         ? stripThoughtChain(msg.content)
         : (msg.content || "").trim();
     if (!content) continue;
-    const entry = { role: msg.role, content };
+    const entry: { role: string; content: string; reasoning?: string } = {
+      role: msg.role,
+      content,
+    };
     if (msg.role === "assistant") {
       const reasoning = extractThoughtChain(msg.content || "");
       if (reasoning) entry.reasoning = reasoning;
@@ -108,7 +130,7 @@ function chatHistoryToJSON(history = [], { workspaceName, threadName }) {
     {
       workspace: workspaceName,
       thread: threadName || null,
-      exported: moment().toISOString(),
+      exported: new Date().toISOString(),
       messages,
     },
     null,
@@ -116,13 +138,16 @@ function chatHistoryToJSON(history = [], { workspaceName, threadName }) {
   );
 }
 
-function chatHistoryToHTML(history = [], { workspaceName, threadName }) {
+function chatHistoryToHTML(
+  history: History = [],
+  { workspaceName, threadName }: ExportInfo
+) {
   const rawTitle = threadName
     ? `${workspaceName} — ${threadName}`
     : workspaceName;
-  const exported = moment().format("MMMM D, YYYY h:mm A");
+  const exported = formatExportDate(new Date());
 
-  function escapeHtml(str) {
+  function escapeHtml(str: string) {
     return str
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -203,7 +228,7 @@ function chatHistoryToHTML(history = [], { workspaceName, threadName }) {
  * @param {{workspaceName: string, threadName?: string|null}} meta
  * @returns {Promise<Buffer>}
  */
-async function chatHistoryToPDF(history = [], meta = {}) {
+async function chatHistoryToPDF(history: History, meta: ExportInfo) {
   const markdown = chatHistoryToMarkdown(history, meta);
   const { markdownToPdf } = await import("@mintplex-labs/mdpdf");
   const { PDFDocument, rgb, StandardFonts } = await import("pdf-lib");
@@ -221,7 +246,12 @@ async function chatHistoryToPDF(history = [], meta = {}) {
  * @param {Object[]} chats - Raw workspace_chats records
  * @param {{workspaceName: string, threadName?: string|null}} meta
  */
-async function sendChatHistoryFile(response, chats, meta, type = "pdf") {
+async function sendChatHistoryFile(
+  response: Response,
+  chats: Parameters<typeof convertToChatHistory>[0],
+  meta: ExportInfo,
+  type = "pdf"
+) {
   switch (type) {
     case "pdf": {
       const buffer = await chatHistoryToPDF(convertToChatHistory(chats), meta);
@@ -253,4 +283,4 @@ async function sendChatHistoryFile(response, chats, meta, type = "pdf") {
   }
 }
 
-module.exports = { sendChatHistoryFile, validExportTypes };
+export { sendChatHistoryFile, validExportTypes };

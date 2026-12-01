@@ -9,7 +9,7 @@ const {
   ROLES,
 } = require("../utils/middleware/multiUserProtected.ts");
 const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace.ts");
-const { convertToChatHistory } = require("../utils/helpers/chat/responses");
+const { convertToChatHistory } = require("../utils/helpers/chat/responses.ts");
 
 function publicChatShareEndpoints(app) {
   if (!app) return;

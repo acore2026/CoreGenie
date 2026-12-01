@@ -4,11 +4,11 @@ const {
   formatChatHistory,
   writeResponseChunk,
   clientAbortedHandler,
-} = require("../../helpers/chat/responses");
+} = require("../../helpers/chat/responses.ts");
 const { MODEL_MAP } = require("../modelMap");
 const {
   LLMPerformanceMonitor,
-} = require("../../helpers/chat/LLMPerformanceMonitor");
+} = require("../../helpers/chat/LLMPerformanceMonitor.ts");
 
 class OpenAiLLM {
   constructor(embedder = null, modelPreference = null) {

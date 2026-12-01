@@ -185,7 +185,10 @@ async function validDockerizedUrl(input = "") {
   if (process.env.ANYTHING_LLM_RUNTIME !== "docker") return null;
 
   try {
-    const { isPortInUse, getLocalHosts } = require("./portAvailabilityChecker");
+    const {
+      isPortInUse,
+      getLocalHosts,
+    } = require("./portAvailabilityChecker.ts");
     const localInterfaces = getLocalHosts();
     const url = new URL(input);
     const hostname = url.hostname.toLowerCase();

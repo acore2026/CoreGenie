@@ -4,7 +4,7 @@ import type { agent_runs, Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { safeJsonParse } from "../utils/http/index.ts";
 import { withPrismaRetry } from "../utils/prismaRetry.ts";
-import { safeJSONStringify } from "../utils/helpers/chat/responses.js";
+import { safeJSONStringify } from "../utils/helpers/chat/responses.ts";
 
 interface Conversation {
   workspaceId: number;

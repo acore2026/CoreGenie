@@ -22,7 +22,9 @@ const {
 const {
   validWorkspaceSlug,
 } = require("../../utils/middleware/validWorkspace.ts");
-const { convertToChatHistory } = require("../../utils/helpers/chat/responses");
+const {
+  convertToChatHistory,
+} = require("../../utils/helpers/chat/responses.ts");
 const { WorkspaceThread } = require("../../models/workspaceThread.ts");
 const {
   canViewThread,

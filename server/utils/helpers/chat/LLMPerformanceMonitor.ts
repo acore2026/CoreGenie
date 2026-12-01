@@ -1,28 +1,26 @@
-const { TokenManager } = require("../tiktoken");
+import { TokenManager } from "../tiktoken.ts";
 
-/**
- * @typedef {import("openai/streaming").Stream<import("openai").OpenAI.ChatCompletionChunk>} OpenAICompatibleStream
- * @typedef {(reportedUsage: {[key: string]: number, completion_tokens?: number, prompt_tokens?: number}) => StreamMetrics} EndMeasurementFunction
- * @typedef {Array<{content: string}>} Messages
- */
-
-/**
- * @typedef {Object} StreamMetrics
- * @property {number} prompt_tokens - the number of tokens in the prompt
- * @property {number} completion_tokens - the number of tokens in the completion
- * @property {number} total_tokens - the total number of tokens
- * @property {number} outputTps - the tokens per second of the output
- * @property {number} duration - the duration of the stream
- */
-
-/**
- * @typedef {Object} MonitoredStream
- * @property {number} start - the start time of the stream
- * @property {number} duration - the duration of the stream
- * @property {StreamMetrics} metrics - the metrics of the stream
- * @property {EndMeasurementFunction} endMeasurement - the method to end the stream and calculate the metrics
- */
-
+interface Usage {
+  duration?: number;
+  completion_tokens?: number;
+  prompt_tokens?: number;
+}
+interface Metrics {
+  duration: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  outputTps: number;
+  timestamp?: Date;
+  provider?: string;
+  model?: string;
+}
+export interface PerformanceMetrics {
+  start: number;
+  duration: number;
+  metrics: Metrics;
+  endMeasurement(usage?: Usage): Metrics;
+}
 class LLMPerformanceMonitor {
   static tokenManager = new TokenManager();
   /**
@@ -30,7 +28,7 @@ class LLMPerformanceMonitor {
    * @param {Array<{content: string}>} messages - the messages sent to the LLM so we can calculate the prompt tokens since most providers do not return this on stream
    * @returns {number}
    */
-  static countTokens(messages = []) {
+  static countTokens(messages: { content: string }[] = []) {
     try {
       return this.tokenManager.statsFrom(messages);
     } catch {
@@ -44,7 +42,9 @@ class LLMPerformanceMonitor {
    * @param {Function} func
    * @returns {Promise<{output: any, duration: number}>}
    */
-  static measureAsyncFunction(func) {
+  static measureAsyncFunction<T extends { usage?: Usage }>(
+    func: PromiseLike<T>
+  ) {
     return (async () => {
       const start = Date.now();
       const output = await func; // is a promise
@@ -65,17 +65,22 @@ class LLMPerformanceMonitor {
    * @param {string} [opts.provider=""] - the class name of the LLM that was used to generate the stream (eg: OpenAI, Anthropic, LMStudio, ApiPie, etc.)
    * @returns {Promise<MonitoredStream>}
    */
-  static async measureStream({
+  static async measureStream<T extends object>({
     func,
     messages = [],
     runPromptTokenCalculation = true,
     modelTag = "",
     provider = "",
+  }: {
+    func: T | PromiseLike<T>;
+    messages?: { content: string }[];
+    runPromptTokenCalculation?: boolean;
+    modelTag?: string;
+    provider?: string;
   }) {
-    const stream = await func;
-    stream.start = Date.now();
-    stream.duration = 0;
-    stream.metrics = {
+    const source = await func;
+    const start = Date.now();
+    const metrics: Metrics = {
       completion_tokens: 0,
       prompt_tokens: runPromptTokenCalculation ? this.countTokens(messages) : 0,
       total_tokens: 0,
@@ -85,7 +90,8 @@ class LLMPerformanceMonitor {
       ...(provider ? { provider: provider } : {}),
     };
 
-    stream.endMeasurement = (reportedUsage = {}) => {
+    const stream = Object.assign(source, { start, duration: 0, metrics });
+    const endMeasurement = (reportedUsage: Usage = {}) => {
       const end = Date.now();
       const estimatedDuration = (end - stream.start) / 1000;
 
@@ -104,10 +110,8 @@ class LLMPerformanceMonitor {
         stream.metrics.completion_tokens / stream.metrics.duration;
       return stream.metrics;
     };
-    return stream;
+    return Object.assign(stream, { endMeasurement });
   }
 }
 
-module.exports = {
-  LLMPerformanceMonitor,
-};
+export { LLMPerformanceMonitor };

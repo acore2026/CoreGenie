@@ -15,7 +15,7 @@ const { EventLogs } = require("../../../models/eventLogs.ts");
 const {
   convertToChatHistory,
   writeResponseChunk,
-} = require("../../../utils/helpers/chat/responses");
+} = require("../../../utils/helpers/chat/responses.ts");
 const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler");
 const {
   workspaceDeletionProtection,

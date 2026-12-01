@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const {
   LLMPerformanceMonitor,
-} = require("../utils/helpers/chat/LLMPerformanceMonitor");
+} = require("../utils/helpers/chat/LLMPerformanceMonitor.ts");
 const { version: packageVersion } = require("../package.json");
 
 const LOG_PREFIX = "\x1b[36m[Langfuse]\x1b[0m";

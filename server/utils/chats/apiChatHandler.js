@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { CollectorApi } = require("../collectorApi");
-const { writeResponseChunk } = require("../helpers/chat/responses");
+const { writeResponseChunk } = require("../helpers/chat/responses.ts");
 const { grepAllSlashCommands } = require("./index");
 const {
   hotdirPath,

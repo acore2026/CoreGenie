@@ -1,4 +1,4 @@
-const { TextSplitter } = require("../../../utils/TextSplitter");
+const { TextSplitter } = require("../../../utils/TextSplitter/index.ts");
 const _ = require("lodash");
 
 describe("TextSplitter", () => {

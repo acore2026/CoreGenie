@@ -2,7 +2,7 @@ import type { ChatInput } from "./workspace/chatInput.ts";
 import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.js";
 import { errorMessage } from "../utils/errors/message.ts";
-import { safeJSONStringify } from "../utils/helpers/chat/responses.js";
+import { safeJSONStringify } from "../utils/helpers/chat/responses.ts";
 
 const WorkspaceChats = {
   new: async function ({

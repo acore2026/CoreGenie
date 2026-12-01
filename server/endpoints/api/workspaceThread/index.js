@@ -8,7 +8,7 @@ const { EventLogs } = require("../../../models/eventLogs.ts");
 const {
   writeResponseChunk,
   convertToChatHistory,
-} = require("../../../utils/helpers/chat/responses");
+} = require("../../../utils/helpers/chat/responses.ts");
 const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
 const { User } = require("../../../models/user.ts");
 const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler");

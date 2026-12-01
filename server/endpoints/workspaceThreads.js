@@ -19,7 +19,7 @@ const {
 } = require("../utils/middleware/validWorkspace.ts");
 const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { User } = require("../models/user.ts");
-const { convertToChatHistory } = require("../utils/helpers/chat/responses");
+const { convertToChatHistory } = require("../utils/helpers/chat/responses.ts");
 const {
   canCollaborateOnThread,
 } = require("../utils/workspaceCollaboration.ts");

@@ -1,3 +1,9 @@
+type ConvertCase = (input: string) => string;
+interface Options {
+  pascalCase?: boolean;
+  preserveConsecutiveUppercase?: boolean;
+  locale?: string | string[] | false;
+}
 const UPPERCASE = /[\p{Lu}]/u;
 const LOWERCASE = /[\p{Ll}]/u;
 const LEADING_CAPITAL = /^[\p{Lu}](?![\p{Lu}])/gu;
@@ -12,10 +18,10 @@ const SEPARATORS_AND_IDENTIFIER = new RegExp(
 const NUMBERS_AND_IDENTIFIER = new RegExp("\\d+" + IDENTIFIER.source, "gu");
 
 const preserveCamelCase = (
-  string,
-  toLowerCase,
-  toUpperCase,
-  preserveConsecutiveUppercase
+  string: string,
+  toLowerCase: ConvertCase,
+  toUpperCase: ConvertCase,
+  preserveConsecutiveUppercase: boolean
 ) => {
   let isLastCharLower = false;
   let isLastCharUpper = false;
@@ -56,13 +62,16 @@ const preserveCamelCase = (
   return string;
 };
 
-const preserveConsecutiveUppercase = (input, toLowerCase) => {
+const preserveConsecutiveUppercase = (
+  input: string,
+  toLowerCase: ConvertCase
+) => {
   LEADING_CAPITAL.lastIndex = 0;
 
   return input.replace(LEADING_CAPITAL, (m1) => toLowerCase(m1));
 };
 
-const postProcess = (input, toUpperCase) => {
+const postProcess = (input: string, toUpperCase: ConvertCase) => {
   SEPARATORS_AND_IDENTIFIER.lastIndex = 0;
   NUMBERS_AND_IDENTIFIER.lastIndex = 0;
 
@@ -73,15 +82,15 @@ const postProcess = (input, toUpperCase) => {
     .replace(NUMBERS_AND_IDENTIFIER, (m) => toUpperCase(m));
 };
 
-function camelCase(input, options) {
+function camelCase(input: string | string[], inputOptions: Options = {}) {
   if (!(typeof input === "string" || Array.isArray(input))) {
     throw new TypeError("Expected the input to be `string | string[]`");
   }
 
-  options = {
+  const options = {
     pascalCase: true,
     preserveConsecutiveUppercase: false,
-    ...options,
+    ...inputOptions,
   };
 
   if (Array.isArray(input)) {
@@ -97,15 +106,16 @@ function camelCase(input, options) {
     return "";
   }
 
-  const toLowerCase =
-    options.locale === false
+  const { locale } = options;
+  const toLowerCase: ConvertCase =
+    locale === false
       ? (string) => string.toLowerCase()
-      : (string) => string.toLocaleLowerCase(options.locale);
+      : (string) => string.toLocaleLowerCase(locale);
 
-  const toUpperCase =
-    options.locale === false
+  const toUpperCase: ConvertCase =
+    locale === false
       ? (string) => string.toUpperCase()
-      : (string) => string.toLocaleUpperCase(options.locale);
+      : (string) => string.toLocaleUpperCase(locale);
 
   if (input.length === 1) {
     if (SEPARATORS.test(input)) {
@@ -138,6 +148,4 @@ function camelCase(input, options) {
   return postProcess(input, toUpperCase);
 }
 
-module.exports = {
-  camelCase,
-};
+export { camelCase };

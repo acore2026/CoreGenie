@@ -1,7 +1,7 @@
 const { sourceIdentifier } = require("../../chats");
 const { safeJsonParse } = require("../../http/index.ts");
-const { TokenManager } = require("../tiktoken");
-const { convertToPromptHistory } = require("./responses");
+const { TokenManager } = require("../tiktoken.ts");
+const { convertToPromptHistory } = require("./responses.ts");
 
 /*
 What is the message Array compressor?

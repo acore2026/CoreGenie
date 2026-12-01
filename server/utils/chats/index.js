@@ -1,7 +1,7 @@
 const { v4: uuidv4 } = require("uuid");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { resetMemory } = require("./commands/reset");
-const { convertToPromptHistory } = require("../helpers/chat/responses");
+const { convertToPromptHistory } = require("../helpers/chat/responses.ts");
 const { SlashCommandPresets } = require("../../models/slashCommandsPresets.ts");
 const { composeSystemPrompt } = require("../systemPrompt");
 

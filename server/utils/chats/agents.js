@@ -1,4 +1,4 @@
-const { writeResponseChunk } = require("../helpers/chat/responses");
+const { writeResponseChunk } = require("../helpers/chat/responses.ts");
 const { Workspace } = require("../../models/workspace.ts");
 const { PredefinedAgent } = require("../../models/predefinedAgent.ts");
 

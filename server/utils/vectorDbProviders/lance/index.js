@@ -1,6 +1,6 @@
 const lancedb = require("@lancedb/lancedb");
 const { toChunks, getEmbeddingEngineSelection } = require("../../helpers");
-const { TextSplitter } = require("../../TextSplitter");
+const { TextSplitter } = require("../../TextSplitter/index.ts");
 const { SystemSettings } = require("../../../models/systemSettings.ts");
 const { storeVectorResult, cachedVectorInformation } = require("../../files");
 const { v4: uuidv4 } = require("uuid");

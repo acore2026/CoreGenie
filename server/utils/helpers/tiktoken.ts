@@ -1,4 +1,10 @@
-const { getEncodingNameForModel, getEncoding } = require("js-tiktoken");
+import {
+  getEncodingNameForModel,
+  getEncoding,
+  type TiktokenEncoding,
+  type Tiktoken,
+  type TiktokenModel,
+} from "js-tiktoken";
 
 /**
  * @class TokenManager
@@ -10,8 +16,11 @@ const { getEncodingNameForModel, getEncoding } = require("js-tiktoken");
  * So here we are stuck doing the actual tokenization and encoding until we figure out what to do with prompt overflows.
  */
 class TokenManager {
-  static instance = null;
-  static currentModel = null;
+  static instance: TokenManager | null = null;
+  model!: string;
+  encoder!: Tiktoken;
+  encoderName!: TiktokenEncoding;
+  static currentModel: string | null = null;
 
   constructor(model = "gpt-3.5-turbo") {
     if (TokenManager.instance && TokenManager.currentModel === model) {
@@ -29,14 +38,14 @@ class TokenManager {
     return this;
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     if (process.env.NODE_ENV === "test") return;
     console.log(`\x1b[35m[TokenManager]\x1b[0m ${text}`, ...args);
   }
 
-  #getEncodingFromModel(model) {
+  #getEncodingFromModel(model: string) {
     try {
-      return getEncodingNameForModel(model);
+      return getEncodingNameForModel(model as TiktokenModel);
     } catch {
       return "cl100k_base";
     }
@@ -62,7 +71,7 @@ class TokenManager {
    * @param {number[]} tokens
    * @returns {string}
    */
-  bytesFromTokens(tokens = []) {
+  bytesFromTokens(tokens: number[] = []) {
     const bytes = this.encoder.decode(tokens);
     return bytes;
   }
@@ -82,7 +91,7 @@ class TokenManager {
    * @param {string | string[]} input
    * @returns {number}
    */
-  statsFrom(input) {
+  statsFrom(input: string | { content: string }[]) {
     if (typeof input === "string") return this.countFromString(input);
 
     // What is going on here?
@@ -103,6 +112,4 @@ class TokenManager {
   }
 }
 
-module.exports = {
-  TokenManager,
-};
+export { TokenManager };

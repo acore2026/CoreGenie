@@ -1,11 +1,11 @@
 const { v4: uuidv4 } = require("uuid");
-const { DocumentManager } = require("../DocumentManager");
+const { DocumentManager } = require("../DocumentManager/index.ts");
 const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const {
   WorkspaceParsedFiles,
 } = require("../../models/workspaceParsedFiles.ts");
 const { getVectorDbClass, resolveProviderConnector } = require("../helpers");
-const { writeResponseChunk } = require("../helpers/chat/responses");
+const { writeResponseChunk } = require("../helpers/chat/responses.ts");
 const { retrieveSharedVectorContext } = require("../../tools/rag");
 const { GLOBAL_KNOWLEDGE_NAMESPACE } = require("../globalKnowledge");
 const { grepAgents } = require("./agents");

@@ -1,25 +1,29 @@
-const fs = require("fs");
-const path = require("path");
-
-const documentsPath =
-  process.env.NODE_ENV === "development"
-    ? path.resolve(__dirname, `../../storage/documents`)
-    : path.resolve(process.env.STORAGE_DIR, `documents`);
-
-class DocumentManager {
-  constructor({ workspace = null, maxTokens = null }) {
+import fs from "node:fs";
+import path from "node:path";
+import { documentsPath } from "../files/index.js";
+export class DocumentManager {
+  workspace: { id: number } | null;
+  maxTokens: number;
+  documentStoragePath: string;
+  constructor({
+    workspace = null,
+    maxTokens = null,
+  }: {
+    workspace?: { id: number } | null;
+    maxTokens?: number | null;
+  }) {
     this.workspace = workspace;
     this.maxTokens = maxTokens || Number.POSITIVE_INFINITY;
     this.documentStoragePath = documentsPath;
   }
 
-  log(text, ...args) {
+  log(text: string, ...args: unknown[]) {
     console.log(`\x1b[36m[DocumentManager]\x1b[0m ${text}`, ...args);
   }
 
   async pinnedDocuments() {
     if (!this.workspace) return [];
-    const { Document } = require("../../models/documents.ts");
+    const { Document } = await import("../../models/documents.ts");
     return await Document.where({
       workspaceId: Number(this.workspace.id),
       pinned: true,
@@ -68,5 +72,3 @@ class DocumentManager {
     return pinnedDocs;
   }
 }
-
-module.exports.DocumentManager = DocumentManager;
