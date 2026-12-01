@@ -1,6 +1,9 @@
-const swaggerAutogen = require("swagger-autogen")({ openapi: "3.0.0" });
-const fs = require("fs");
-const path = require("path");
+import { serverRoot } from "../utils/paths.mts";
+import autogen from "swagger-autogen";
+import { record } from "../agent-system/message.ts";
+const swaggerAutogen = autogen({ openapi: "3.0.0" });
+import fs from "node:fs";
+import path from "node:path";
 
 const doc = {
   info: {
@@ -28,7 +31,7 @@ const doc = {
   },
 };
 
-const outputFile = path.resolve(__dirname, "./openapi.json");
+const outputFile = path.resolve(serverRoot, "swagger", "./openapi.json");
 const endpointsFiles = [
   "../endpoints/api/auth/index.ts",
   "../endpoints/api/admin/index.ts",
@@ -40,28 +43,31 @@ const endpointsFiles = [
   "../endpoints/api/openai/index.ts",
 ];
 
-swaggerAutogen(outputFile, endpointsFiles, doc).then(({ data }) => {
-  // Remove Authorization parameters from arguments.
-  for (const path of Object.keys(data.paths)) {
-    if (data.paths[path].hasOwnProperty("get")) {
-      let parameters = data.paths[path].get?.parameters || [];
-      parameters = parameters.filter((arg) => arg.name !== "Authorization");
-      data.paths[path].get.parameters = parameters;
-    }
-
-    if (data.paths[path].hasOwnProperty("post")) {
-      let parameters = data.paths[path].post?.parameters || [];
-      parameters = parameters.filter((arg) => arg.name !== "Authorization");
-      data.paths[path].post.parameters = parameters;
-    }
-
-    if (data.paths[path].hasOwnProperty("delete")) {
-      let parameters = data.paths[path].delete?.parameters || [];
-      parameters = parameters.filter((arg) => arg.name !== "Authorization");
-      data.paths[path].delete.parameters = parameters;
+swaggerAutogen(
+  outputFile,
+  endpointsFiles.map((file) => path.resolve(serverRoot, "swagger", file)),
+  doc
+).then((result) => {
+  if (
+    !result ||
+    !result.success ||
+    !record(result.data) ||
+    !record(result.data.paths)
+  )
+    throw new Error("Unable to generate Swagger specification.");
+  const data = result.data;
+  for (const endpoint of Object.values(result.data.paths)) {
+    if (!record(endpoint)) continue;
+    for (const method of ["get", "post", "delete"]) {
+      const operation = endpoint[method];
+      if (record(operation))
+        operation.parameters = Array.isArray(operation.parameters)
+          ? operation.parameters.filter(
+              (arg: unknown) => !record(arg) || arg.name !== "Authorization"
+            )
+          : [];
     }
   }
-
   const openApiSpec = {
     ...data,
     servers: [

@@ -8,7 +8,7 @@ const base = () => ({
 test("allows frontend source, dependencies and quick-build infrastructure", () => {
   assert.doesNotThrow(() => assertFrontendOnly(["frontend/src/index.jsx", "frontend/yarn.lock", "docs/frontend-images.md", "docker/Dockerfile.frontend", ".github/workflows/build-and-push-image-frontend.yaml"]));
 });
-for (const file of ["server/index.js", "server/contracts/agent.ts", "server/prisma/schema.prisma", "server/yarn.lock", "collector/package.json", "agent-config/agents.json", "sandbox/broker.py", "docker/Dockerfile", "package.json"]) {
+for (const file of ["server/index.ts", "server/contracts/agent.ts", "server/prisma/schema.prisma", "server/yarn.lock", "collector/package.json", "agent-config/agents.json", "sandbox/broker.py", "docker/Dockerfile", "package.json"]) {
   test("blocks incompatible change: " + file, () => assert.throws(() => assertFrontendOnly([file]), /full image workflow/));
 }
 test("cross-boundary renames are blocked when git reports both names", () => {

@@ -5,7 +5,7 @@ import type { Request, Response, Router } from "express";
 import fs from "fs";
 import path from "path";
 import { z } from "zod";
-import { getType, getExtension } from "mime";
+import mime from "mime";
 import { v4 } from "uuid";
 import { PredefinedAgent } from "../../models/predefinedAgent.ts";
 import { PredefinedAgentSkill } from "../../models/predefinedAgentSkill.ts";
@@ -303,7 +303,7 @@ function registerPredefinedAgentCoreEndpoints(app: Router): void {
             error: "Uploaded file is not a valid supported image.",
           });
 
-        const ext = getExtension(request.file.mimetype) || "png";
+        const ext = mime.getExtension(request.file.mimetype) || "png";
         const filename = `${v4()}.${ext}`;
         const directory = iconDirectory();
         fs.mkdirSync(directory, { recursive: true });
@@ -329,7 +329,7 @@ function registerPredefinedAgentCoreEndpoints(app: Router): void {
       const agent = await PredefinedAgent.get(Number(request.params.id));
       const target = agent?.iconFilename ? iconPath(agent.iconFilename) : null;
       if (!target || !fs.existsSync(target)) return response.sendStatus(404);
-      response.setHeader("Content-Type", getType(target) || "image/png");
+      response.setHeader("Content-Type", mime.getType(target) || "image/png");
       response.setHeader("Cache-Control", "public, max-age=86400");
       return response.sendFile(target);
     }

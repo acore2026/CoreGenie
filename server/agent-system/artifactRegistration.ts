@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import type { Stats } from "node:fs";
 import path from "node:path";
-import { getType } from "mime";
+import mime from "mime";
 import { AgentRunArtifact } from "../models/agentRunArtifact.ts";
 import { workspaceFileRelativePath } from "./attachments.ts";
 
@@ -77,7 +77,7 @@ async function registerWorkspaceOutputs({
           title: filename,
           mimeType: directory
             ? "application/zip"
-            : getType(relative) || "application/octet-stream",
+            : mime.getType(relative) || "application/octet-stream",
           storagePath: relative,
           byteSize: directory ? 0 : stats.size,
           metadata: { filename, role: "agent-reported-output" },

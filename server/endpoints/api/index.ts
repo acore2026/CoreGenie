@@ -1,5 +1,5 @@
 import type { Router } from "express";
-import { useSwagger } from "../../swagger/utils.js";
+import { useSwagger } from "../../swagger/utils.ts";
 import { apiAdminEndpoints } from "./admin/index.ts";
 import { apiAuthEndpoints } from "./auth/index.ts";
 import { apiDocumentEndpoints } from "./document/index.ts";

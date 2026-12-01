@@ -63,7 +63,7 @@ export default [
       "server/models/**/*.js",
       "server/swagger/**/*.js",
       "server/utils/**/*.js",
-      "server/index.js"
+      "server/index.ts"
     ],
     rules: {
       "no-undef": "warn"

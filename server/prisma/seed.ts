@@ -1,4 +1,5 @@
-const { PrismaClient } = require("@prisma/client");
+import { PrismaClient } from "@prisma/client";
+import { seedBuiltinCommands } from "../agent-skills/commands.ts";
 const prisma = new PrismaClient();
 
 async function main() {
@@ -31,7 +32,7 @@ async function main() {
     }
   }
 
-  await require("../agent-skills/commands.ts").seedBuiltinCommands(prisma);
+  await seedBuiltinCommands(prisma);
 
   for (const reason of feedbackReasons) {
     await prisma.agent_feedback_reasons.upsert({
@@ -45,7 +46,7 @@ async function main() {
 main()
   .catch((e) => {
     console.error(e);
-    process.exit(1);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await prisma.$disconnect();

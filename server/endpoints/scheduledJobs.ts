@@ -10,7 +10,7 @@ import { safeJsonParse } from "../utils/http/index.ts";
 import { BackgroundService } from "../utils/BackgroundWorkers/index.ts";
 
 // BackgroundService is a singleton, so `new BackgroundService()` anywhere in
-// the codebase returns the same instance that `server/index.js` booted. We
+// the codebase returns the same instance that `server/index.ts` booted. We
 // grab that reference once and reuse it across handlers.
 const backgroundService = new BackgroundService();
 
