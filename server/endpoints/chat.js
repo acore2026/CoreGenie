@@ -13,7 +13,7 @@ const {
   manageWorkspaceThread,
 } = require("../utils/middleware/validWorkspace");
 const { writeResponseChunk } = require("../utils/helpers/chat/responses");
-const { WorkspaceThread } = require("../models/workspaceThread");
+const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const { User } = require("../models/user.ts");
 const { acceptThreadSubmission } = require("../models/threadLifecycle.ts");
 

@@ -1,7 +1,7 @@
 /* eslint-env jest, node */
 jest.mock("../../utils/middleware/validatedRequest", () => ({ validatedRequest: jest.fn() }));
 jest.mock("../../utils/files/multer", () => ({ handleGlobalKnowledgeUpload: jest.fn() }));
-jest.mock("../../models/globalDocuments", () => ({ GlobalDocument: { all: jest.fn(), get: jest.fn(), addDocuments: jest.fn(), delete: jest.fn() } }));
+jest.mock("../../models/globalDocuments.ts", () => ({ GlobalDocument: { all: jest.fn(), get: jest.fn(), addDocuments: jest.fn(), delete: jest.fn() } }));
 jest.mock("../../utils/prisma", () => ({ users: { findMany: jest.fn() } }));
 jest.mock("fs/promises", () => ({ unlink: jest.fn(async () => {}) }));
 const mockCollector = { online: jest.fn(), processDocument: jest.fn() };
@@ -12,7 +12,7 @@ jest.mock("../../utils/globalKnowledge", () => ({
   preserveGlobalKnowledgeSource: jest.fn(async (_, name) => ({ storageName: "unique.md", originalName: name })),
   removeGlobalKnowledgeSource: jest.fn(async () => {}),
 }));
-const { GlobalDocument } = require("../../models/globalDocuments");
+const { GlobalDocument } = require("../../models/globalDocuments.ts");
 const prisma = require("../../utils/prisma");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const { globalKnowledgeEndpoints } = require("../../endpoints/globalKnowledge");

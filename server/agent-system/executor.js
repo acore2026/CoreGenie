@@ -1,10 +1,10 @@
-const { AgentRun } = require("../models/agentRun");
+const { AgentRun } = require("../models/agentRun.ts");
 const { AgentRunEvent } = require("../models/agentRunEvent.ts");
-const { AgentRunTask } = require("../models/agentRunTask");
+const { AgentRunTask } = require("../models/agentRunTask.ts");
 const { AgentToolExecution } = require("../models/agentToolExecution.ts");
 const { Workspace } = require("../models/workspace.ts");
-const { WorkspaceChats } = require("../models/workspaceChats");
-const { WorkspaceThread } = require("../models/workspaceThread");
+const { WorkspaceChats } = require("../models/workspaceChats.ts");
+const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const { User } = require("../models/user.ts");
 const {
   AgentReportPublication,

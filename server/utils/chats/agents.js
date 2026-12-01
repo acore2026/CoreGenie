@@ -3,7 +3,7 @@ const { Workspace } = require("../../models/workspace.ts");
 const { PredefinedAgent } = require("../../models/predefinedAgent");
 
 const { submitAgentRun } = require("../../agent-system/service");
-const { AgentSkillWhitelist } = require("../../models/agentSkillWhitelist");
+const { AgentSkillWhitelist } = require("../../models/agentSkillWhitelist.ts");
 const { normalizeAgentAttachments } = require("../../agent-system/attachments");
 
 async function grepAgents({

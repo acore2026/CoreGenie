@@ -5,7 +5,7 @@ jest.mock("../../../models/workspace.ts", () => ({
     getAccessibleWithUser: jest.fn(),
   },
 }));
-jest.mock("../../../models/workspaceThread", () => ({
+jest.mock("../../../models/workspaceThread.ts", () => ({
   WorkspaceThread: { get: jest.fn() },
 }));
 jest.mock("../../../utils/http", () => ({
@@ -14,7 +14,7 @@ jest.mock("../../../utils/http", () => ({
 }));
 
 const { Workspace } = require("../../../models/workspace.ts");
-const { WorkspaceThread } = require("../../../models/workspaceThread");
+const { WorkspaceThread } = require("../../../models/workspaceThread.ts");
 const { userFromSession } = require("../../../utils/http");
 const {
   validWorkspaceSlug,

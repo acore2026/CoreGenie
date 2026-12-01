@@ -1,13 +1,13 @@
-const { AgentRun } = require("../models/agentRun");
+const { AgentRun } = require("../models/agentRun.ts");
 const { AgentRunEvent } = require("../models/agentRunEvent.ts");
-const { AgentRunTask } = require("../models/agentRunTask");
+const { AgentRunTask } = require("../models/agentRunTask.ts");
 const { AgentRunEvidence } = require("../models/agentRunEvidence.ts");
 const { AgentRunCommand } = require("../models/agentRunCommand.ts");
 const { AgentRunArtifact } = require("../models/agentRunArtifact.ts");
 const { normalizeExecution } = require("../models/agentToolExecution.ts");
 const prisma = require("../utils/prisma");
 const { Workspace } = require("../models/workspace.ts");
-const { WorkspaceThread } = require("../models/workspaceThread");
+const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const { User } = require("../models/user.ts");
 const { reqBody, userFromSession, multiUserMode } = require("../utils/http");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
@@ -22,7 +22,7 @@ const {
 } = require("../utils/middleware/validWorkspace");
 const { agentRunEventBus } = require("../agent-system/eventBus");
 const { agentRunSupervisor } = require("../agent-system/supervisor");
-const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist");
+const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
 const { submitAgentRun } = require("../agent-system/service");
 const { agentTraceId } = require("../agent-system/observability");
 const { isTransientPrismaError } = require("../utils/prismaRetry.ts");

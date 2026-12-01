@@ -31,7 +31,7 @@ jest.mock("../../models/eventLogs.ts", () => ({
 jest.mock("../../models/vectors.ts", () => ({ DocumentVectors: {} }));
 jest.mock("../../models/systemSettings", () => ({ SystemSettings: { isMultiUserMode: jest.fn(async () => true) } }));
 
-const { GlobalDocument } = require("../../models/globalDocuments");
+const { GlobalDocument } = require("../../models/globalDocuments.ts");
 const {
   GLOBAL_KNOWLEDGE_NAMESPACE,
 } = require("../../utils/globalKnowledge");

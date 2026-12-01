@@ -1,5 +1,17 @@
-const prisma = require("../utils/prisma");
-const { safeJSONStringify } = require("../utils/helpers/chat/responses");
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { safeJSONStringify } from "../utils/helpers/chat/responses.js";
+
+interface ChatInput {
+  workspaceId: number;
+  prompt: string;
+  response?: unknown;
+  user?: { id: number } | null;
+  threadId?: number | null;
+  include?: boolean;
+  apiSessionId?: string | null;
+}
 
 const WorkspaceChats = {
   new: async function ({
@@ -10,7 +22,7 @@ const WorkspaceChats = {
     threadId = null,
     include = true,
     apiSessionId = null,
-  }) {
+  }: ChatInput) {
     try {
       const chat = await prisma.workspace_chats.create({
         data: {
@@ -25,16 +37,16 @@ const WorkspaceChats = {
       });
       return { chat, message: null };
     } catch (error) {
-      console.error(error.message);
-      return { chat: null, message: error.message };
+      console.error(errorMessage(error));
+      return { chat: null, message: errorMessage(error) };
     }
   },
 
   forWorkspaceByUser: async function (
-    workspaceId = null,
-    userId = null,
-    limit = null,
-    orderBy = null
+    workspaceId: number | null = null,
+    userId: number | null = null,
+    limit: number | null = null,
+    orderBy: Prisma.workspace_chatsFindManyArgs["orderBy"] | null = null
   ) {
     if (!workspaceId || !userId) return [];
     try {
@@ -51,16 +63,16 @@ const WorkspaceChats = {
       });
       return chats;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
   forWorkspaceByApiSessionId: async function (
-    workspaceId = null,
-    apiSessionId = null,
-    limit = null,
-    orderBy = null
+    workspaceId: number | null = null,
+    apiSessionId: string | null = null,
+    limit: number | null = null,
+    orderBy: Prisma.workspace_chatsFindManyArgs["orderBy"] | null = null
   ) {
     if (!workspaceId || !apiSessionId) return [];
     try {
@@ -76,15 +88,15 @@ const WorkspaceChats = {
       });
       return chats;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
   forWorkspace: async function (
-    workspaceId = null,
-    limit = null,
-    orderBy = null
+    workspaceId: number | null = null,
+    limit: number | null = null,
+    orderBy: Prisma.workspace_chatsFindManyArgs["orderBy"] | null = null
   ) {
     if (!workspaceId) return [];
     try {
@@ -100,7 +112,7 @@ const WorkspaceChats = {
       });
       return chats;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
@@ -108,7 +120,10 @@ const WorkspaceChats = {
   /**
    * @deprecated Use markThreadHistoryInvalidV2 instead.
    */
-  markHistoryInvalid: async function (workspaceId = null, user = null) {
+  markHistoryInvalid: async function (
+    workspaceId: number | null = null,
+    user: { id: number } | null = null
+  ) {
     if (!workspaceId) return;
     try {
       await prisma.workspace_chats.updateMany({
@@ -123,7 +138,7 @@ const WorkspaceChats = {
       });
       return;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
     }
   },
 
@@ -131,9 +146,9 @@ const WorkspaceChats = {
    * @deprecated Use markThreadHistoryInvalidV2 instead.
    */
   markThreadHistoryInvalid: async function (
-    workspaceId = null,
-    user = null,
-    threadId = null
+    workspaceId: number | null = null,
+    user: { id: number } | null = null,
+    threadId: number | null = null
   ) {
     if (!workspaceId || !threadId) return;
     try {
@@ -149,7 +164,7 @@ const WorkspaceChats = {
       });
       return;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
     }
   },
 
@@ -160,7 +175,9 @@ const WorkspaceChats = {
    * @param {Object} data - The data to update the chats with.
    * @returns {Promise<void>}
    */
-  markThreadHistoryInvalidV2: async function (whereClause = {}) {
+  markThreadHistoryInvalidV2: async function (
+    whereClause: Prisma.workspace_chatsWhereInput = {}
+  ) {
     if (!whereClause) return;
     try {
       await prisma.workspace_chats.updateMany({
@@ -171,11 +188,15 @@ const WorkspaceChats = {
       });
       return;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
     }
   },
 
-  get: async function (clause = {}, limit = null, orderBy = null) {
+  get: async function (
+    clause: Prisma.workspace_chatsWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.workspace_chatsFindManyArgs["orderBy"] | null = null
+  ) {
     try {
       const chat = await prisma.workspace_chats.findFirst({
         where: clause,
@@ -184,28 +205,28 @@ const WorkspaceChats = {
       });
       return chat || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.workspace_chatsWhereInput = {}) {
     try {
       await prisma.workspace_chats.deleteMany({
         where: clause,
       });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
   where: async function (
-    clause = {},
-    limit = null,
-    orderBy = null,
-    offset = null
+    clause: Prisma.workspace_chatsWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.workspace_chatsFindManyArgs["orderBy"] | null = null,
+    offset: number | null = null
   ) {
     try {
       const chats = await prisma.workspace_chats.findMany({
@@ -216,54 +237,63 @@ const WorkspaceChats = {
       });
       return chats;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  count: async function (clause = {}) {
+  count: async function (clause: Prisma.workspace_chatsWhereInput = {}) {
     try {
       const count = await prisma.workspace_chats.count({
         where: clause,
       });
       return count;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return 0;
     }
   },
 
   whereWithData: async function (
-    clause = {},
-    limit = null,
-    offset = null,
-    orderBy = null
+    clause: Prisma.workspace_chatsWhereInput = {},
+    limit: number | null = null,
+    offset: number | null = null,
+    orderBy: Prisma.workspace_chatsFindManyArgs["orderBy"] | null = null
   ) {
-    const { Workspace } = require("./workspace.ts");
-    const { User } = require("./user.ts");
+    const { Workspace } = await import("./workspace.ts");
+    const { User } = await import("./user.ts");
 
     try {
       const results = await this.where(clause, limit, orderBy, offset);
 
+      const enriched = [];
       for (const res of results) {
         const workspace = await Workspace.get({ id: res.workspaceId });
-        res.workspace = workspace
-          ? { name: workspace.name, slug: workspace.slug }
-          : { name: "deleted workspace", slug: null };
-
         const user = res.user_id ? await User.get({ id: res.user_id }) : null;
-        res.user = user
-          ? { username: user.username }
-          : { username: res.api_session_id !== null ? "API" : "unknown user" };
+        enriched.push({
+          ...res,
+          workspace: workspace
+            ? { name: workspace.name, slug: workspace.slug }
+            : { name: "deleted workspace", slug: null },
+          user: {
+            username: user
+              ? user.username
+              : res.api_session_id !== null
+                ? "API"
+                : "unknown user",
+          },
+        });
       }
-
-      return results;
+      return enriched;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
-  updateFeedbackScore: async function (chatId = null, feedbackScore = null) {
+  updateFeedbackScore: async function (
+    chatId: number | null = null,
+    feedbackScore: boolean | number | null = null
+  ) {
     if (!chatId) return;
     try {
       await prisma.workspace_chats.update({
@@ -277,14 +307,17 @@ const WorkspaceChats = {
       });
       return;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
     }
   },
 
   // Explicit update of settings + key validations.
   // Only use this method when directly setting a key value
   // that takes no user input for the keys being modified.
-  _update: async function (id = null, data = {}) {
+  _update: async function (
+    id: number | null = null,
+    data: Prisma.workspace_chatsUncheckedUpdateInput = {}
+  ) {
     if (!id) throw new Error("No workspace chat id provided for update");
 
     try {
@@ -294,11 +327,11 @@ const WorkspaceChats = {
       });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
-  markMemoryProcessed: async function (ids = []) {
+  markMemoryProcessed: async function (ids: number[] = []) {
     if (!Array.isArray(ids) || ids.length === 0) return;
     try {
       const safeIds = ids.map(Number).filter(Number.isInteger);
@@ -308,11 +341,11 @@ const WorkspaceChats = {
         data: { memoryProcessed: true },
       });
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
     }
   },
 
-  migrateToMultiUser: async function (adminUserId) {
+  migrateToMultiUser: async function (adminUserId: number) {
     try {
       await prisma.workspace_chats.updateMany({
         where: { user_id: null },
@@ -320,12 +353,14 @@ const WorkspaceChats = {
       });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
-  bulkCreate: async function (chatsData) {
+  bulkCreate: async function (
+    chatsData: Prisma.workspace_chatsUncheckedCreateInput[]
+  ) {
     // TODO: Replace with createMany when we update prisma to latest version
     // The version of prisma that we are currently using does not support createMany with SQLite
     try {
@@ -338,22 +373,11 @@ const WorkspaceChats = {
       }
       return { chats: createdChats, message: null };
     } catch (error) {
-      console.error(error.message);
-      return { chats: null, message: error.message };
+      console.error(errorMessage(error));
+      return { chats: null, message: errorMessage(error) };
     }
   },
-  upsert: async function (
-    chatId = null,
-    data = {
-      workspaceId: null,
-      prompt: null,
-      response: {},
-      user: null,
-      threadId: null,
-      include: true,
-      apiSessionId: null,
-    }
-  ) {
+  upsert: async function (chatId: number | null = null, data: ChatInput) {
     try {
       const payload = {
         workspaceId: data.workspaceId,
@@ -377,10 +401,10 @@ const WorkspaceChats = {
       });
       return { chat, message: null };
     } catch (error) {
-      console.error(error.message);
-      return { chat: null, message: error.message };
+      console.error(errorMessage(error));
+      return { chat: null, message: errorMessage(error) };
     }
   },
 };
 
-module.exports = { WorkspaceChats };
+export { WorkspaceChats };

@@ -11,7 +11,7 @@ jest.mock("../../utils/prismaRetry.ts", () => ({
   withPrismaRetry: mockWithPrismaRetry,
 }));
 
-const { AgentRun } = require("../../models/agentRun");
+const { AgentRun } = require("../../models/agentRun.ts");
 
 describe("AgentRun.create", () => {
   beforeEach(() => {

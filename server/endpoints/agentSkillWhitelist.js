@@ -1,4 +1,4 @@
-const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist");
+const { AgentSkillWhitelist } = require("../models/agentSkillWhitelist.ts");
 const { reqBody, userFromSession } = require("../utils/http");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
 const {

@@ -7,7 +7,7 @@ const {
   isWithin,
   documentsPath,
 } = require(".");
-const { Document } = require("../../models/documents");
+const { Document } = require("../../models/documents.ts");
 const { Workspace } = require("../../models/workspace.ts");
 
 async function purgeDocument(filename = null) {

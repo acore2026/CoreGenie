@@ -1,6 +1,6 @@
 const prisma = require("../utils/prisma");
 const { EventLogs } = require("./eventLogs.ts");
-const { Document } = require("./documents");
+const { Document } = require("./documents.ts");
 const { documentsPath, directUploadsPath } = require("../utils/files");
 const { safeJsonParse } = require("../utils/http");
 const fs = require("fs");

@@ -4,9 +4,9 @@ const {
   MAX_COMMENT_LENGTH,
   VALID_RATINGS,
 } = require("../models/agentFeedback");
-const { AgentRun } = require("../models/agentRun");
-const { WorkspaceChats } = require("../models/workspaceChats");
-const { WorkspaceThread } = require("../models/workspaceThread");
+const { AgentRun } = require("../models/agentRun.ts");
+const { WorkspaceChats } = require("../models/workspaceChats.ts");
+const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const {
   reqBody,
   multiUserMode,

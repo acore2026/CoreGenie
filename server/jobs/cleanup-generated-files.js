@@ -1,5 +1,5 @@
 const { log, conclude } = require("./helpers/index.js");
-const { WorkspaceChats } = require("../models/workspaceChats.js");
+const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { ScheduledJobRun } = require("../models/scheduledJobRun.js");
 const createFilesLib = require("../services/generatedFiles");
 const { safeJsonParse } = require("../utils/http/index.js");

@@ -1,7 +1,11 @@
-const prisma = require("../utils/prisma");
-const slugifyModule = require("slugify");
-const { v4: uuidv4 } = require("uuid");
-const truncate = require("truncate");
+import type { Prisma, workspace_threads, workspaces } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { workspaceFields } from "./workspace/fields.ts";
+import { randomUUID } from "node:crypto";
+import truncate from "truncate";
+import { stripThinkingFromText } from "../utils/helpers/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
 
 const TITLE_MAX_LENGTH = 60;
 const TITLE_GENERATION_PROMPT = `Generate a concise title for this conversation.
@@ -16,8 +20,7 @@ function fallbackTitle(prompt = "") {
   return truncate(cleaned || WorkspaceThread.defaultName, TITLE_MAX_LENGTH);
 }
 
-function cleanGeneratedTitle(value = "") {
-  const { stripThinkingFromText } = require("../utils/helpers");
+function cleanGeneratedTitle(value: unknown = "") {
   const withoutThinking = stripThinkingFromText(String(value));
   const firstLine = withoutThinking
     .split(/\r?\n/)
@@ -34,8 +37,16 @@ function cleanGeneratedTitle(value = "") {
   return truncate(cleaned, TITLE_MAX_LENGTH);
 }
 
-async function summarizeThreadTitle({ workspace, prompt, response }) {
-  const { createLightweightChatModel } = require("../resources/models");
+async function summarizeThreadTitle({
+  workspace,
+  prompt,
+  response,
+}: {
+  workspace: workspaces;
+  prompt: string;
+  response?: string;
+}) {
+  const { createLightweightChatModel } = await import("../resources/models.js");
   const exchange = [
     `User: ${String(prompt).slice(0, 2_000)}`,
     response ? `Assistant: ${String(response).slice(0, 2_000)}` : null,
@@ -62,39 +73,18 @@ const WorkspaceThread = {
   defaultName: "Thread",
   writable: ["name"],
 
-  /**
-   * The default Slugify module requires some additional mapping to prevent downstream issues
-   * if the user is able to define a slug externally. We have to block non-escapable URL chars
-   * so that is the slug is rendered it doesn't break the URL or UI when visited.
-   * @param  {...any} args - slugify args for npm package.
-   * @returns {string}
-   */
-  slugify: function (...args) {
-    slugifyModule.extend({
-      "+": " plus ",
-      "!": " bang ",
-      "@": " at ",
-      "*": " splat ",
-      ".": " dot ",
-      ":": "",
-      "~": "",
-      "(": "",
-      ")": "",
-      "'": "",
-      '"': "",
-      "|": "",
-    });
-    return slugifyModule(...args);
-  },
+  slugify: workspaceFields.slugify,
 
-  new: async function (workspace, userId = null, data = {}) {
+  new: async function (
+    workspace: Pick<workspaces, "id">,
+    userId: number | null = null,
+    data: { name?: string; slug?: string } = {}
+  ) {
     try {
       const thread = await prisma.workspace_threads.create({
         data: {
           name: data.name ? String(data.name) : this.defaultName,
-          slug: data.slug
-            ? this.slugify(data.slug, { lowercase: true })
-            : uuidv4(),
+          slug: data.slug ? this.slugify(data.slug) : randomUUID(),
           user_id: userId ? Number(userId) : null,
           workspace_id: workspace.id,
         },
@@ -102,19 +92,18 @@ const WorkspaceThread = {
 
       return { thread, message: null };
     } catch (error) {
-      console.error(error.message);
-      return { thread: null, message: error.message };
+      console.error(errorMessage(error));
+      return { thread: null, message: errorMessage(error) };
     }
   },
 
-  update: async function (prevThread = null, data = {}) {
+  update: async function (
+    prevThread: workspace_threads | null = null,
+    data: Pick<Prisma.workspace_threadsUpdateInput, "name"> = {}
+  ) {
     if (!prevThread) throw new Error("No thread id provided for update");
 
-    const validData = {};
-    Object.entries(data).forEach(([key, value]) => {
-      if (!this.writable.includes(key)) return;
-      validData[key] = value;
-    });
+    const validData = Object.hasOwn(data, "name") ? { name: data.name } : {};
 
     if (Object.keys(validData).length === 0)
       return { thread: prevThread, message: "No valid fields to update!" };
@@ -126,12 +115,12 @@ const WorkspaceThread = {
       });
       return { thread, message: null };
     } catch (error) {
-      console.error(error.message);
-      return { thread: null, message: error.message };
+      console.error(errorMessage(error));
+      return { thread: null, message: errorMessage(error) };
     }
   },
 
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.workspace_threadsWhereInput = {}) {
     try {
       const thread = await prisma.workspace_threads.findFirst({
         where: clause,
@@ -139,28 +128,28 @@ const WorkspaceThread = {
 
       return thread || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.workspace_threadsWhereInput = {}) {
     try {
       await prisma.workspace_threads.deleteMany({
         where: clause,
       });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
   where: async function (
-    clause = {},
-    limit = null,
-    orderBy = null,
-    include = null
+    clause: Prisma.workspace_threadsWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.workspace_threadsFindManyArgs["orderBy"] | null = null,
+    include: Prisma.workspace_threadsInclude | null = null
   ) {
     try {
       const results = await prisma.workspace_threads.findMany({
@@ -171,7 +160,7 @@ const WorkspaceThread = {
       });
       return results;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
@@ -184,11 +173,17 @@ const WorkspaceThread = {
     user = null,
     onRename = null,
     prompt: initialPrompt = null,
+  }: {
+    workspace?: workspaces | null;
+    thread?: workspace_threads | null;
+    user?: { id: number } | null;
+    onRename?: ((thread: workspace_threads) => unknown) | null;
+    prompt?: string | null;
   }) {
     if (!workspace || !thread) return false;
     if (thread.name !== this.defaultName) return false; // don't rename if already named.
 
-    const { WorkspaceChats } = require("./workspaceChats");
+    const { WorkspaceChats } = await import("./workspaceChats.ts");
     // Existing conversations use their first saved exchange; new conversations
     // can be named before any assistant response has been persisted.
     const firstChat = await WorkspaceChats.get(
@@ -203,8 +198,14 @@ const WorkspaceThread = {
     );
     if (!firstChat && !initialPrompt) return { renamed: false, thread };
 
-    const { safeJsonParse } = require("../utils/http");
-    const response = safeJsonParse(firstChat?.response, {})?.text || "";
+    const answer = safeJsonParse(firstChat?.response ?? null, {});
+    const response =
+      answer &&
+      typeof answer === "object" &&
+      "text" in answer &&
+      typeof answer.text === "string"
+        ? answer.text
+        : "";
     const prompt = firstChat?.prompt || initialPrompt;
     if (typeof prompt !== "string" || !prompt.trim())
       return { renamed: false, thread };
@@ -218,11 +219,11 @@ const WorkspaceThread = {
     if (!claimed.count)
       return { renamed: false, thread: await this.get({ id: thread.id }) };
     const provisionalTitle = title;
-    const notify = async (name) => {
+    const notify = async (name: string) => {
       try {
         await onRename?.({ ...thread, name });
       } catch (error) {
-        console.error(`Failed to notify thread rename: ${error.message}`);
+        console.error(`Failed to notify thread rename: ${errorMessage(error)}`);
       }
     };
     await notify(provisionalTitle);
@@ -230,13 +231,11 @@ const WorkspaceThread = {
       title =
         (await summarizeThreadTitle({
           workspace,
-          thread,
-          user,
           prompt,
           response,
         })) || title;
     } catch (error) {
-      console.error(`Failed to generate thread title: ${error.message}`);
+      console.error(`Failed to generate thread title: ${errorMessage(error)}`);
     }
 
     if (title === this.defaultName) title = provisionalTitle;
@@ -252,7 +251,7 @@ const WorkspaceThread = {
   },
 };
 
-module.exports = {
+export {
   WorkspaceThread,
   cleanGeneratedTitle,
   fallbackTitle,

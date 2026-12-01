@@ -7,7 +7,7 @@ jest.mock("../../models/threadLifecycle.ts", () => ({
   acceptThreadSubmission: jest.fn().mockResolvedValue(undefined),
 }));
 
-jest.mock("../../models/agentRun", () => ({
+jest.mock("../../models/agentRun.ts", () => ({
   AgentRun: {
     activeForConversation: jest.fn().mockResolvedValue(null),
     create: (...args) => mockCreate(...args),

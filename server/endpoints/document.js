@@ -1,4 +1,4 @@
-const { Document } = require("../models/documents");
+const { Document } = require("../models/documents.ts");
 const { normalizePath, documentsPath, isWithin } = require("../utils/files");
 const { reqBody } = require("../utils/http");
 const {

@@ -1,4 +1,4 @@
-const { WorkspaceChats } = require("../../models/workspaceChats.js");
+const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { safeJsonParse } = require("../../utils/http/index.js");
 const { getBaseLLMProviderModel } = require("../../utils/helpers/index.js");
 const { createChatModel } = require("../../resources/models.js");

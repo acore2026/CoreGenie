@@ -648,7 +648,7 @@ const SystemSettings = {
 
   hasEmbeddings: async function () {
     try {
-      const { Document } = require("./documents");
+      const { Document } = require("./documents.ts");
       const count = await Document.count({}, 1);
       return count > 0;
     } catch (error) {

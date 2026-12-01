@@ -43,8 +43,8 @@ function utilEndpoints(app) {
 
         const { workspaceSlug, threadSlug } = reqBody(request);
         const { Workspace } = require("../models/workspace.ts");
-        const { WorkspaceThread } = require("../models/workspaceThread");
-        const { WorkspaceChats } = require("../models/workspaceChats");
+        const { WorkspaceThread } = require("../models/workspaceThread.ts");
+        const { WorkspaceChats } = require("../models/workspaceChats.ts");
 
         const user = await userFromSession(request, response);
         const workspace = multiUserMode(response)

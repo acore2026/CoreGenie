@@ -27,7 +27,7 @@ jest.mock("../../utils/collectorApi", () => ({
 jest.mock("../../services/workspaceFiles", () => ({
   forWorkspace: jest.fn(() => mockManager),
 }));
-jest.mock("../../models/documents", () => ({
+jest.mock("../../models/documents.ts", () => ({
   Document: { get: jest.fn(), addDocuments: jest.fn() },
 }));
 jest.mock("../../models/agentReportPublication.ts", () => ({
@@ -48,7 +48,7 @@ jest.mock("../../utils/helpers/chat/LLMPerformanceMonitor", () => ({
 }));
 
 const fs = require("fs/promises");
-const { Document } = require("../../models/documents");
+const { Document } = require("../../models/documents.ts");
 const {
   AgentReportPublication,
 } = require("../../models/agentReportPublication.ts");

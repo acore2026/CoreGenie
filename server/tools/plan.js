@@ -1,6 +1,6 @@
 const { z } = require("zod");
 const { defineTool } = require("./descriptor");
-const { AgentRunTask } = require("../models/agentRunTask");
+const { AgentRunTask } = require("../models/agentRunTask.ts");
 
 const planSchema = z
   .object({

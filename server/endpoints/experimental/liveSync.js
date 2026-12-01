@@ -1,5 +1,5 @@
-const { DocumentSyncQueue } = require("../../models/documentSyncQueue");
-const { Document } = require("../../models/documents");
+const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
+const { Document } = require("../../models/documents.ts");
 const { EventLogs } = require("../../models/eventLogs.ts");
 const { SystemSettings } = require("../../models/systemSettings");
 const { reqBody } = require("../../utils/http");

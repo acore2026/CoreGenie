@@ -1,10 +1,12 @@
-const { BackgroundService } = require("../utils/BackgroundWorkers");
-const prisma = require("../utils/prisma");
-const { SystemSettings } = require("./systemSettings");
-
-/**
- * @typedef {('link'|'github')} validFileType
- */
+import { BackgroundService } from "../utils/BackgroundWorkers/index.js";
+import type {
+  Prisma,
+  workspace_documents,
+  document_sync_queues,
+} from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { SystemSettings } from "./systemSettings.js";
 
 const DocumentSyncQueue = {
   featureKey: "experimental_live_file_sync",
@@ -49,7 +51,9 @@ const DocumentSyncQueue = {
   /**
    * @param {import("@prisma/client").document_sync_queues} queueRecord - queue record to calculate for
    */
-  calcNextSync: function (queueRecord) {
+  calcNextSync: function (
+    queueRecord: Pick<document_sync_queues, "staleAfterMs">
+  ) {
     return new Date(Number(new Date()) + queueRecord.staleAfterMs);
   },
 
@@ -60,10 +64,13 @@ const DocumentSyncQueue = {
    * @param {string} metadata.chunkSource - chunk source of the document
    * @returns {boolean} - true if the document can be watched, false otherwise
    */
-  canWatch: function ({ title, chunkSource = null } = {}) {
+  canWatch: function ({
+    title,
+    chunkSource = null,
+  }: { title?: string; chunkSource?: string | null } = {}) {
     if (!chunkSource) return false;
 
-    if (chunkSource.startsWith("link://") && title.endsWith(".html"))
+    if (chunkSource.startsWith("link://") && title?.endsWith(".html"))
       return true; // If is web-link material (prior to feature most chunkSources were links://)
     if (chunkSource.startsWith("github://")) return true; // If is a GitHub file reference
     return false;
@@ -73,10 +80,10 @@ const DocumentSyncQueue = {
    * Creates Queue record and updates document watch status to true on Document record
    * @param {import("@prisma/client").workspace_documents} document - document record to watch, must have `id`
    */
-  watch: async function (document = null) {
+  watch: async function (document: workspace_documents | null = null) {
     if (!document) return false;
     try {
-      const { Document } = require("./documents");
+      const { Document } = await import("./documents.ts");
 
       // Get all documents that are watched and share the same unique filename. If this value is
       // non-zero then we exit early so that we do not have duplicated watch queues for the same file
@@ -104,7 +111,7 @@ const DocumentSyncQueue = {
       );
       return queue || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
@@ -113,10 +120,10 @@ const DocumentSyncQueue = {
    * Deletes Queue record and updates document watch status to false on Document record
    * @param {import("@prisma/client").workspace_documents} document - document record to unwatch, must have `id`
    */
-  unwatch: async function (document = null) {
+  unwatch: async function (document: workspace_documents | null = null) {
     if (!document) return false;
     try {
-      const { Document } = require("./documents");
+      const { Document } = await import("./documents.ts");
 
       // We could have been given a document to unwatch which is a clone of one that is already being watched but by another workspaceDocument id.
       // so in this instance we need to delete any queues related to this document by any WorkspaceDocumentId it is referenced by.
@@ -130,12 +137,15 @@ const DocumentSyncQueue = {
       );
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
-  _update: async function (id = null, data = {}) {
+  _update: async function (
+    id: number | null = null,
+    data: Prisma.document_sync_queuesUncheckedUpdateInput = {}
+  ) {
     if (!id) throw new Error("No id provided for update");
 
     try {
@@ -145,28 +155,28 @@ const DocumentSyncQueue = {
       });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.document_sync_queuesWhereInput = {}) {
     try {
       const queue = await prisma.document_sync_queues.findFirst({
         where: clause,
       });
       return queue || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
   where: async function (
-    clause = {},
-    limit = null,
-    orderBy = null,
-    include = {}
+    clause: Prisma.document_sync_queuesWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.document_sync_queuesFindManyArgs["orderBy"] | null = null,
+    include: Prisma.document_sync_queuesInclude | null = {}
   ) {
     try {
       const results = await prisma.document_sync_queues.findMany({
@@ -177,12 +187,15 @@ const DocumentSyncQueue = {
       });
       return results;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  count: async function (clause = {}, limit = null) {
+  count: async function (
+    clause: Prisma.document_sync_queuesWhereInput = {},
+    limit: number | null = null
+  ) {
     try {
       const count = await prisma.document_sync_queues.count({
         where: clause,
@@ -190,17 +203,17 @@ const DocumentSyncQueue = {
       });
       return count;
     } catch (error) {
-      console.error("FAILED TO COUNT DOCUMENTS.", error.message);
+      console.error("FAILED TO COUNT DOCUMENTS.", errorMessage(error));
       return 0;
     }
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.document_sync_queuesWhereInput = {}) {
     try {
       await prisma.document_sync_queues.deleteMany({ where: clause });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
@@ -233,8 +246,12 @@ const DocumentSyncQueue = {
     return queues;
   },
 
-  saveRun: async function (queueId = null, status = null, result = {}) {
-    const { DocumentSyncRun } = require("./documentSyncRun.ts");
+  saveRun: async function (
+    queueId: number | null = null,
+    status: string | null = null,
+    result: unknown = {}
+  ) {
+    const { DocumentSyncRun } = await import("./documentSyncRun.ts");
     return DocumentSyncRun.save(queueId, status, result);
   },
 
@@ -244,7 +261,10 @@ const DocumentSyncQueue = {
    * @param {boolean} watchStatus - indicate if queue record should be created or not.
    * @returns
    */
-  toggleWatchStatus: async function (documentRecord, watchStatus = false) {
+  toggleWatchStatus: async function (
+    documentRecord: workspace_documents,
+    watchStatus = false
+  ) {
     if (!watchStatus) {
       await this.unwatch(documentRecord);
       return;
@@ -255,4 +275,4 @@ const DocumentSyncQueue = {
   },
 };
 
-module.exports = { DocumentSyncQueue };
+export { DocumentSyncQueue };

@@ -497,8 +497,265 @@ test("Word cover matches the C3-265629 paragraph and list formatting", async () 
   assert.equal(layout.nextChange, false);
 });
 
+test("Clauses affected are sorted in ascending 3GPP clause order and pCR covers split Spec/Version/Related WIs", async () => {
+  const result = await page.evaluate(async () => {
+    const apiMod = await import("/src/utils/localTools/apiImpactCr.ts");
+    const allocMod = await import("/src/utils/localTools/tdocAllocation.ts");
+    const ooxml = await import("/src/utils/localTools/ooxml.ts");
+    const z = await import("/node_modules/fflate/esm/browser.js");
+
+    // 1. Direct clause sorting check
+    const sortedList = apiMod.sortClauses([
+      "A.30",
+      "6.10",
+      "A.4",
+      "6.2",
+      "B.1",
+      "A.11",
+      "A.4",
+    ]);
+    const sortedFormatted = apiMod.formatSortedClauses(
+      "A.30, 6.10, A.4, 6.2, B.1, A.11"
+    );
+
+    // 2. Out-of-order draft -> generated CR docx must order Clauses affected & APIs
+    const unsortedDraft = {
+      id: "29.522::Rel-20",
+      selected: true,
+      spec: "29.522",
+      release: "Rel-20",
+      category: "F",
+      workItemCode: "TEI20",
+      currentTsVersion: "20.1.0",
+      targetTsVersion: "20.2.0",
+      clausesAffected: "A.30, 6.2, A.11, B.1, A.4",
+      isFrozen: false,
+      title: "Update of info and externalDocs fields",
+      apis: [
+        {
+          yamlFile: "TS29522_ApiZ.yaml",
+          apiName: "ApiZ",
+          clause: "A.30",
+          currentApiVersion: "1.0.0-alpha.1",
+          targetApiVersion: "1.0.0-alpha.2",
+          highestImpact: "patch",
+          impacts: [
+            {
+              sourceTdoc: "C3-260001",
+              sourceSpec: "29.512",
+              sourceCr: "1001",
+              category: "F",
+              impactLevel: "patch",
+              description: "backward compatible correction",
+            },
+          ],
+          yamlLines: [],
+          baselineFound: false,
+        },
+        {
+          yamlFile: "TS29522_ApiA.yaml",
+          apiName: "ApiA",
+          clause: "6.2",
+          currentApiVersion: "1.0.0-alpha.1",
+          targetApiVersion: "1.0.0-alpha.2",
+          highestImpact: "patch",
+          impacts: [
+            {
+              sourceTdoc: "C3-260002",
+              sourceSpec: "29.512",
+              sourceCr: "1002",
+              category: "F",
+              impactLevel: "patch",
+              description: "backward compatible correction",
+            },
+          ],
+          yamlLines: [],
+          baselineFound: false,
+        },
+        {
+          yamlFile: "TS29522_ApiM.yaml",
+          apiName: "ApiM",
+          clause: "A.11",
+          currentApiVersion: "1.0.0-alpha.1",
+          targetApiVersion: "1.0.0-alpha.2",
+          highestImpact: "patch",
+          impacts: [
+            {
+              sourceTdoc: "C3-260003",
+              sourceSpec: "29.512",
+              sourceCr: "1003",
+              category: "F",
+              impactLevel: "patch",
+              description: "backward compatible correction",
+            },
+          ],
+          yamlLines: [],
+          baselineFound: false,
+        },
+        {
+          yamlFile: "TS29522_ApiB.yaml",
+          apiName: "ApiB",
+          clause: "B.1",
+          currentApiVersion: "1.0.0-alpha.1",
+          targetApiVersion: "1.0.0-alpha.2",
+          highestImpact: "patch",
+          impacts: [
+            {
+              sourceTdoc: "C3-260004",
+              sourceSpec: "29.512",
+              sourceCr: "1004",
+              category: "F",
+              impactLevel: "patch",
+              description: "backward compatible correction",
+            },
+          ],
+          yamlLines: [],
+          baselineFound: false,
+        },
+        {
+          yamlFile: "TS29522_ApiC.yaml",
+          apiName: "ApiC",
+          clause: "A.4",
+          currentApiVersion: "1.0.0-alpha.1",
+          targetApiVersion: "1.0.0-alpha.2",
+          highestImpact: "patch",
+          impacts: [
+            {
+              sourceTdoc: "C3-260005",
+              sourceSpec: "29.512",
+              sourceCr: "1005",
+              category: "F",
+              impactLevel: "patch",
+              description: "backward compatible correction",
+            },
+          ],
+          yamlLines: [],
+          baselineFound: false,
+        },
+      ],
+    };
+
+    const crBytes = apiMod.generateApiUpdateCrDocx(unsortedDraft, {
+      meetingHeader: "3GPP TSG-CT WG3 Meeting #150",
+      meetingLocationDate: "Calgary, Canada, 16th – 20th November, 2026",
+      tdocPlaceholder: "C3-26xxxx",
+      sourceToWg: "Huawei",
+      sourceToTsg: "C3",
+      date: "2026-11-25",
+      copyrightYear: "2026",
+      bodyMode: "header_only",
+      author: "Huawei",
+    });
+    const parts = ooxml.unpackZip(crBytes);
+    const doc = ooxml.parseXml(parts["word/document.xml"]);
+    const cells = [...doc.getElementsByTagNameNS(ooxml.W_NS, "tc")];
+    const cellValue = (label) => {
+      const cell = cells.find(
+        (tc) => ooxml.visibleWordText(tc).trim() === label
+      );
+      return ooxml.visibleWordText(cell.nextElementSibling).trim();
+    };
+    const clausesCellText = cellValue("Clauses affected:");
+    const reasonCellText = cellValue("Reason for change:");
+
+    // 3. Build two pCR docx fixtures matching real CT3/CT4 covers
+    const W = ooxml.W_NS;
+    const p = (t) =>
+      `<w:p><w:r><w:t xml:space="preserve">${ooxml.escapeXml(t)}</w:t></w:r></w:p>`;
+    const makeDocx = (lines) =>
+      z.zipSync({
+        "[Content_Types].xml": z.strToU8(
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'
+        ),
+        "word/document.xml": z.strToU8(
+          `<?xml version="1.0"?><w:document xmlns:w="${W}"><w:body>${lines.map(p).join("")}</w:body></w:document>`
+        ),
+      });
+
+    // Variant A: inline version in Spec + combined Work Item / Release
+    const pcrInlineBytes = makeDocx([
+      "3GPP TSG-CT WG3 Meeting #150\tC3-26xxxx",
+      "Calgary, Canada, 16th – 20th November, 2026",
+      "Source:\tHuawei",
+      "Title:\tPseudo-CR on 6G API framework",
+      "Spec:\t3GPP TS 29.382 v0.2.0",
+      "Agenda item:\t7.1",
+      "Document for:\tAgreement",
+      "Work Item / Release:\tFS_6G_AIP_CT / Rel-20",
+    ]);
+    const pcrInline = await allocMod.readWordForAllocation(
+      new File([pcrInlineBytes], "C3-26xxxx_pCR_29.382.docx"),
+      "pcr-1"
+    );
+
+    // Variant B: separate Spec, Version, and Work Item rows
+    const pcrSeparateBytes = makeDocx([
+      "3GPP TSG-CT WG3 Meeting #150\tC3-26xxxx",
+      "Source:\tEricsson",
+      "Title:\tpCR on TR 29.830 architecture updates",
+      "Spec:\t3GPP TR 29.830",
+      "Version:\tV0.3.0",
+      "Work Item:\tFS_6G_NCE_CT",
+      "Document for:\tApproval",
+      "Agenda item:\t7.2",
+    ]);
+    const pcrSeparate = await allocMod.readWordForAllocation(
+      new File([pcrSeparateBytes], "C3-26xxxx_pCR_29.830.docx"),
+      "pcr-2"
+    );
+
+    return {
+      sortedList,
+      sortedFormatted,
+      clausesCellText,
+      apiOrderInReason: ["ApiA", "ApiC", "ApiM", "ApiZ", "ApiB"].map((name) =>
+        reasonCellText.indexOf(name)
+      ),
+      pcrInlineKind: pcrInline.kind,
+      pcrInlineValues: pcrInline.values,
+      pcrSeparateKind: pcrSeparate.kind,
+      pcrSeparateValues: pcrSeparate.values,
+    };
+  });
+
+  assert.deepEqual(result.sortedList, [
+    "6.2",
+    "6.10",
+    "A.4",
+    "A.11",
+    "A.30",
+    "B.1",
+  ]);
+  assert.equal(result.sortedFormatted, "6.2, 6.10, A.4, A.11, A.30, B.1");
+  assert.equal(result.clausesCellText, "6.2, A.4, A.11, A.30, B.1");
+  for (let i = 1; i < result.apiOrderInReason.length; i += 1) {
+    assert.ok(
+      result.apiOrderInReason[i - 1] >= 0 &&
+        result.apiOrderInReason[i] > result.apiOrderInReason[i - 1],
+      `Expected APIs in ascending clause order, got indices ${result.apiOrderInReason}`
+    );
+  }
+
+  // Verify Variant A pCR
+  assert.equal(result.pcrInlineKind, "pcr");
+  assert.equal(result.pcrInlineValues.Type, "pCR");
+  assert.equal(result.pcrInlineValues.Spec, "29.382");
+  assert.equal(result.pcrInlineValues.Version, "0.2.0");
+  assert.equal(result.pcrInlineValues["Related WIs"], "FS_6G_AIP_CT");
+  assert.equal(result.pcrInlineValues.Release, "Rel-20");
+  assert.equal(result.pcrInlineValues.For, "Agreement");
+
+  // Verify Variant B pCR
+  assert.equal(result.pcrSeparateKind, "pcr");
+  assert.equal(result.pcrSeparateValues.Type, "pCR");
+  assert.equal(result.pcrSeparateValues.Spec, "29.830");
+  assert.equal(result.pcrSeparateValues.Version, "0.3.0");
+  assert.equal(result.pcrSeparateValues["Related WIs"], "FS_6G_NCE_CT");
+  assert.equal(result.pcrSeparateValues.For, "Approval");
+});
+
 test("UI rendering & interaction across Catalog, API CR Generator, and TDoc Allocation (desktop + mobile)", async () => {
-  // 1. Catalog renders all 4 standard tools and subtle contributor labels cleanly
+  // 1. Catalog renders all 4 standard tools, updated step badges, and contributor labels cleanly
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${baseURL}/tools`);
   await page.getByRole("heading", { name: "API 版本更新 CR 生成" }).waitFor();
@@ -507,6 +764,20 @@ test("UI rendering & interaction across Catalog, API CR Generator, and TDoc Allo
   await page.getByText("贡献人：刘佳明/景昊").waitFor();
   assert.equal(await page.getByText("贡献人：张雪飞").count(), 2);
   await page.getByText("贡献人：戚彩霞").waitFor();
+
+  const cardTextByTitle = async (title) =>
+    page
+      .locator("a", {
+        has: page.getByRole("heading", { name: title, exact: true }),
+      })
+      .innerText();
+  const allocCardText = await cardTextByTitle("文稿号申请表导出");
+  const fillCardText = await cardTextByTitle("提案编号回填工具");
+  const apiCrCardText = await cardTextByTitle("API 版本更新 CR 生成");
+  assert.match(allocCardText, /3GPP 提案 · 步骤 1/);
+  assert.match(fillCardText, /3GPP 提案 · 步骤 2/);
+  assert.match(apiCrCardText, /3GPP 提案/);
+  assert.doesNotMatch(apiCrCardText, /步骤/);
 
   // 2. Tool 1 interactive upload, filter, one-click official baseline fetch, and export
   const baselineContent = (

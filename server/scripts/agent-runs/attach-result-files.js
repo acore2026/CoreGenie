@@ -1,8 +1,8 @@
 // Restore download cards for an existing chat without changing its response text.
 const fs = require("fs/promises");
 const prisma = require("../../utils/prisma");
-const { AgentRun } = require("../../models/agentRun");
-const { AgentRunTask } = require("../../models/agentRunTask");
+const { AgentRun } = require("../../models/agentRun.ts");
+const { AgentRunTask } = require("../../models/agentRunTask.ts");
 const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
 const filesystem = require("../../services/workspaceFiles");
 const {

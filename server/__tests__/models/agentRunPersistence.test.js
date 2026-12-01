@@ -16,7 +16,7 @@ jest.mock(
 jest.mock("../../agent-system/runtimes/registry", () => ({
   requireRuntime: jest.fn(),
 }));
-const { AgentRun } = require("../../models/agentRun");
+const { AgentRun } = require("../../models/agentRun.ts");
 const { AgentRunEvent } = require("../../models/agentRunEvent.ts");
 const {
   executeAgentRunSegment,

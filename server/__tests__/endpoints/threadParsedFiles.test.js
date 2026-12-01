@@ -3,7 +3,7 @@ jest.mock("../../utils/http", () => ({
   multiUserMode: (response) => response.locals.multiUserMode,
   userFromSession: async (_request, response) => response.locals.user,
 }));
-jest.mock("../../models/workspaceThread", () => ({
+jest.mock("../../models/workspaceThread.ts", () => ({
   WorkspaceThread: { get: jest.fn() },
 }));
 jest.mock("../../models/workspaceParsedFiles", () => ({
@@ -35,7 +35,7 @@ jest.mock("../../models/eventLogs.ts", () => ({
 const {
   workspaceParsedFilesEndpoints,
 } = require("../../endpoints/workspacesParsedFiles");
-const { WorkspaceThread } = require("../../models/workspaceThread");
+const { WorkspaceThread } = require("../../models/workspaceThread.ts");
 const { WorkspaceParsedFiles } = require("../../models/workspaceParsedFiles");
 const { retainThreadDraft } = require("../../models/threadLifecycle.ts");
 const { CollectorApi } = require("../../utils/collectorApi");

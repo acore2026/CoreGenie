@@ -1,7 +1,7 @@
 // Helpers that convert workspace chats to some supported format
 // for external use by the user.
 
-const { WorkspaceChats } = require("../../../models/workspaceChats");
+const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
 const { safeJsonParse } = require("../../http");
 const { SystemSettings } = require("../../../models/systemSettings");
 

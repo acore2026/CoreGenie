@@ -10,14 +10,14 @@ const {
   ROLES,
 } = require("../utils/middleware/multiUserProtected");
 const { EventLogs } = require("../models/eventLogs.ts");
-const { WorkspaceThread } = require("../models/workspaceThread");
+const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const {
   validWorkspaceSlug,
   validWorkspaceAndThreadSlug,
   canManageWorkspaceThread,
   manageWorkspaceThread,
 } = require("../utils/middleware/validWorkspace");
-const { WorkspaceChats } = require("../models/workspaceChats");
+const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { User } = require("../models/user.ts");
 const { convertToChatHistory } = require("../utils/helpers/chat/responses");
 const { canCollaborateOnThread } = require("../utils/workspaceCollaboration");

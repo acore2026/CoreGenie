@@ -1,7 +1,7 @@
-const { Document } = require("../../models/documents");
+const { Document } = require("../../models/documents.ts");
 const { DocumentVectors } = require("../../models/vectors.ts");
 const { Workspace } = require("../../models/workspace.ts");
-const { WorkspaceChats } = require("../../models/workspaceChats");
+const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { getVectorDbClass } = require("../../utils/helpers");
 const { reqBody, userFromSession } = require("../../utils/http");
 const {

@@ -1,9 +1,9 @@
 const { v4: uuidv4 } = require("uuid");
-const { Document } = require("../../../models/documents");
+const { Document } = require("../../../models/documents.ts");
 const { DocumentVectors } = require("../../../models/vectors.ts");
 const { Workspace } = require("../../../models/workspace.ts");
-const { WorkspaceChats } = require("../../../models/workspaceChats");
-const { AgentRun } = require("../../../models/agentRun");
+const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
+const { AgentRun } = require("../../../models/agentRun.ts");
 const {
   getVectorDbClass,
   resolveProviderConnector,

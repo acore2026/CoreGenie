@@ -6,7 +6,7 @@ jest.mock(
   () => new Proxy({}, { get: (_target, key) => key === "__esModule" ? false : mockPrisma[key] })
 );
 const { updatePlan, planSchema } = require("../../tools/plan");
-const { AgentRunTask } = require("../../models/agentRunTask");
+const { AgentRunTask } = require("../../models/agentRunTask.ts");
 
 const steps = () => [
   {

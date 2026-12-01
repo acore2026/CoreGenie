@@ -3,7 +3,7 @@ const mockPrisma = {
 };
 const mockInvoke = jest.fn();
 jest.mock("../../utils/prisma", () => mockPrisma);
-jest.mock("../../models/workspaceChats", () => ({
+jest.mock("../../models/workspaceChats.ts", () => ({
   WorkspaceChats: { get: jest.fn() },
 }));
 jest.mock("../../resources/models", () => ({
@@ -12,8 +12,8 @@ jest.mock("../../resources/models", () => ({
 jest.mock("../../utils/helpers", () => ({
   stripThinkingFromText: (value) => value,
 }));
-const { WorkspaceThread } = require("../../models/workspaceThread");
-const { WorkspaceChats } = require("../../models/workspaceChats");
+const { WorkspaceThread } = require("../../models/workspaceThread.ts");
+const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { createLightweightChatModel } = require("../../resources/models");
 
 let row;

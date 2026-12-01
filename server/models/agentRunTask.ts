@@ -1,40 +1,74 @@
-const prisma = require("../utils/prisma");
-const { safeJsonParse } = require("../utils/http");
-const { withPrismaRetry } = require("../utils/prismaRetry.ts");
+import type { agent_run_tasks, Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
+import { withPrismaRetry } from "../utils/prismaRetry.ts";
 
-const JSON_FIELDS = [
-  "dependsOn",
-  "allowedToolIds",
-  "requiredCapabilities",
-  "successCriteria",
-  "budget",
-];
-
-function normalizeTask(row) {
-  if (!row) return null;
-  return Object.fromEntries(
-    Object.entries(row).map(([key, value]) => [
-      key,
-      JSON_FIELDS.includes(key)
-        ? safeJsonParse(value, key === "budget" ? {} : [])
-        : value,
-    ])
-  );
+type TaskJsonFields = Pick<
+  agent_run_tasks,
+  | "dependsOn"
+  | "allowedToolIds"
+  | "requiredCapabilities"
+  | "successCriteria"
+  | "budget"
+>;
+type TaskUpdate = Omit<
+  Prisma.agent_run_tasksUncheckedUpdateInput,
+  keyof TaskJsonFields
+> &
+  Partial<Record<keyof TaskJsonFields, unknown>>;
+interface PlanTask {
+  id: string;
+  parentTaskId?: string | null;
+  title: string;
+  objective: string;
+  assignedAgentId?: number | null;
+  dependsOn?: string[];
+  allowedToolIds?: string[];
+  requiredCapabilities?: string[];
+  successCriteria?: string[];
+  acceptsPartialDependencies?: boolean;
+  writeIntent?: boolean;
+  maxAttempts?: number;
+  budget?: Record<string, unknown>;
+}
+interface ProgressTask {
+  id: string;
+  title: string;
+  status: string;
+  detail?: string | null;
 }
 
-function serializeTask(task) {
-  const data = { ...task };
-  for (const field of JSON_FIELDS) {
-    if (Object.hasOwn(data, field))
-      data[field] = JSON.stringify(
-        data[field] || (field === "budget" ? {} : [])
-      );
+function normalizeTask(row: agent_run_tasks | null) {
+  if (!row) return null;
+  return {
+    ...row,
+    dependsOn: safeJsonParse(row.dependsOn, []),
+    allowedToolIds: safeJsonParse(row.allowedToolIds, []),
+    requiredCapabilities: safeJsonParse(row.requiredCapabilities, []),
+    successCriteria: safeJsonParse(row.successCriteria, []),
+    budget: safeJsonParse(row.budget, {}),
+  };
+}
+
+function serializeJsonFields(
+  input: Partial<Record<keyof TaskJsonFields, unknown>>
+): Partial<TaskJsonFields> {
+  const result: Partial<TaskJsonFields> = {};
+  for (const key of [
+    "dependsOn",
+    "allowedToolIds",
+    "requiredCapabilities",
+    "successCriteria",
+    "budget",
+  ] as const) {
+    if (Object.hasOwn(input, key))
+      result[key] = JSON.stringify(input[key] || (key === "budget" ? {} : []));
   }
-  return data;
+  return result;
 }
 
 const AgentRunTask = {
-  list: async function (runId) {
+  list: async function (runId: string) {
     const rows = await prisma.agent_run_tasks.findMany({
       where: { run_id: String(runId) },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -42,30 +76,32 @@ const AgentRunTask = {
     return rows.map(normalizeTask);
   },
 
-  get: async function (id) {
+  get: async function (id: string) {
     return normalizeTask(
       await prisma.agent_run_tasks.findUnique({ where: { id: String(id) } })
     );
   },
 
-  upsertPlan: async function (runId, tasks = []) {
+  upsertPlan: async function (runId: string, tasks: PlanTask[] = []) {
     const rows = [];
     for (const task of tasks) {
-      const data = serializeTask({
+      const data = {
         parent_task_id: task.parentTaskId || null,
         title: task.title,
         objective: task.objective,
         agent_id: task.assignedAgentId ? Number(task.assignedAgentId) : null,
-        dependsOn: task.dependsOn || [],
-        allowedToolIds: task.allowedToolIds || [],
-        requiredCapabilities: task.requiredCapabilities || [],
-        successCriteria: task.successCriteria || [],
+        ...serializeJsonFields({
+          dependsOn: task.dependsOn || [],
+          allowedToolIds: task.allowedToolIds || [],
+          requiredCapabilities: task.requiredCapabilities || [],
+          successCriteria: task.successCriteria || [],
+          budget: task.budget || {},
+        }),
         acceptsPartialDependencies: Boolean(task.acceptsPartialDependencies),
         writeIntent: Boolean(task.writeIntent),
         maxAttempts: Number(task.maxAttempts) || 2,
-        budget: task.budget || {},
         lastUpdatedAt: new Date(),
-      });
+      };
       const row = await withPrismaRetry(() =>
         prisma.agent_run_tasks.upsert({
           where: { id: String(task.id) },
@@ -82,7 +118,7 @@ const AgentRunTask = {
     return rows;
   },
 
-  saveProgressPlan: async function (runId, tasks) {
+  saveProgressPlan: async function (runId: string, tasks: ProgressTask[]) {
     const prefix = `${runId}:plan:`;
     return withPrismaRetry(() =>
       prisma.$transaction(
@@ -133,18 +169,30 @@ const AgentRunTask = {
     );
   },
 
-  update: async function (id, data = {}) {
+  update: async function (id: string, data: TaskUpdate = {}) {
+    const {
+      dependsOn,
+      allowedToolIds,
+      requiredCapabilities,
+      successCriteria,
+      budget,
+      ...columns
+    } = data;
     return normalizeTask(
       await withPrismaRetry(() =>
         prisma.agent_run_tasks.update({
           where: { id: String(id) },
-          data: serializeTask({ ...data, lastUpdatedAt: new Date() }),
+          data: {
+            ...columns,
+            ...serializeJsonFields(data),
+            lastUpdatedAt: new Date(),
+          },
         })
       )
     );
   },
 
-  reconcileTerminal: async function (runId, status = "failed") {
+  reconcileTerminal: async function (runId: string, status = "failed") {
     await withPrismaRetry(() =>
       prisma.agent_run_tasks.updateMany({
         where: {
@@ -162,4 +210,4 @@ const AgentRunTask = {
   },
 };
 
-module.exports = { AgentRunTask, normalizeTask };
+export { AgentRunTask, normalizeTask };

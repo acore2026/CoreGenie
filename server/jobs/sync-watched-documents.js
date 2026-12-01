@@ -1,5 +1,5 @@
-const { Document } = require("../models/documents.js");
-const { DocumentSyncQueue } = require("../models/documentSyncQueue.js");
+const { Document } = require("../models/documents.ts");
+const { DocumentSyncQueue } = require("../models/documentSyncQueue.ts");
 const { CollectorApi } = require("../utils/collectorApi");
 const { fileData } = require("../utils/files");
 const { log, conclude, updateSourceDocument } = require("./helpers/index.js");

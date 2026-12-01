@@ -8,7 +8,7 @@ const {
 const { EventLogs } = require("../models/eventLogs.ts");
 const { validWorkspaceSlug } = require("../utils/middleware/validWorkspace");
 const { CollectorApi } = require("../utils/collectorApi");
-const { WorkspaceThread } = require("../models/workspaceThread");
+const { WorkspaceThread } = require("../models/workspaceThread.ts");
 const { WorkspaceParsedFiles } = require("../models/workspaceParsedFiles");
 const {
   canViewThread,

@@ -1,4 +1,4 @@
-const { AgentRunTask } = require("../../../../models/agentRunTask");
+const { AgentRunTask } = require("../../../../models/agentRunTask.ts");
 const { AgentRunEvidence } = require("../../../../models/agentRunEvidence.ts");
 const { agentListForPrompt } = require("../../../../resources/agents");
 const { createChatModel } = require("../../../../resources/models");

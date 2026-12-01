@@ -1,6 +1,6 @@
 // Preview one cancelled run; pass --apply explicitly to restore its chat.
 const prisma = require("../../utils/prisma");
-const { AgentRun } = require("../../models/agentRun");
+const { AgentRun } = require("../../models/agentRun.ts");
 const {
   interruptedAgentResponse,
   persistFailedAgentRun,

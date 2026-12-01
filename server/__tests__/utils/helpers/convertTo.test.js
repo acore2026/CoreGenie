@@ -2,9 +2,9 @@
 const { prepareChatsForExport } = require("../../../utils/helpers/chat/convertTo");
 
 // Mock the database models
-jest.mock("../../../models/workspaceChats");
+jest.mock("../../../models/workspaceChats.ts");
 
-const { WorkspaceChats } = require("../../../models/workspaceChats");
+const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
 
 const mockChat = (withImages = false) => {
   return {

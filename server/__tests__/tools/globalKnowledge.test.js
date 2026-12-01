@@ -23,7 +23,7 @@ jest.mock("../../utils/collectorApi", () => ({
 jest.mock("../../services/workspaceFiles", () => ({
   forWorkspace: jest.fn(() => mockManager),
 }));
-jest.mock("../../models/globalDocuments", () => ({
+jest.mock("../../models/globalDocuments.ts", () => ({
   GlobalDocument: {
     all: jest.fn(),
     get: jest.fn(),
@@ -38,7 +38,7 @@ jest.mock("../../utils/files", () => ({
 jest.mock("../../models/systemSettings", () => ({ SystemSettings: { isMultiUserMode: jest.fn(async () => true) } }));
 
 const fs = require("fs/promises");
-const { GlobalDocument } = require("../../models/globalDocuments");
+const { GlobalDocument } = require("../../models/globalDocuments.ts");
 const {
   listGlobalKnowledge,
   ingestGlobalKnowledge,

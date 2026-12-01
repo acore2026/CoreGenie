@@ -7,8 +7,8 @@ const {
   AgentFeedbackReason,
   AgentResponseFeedback,
 } = require("../../models/agentFeedback");
-const { AgentRun } = require("../../models/agentRun");
-const { WorkspaceChats } = require("../../models/workspaceChats");
+const { AgentRun } = require("../../models/agentRun.ts");
+const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { agentFeedbackEndpoints } = require("../../endpoints/agentFeedback");
 
 function feedbackHandler() {

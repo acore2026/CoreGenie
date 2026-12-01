@@ -1,7 +1,7 @@
 const { createRuntimeSnapshot } = require("../runtimeSnapshot");
 const { requireRuntime } = require("./registry");
 const { restoreActivatedSkills } = require("../activatedSkills");
-const { AgentRun } = require("../../models/agentRun");
+const { AgentRun } = require("../../models/agentRun.ts");
 
 async function invokeAgentRuntime({
   parentRun,

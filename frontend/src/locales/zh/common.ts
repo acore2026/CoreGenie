@@ -142,14 +142,14 @@ const TRANSLATIONS = {
       "按工作内容找工具。目前可以查 3GPP 文档、生成 API 版本更新 CR、导出文稿号申请表，以及回填提案编号。",
     api_cr: {
       title: "API 版本更新 CR 生成",
-      category: "3GPP 提案 · 步骤 1",
+      category: "3GPP 提案",
       summary:
         "读取会后 API_impacts 表格，按规范和 Release 批量生成 Update of info and externalDocs fields CR。",
       description:
         "上传会后整理的 API_impacts_TSGCT.xlsx（可补充规范基线 Word 或 YAML），按受影响的规范与 Release 自动整理 Reason for change、计算 API 版本号，并生成 CR Word（参考 C3-265629 格式）。",
       privacy:
         "表格、基线解析与 CR 生成均在浏览器本地完成，不上传你的文件；点击官网拉取时仅由服务端从 3GPP 官方归档读取对应正式版规范。",
-      next_step_link: "下一步：导出文稿号申请表",
+      next_step_link: "前往文稿号申请表导出",
       upload_section: "选择输入文件",
       step1_title: "1. 上传 API_impacts 表格",
       step1_hint:
@@ -232,7 +232,7 @@ const TRANSLATIONS = {
       potentially_missing: "表格提示可能遗漏的影响：{{notes}}",
       preview_reason: "展开预览 Reason for change 原文",
       export_hint:
-        "点击后将勾选的 CR 打包为 ZIP（含生成清单）。导出后建议用 Word 检查修订标记，再进入下一步导出文稿号申请表。",
+        "点击后将勾选的 CR 打包为 ZIP（含生成清单）。导出后建议用 Word 检查修订标记，需要批量申请文稿号时可配合「文稿号申请表导出」使用。",
       export_zip: "打包下载已选 CR（{{count}} 篇）",
       exporting: "正在生成 CR…",
       export_progress: "正在生成第 {{current}} / {{total}} 篇 CR…",
@@ -247,17 +247,17 @@ const TRANSLATIONS = {
     },
     tdoc_alloc: {
       title: "文稿号申请表导出",
-      category: "3GPP 提案 · 步骤 2",
+      category: "3GPP 提案 · 步骤 1",
       summary:
         "从一批 Word 提案自动提取封面信息，补全议题号后导出 Template_Bulk_TDoc_Allocation.xlsx。",
       description:
-        "批量选择待提交的 Word 提案（CR 或普通技术提案），自动读取封面里的 Title、Source、Release、Spec、Version、Work item、Category 等字段，补全 Agenda item 和 Contact ID 后直接导出 3GPP 批量申请文稿号 Excel。",
+        "批量选择待提交的 Word 提案（CR、pCR、普通技术提案或 LS），自动读取封面里的 Title、Source、Release、Spec、Version、Related WIs、Category 等字段，补全 Agenda item 和 Contact ID 后直接导出 3GPP 批量申请文稿号 Excel。",
       privacy: "所有 Word 与 Excel 均在浏览器本地解析和生成，不上传服务器。",
       next_step_link: "下一步：提案编号回填",
       select_section: "选择 Word 提案与可选模板",
       step1_title: "1. 选择待申请编号的 Word 提案",
       step1_hint:
-        "支持 CR-Form（如上一步生成的 CR）以及普通技术提案、LS 的 .docx 文件。每批最多 50 份，自动忽略 ~$ 临时文件。",
+        "支持 CR、pCR（Pseudo-CR）、普通技术提案和 LS 的 .docx 文件。每批最多 50 份，自动忽略 ~$ 临时文件。",
       step2_title: "2. 上传空白申请模板（可选）",
       step2_hint:
         "不上传时，工具会按 3GPP Template_Bulk_TDoc_Allocation.xlsx 的 21 列标准表头直接生成；如果希望保留你从 3GU 下载的空白模板工作表名和样式，可在这里上传。",
@@ -294,7 +294,7 @@ const TRANSLATIONS = {
       meetings: "会议协作",
       meetings_hint: "例如，从会议纪要中整理待办，列出负责人和截止日期。",
     },
-    category: "3GPP 提案",
+    category: "3GPP 提案 · 步骤 2",
     tool_summary: "根据会议清单，批量填写提案编号并重命名。",
     contributor_label: "贡献人：{{name}}",
     contributors: {

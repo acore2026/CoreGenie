@@ -27,7 +27,7 @@ jest.mock("../../tools/context", () => ({
 jest.mock("../../agent-system/checkpointer", () => ({
   getCheckpointer: jest.fn(async () => ({})),
 }));
-jest.mock("../../models/agentSkillWhitelist", () => ({
+jest.mock("../../models/agentSkillWhitelist.ts", () => ({
   AgentSkillWhitelist: {},
 }));
 jest.mock("../../agent-skills/registry", () => ({

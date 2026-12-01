@@ -1,8 +1,39 @@
-const prisma = require("../utils/prisma");
-const { v4: uuidv4 } = require("uuid");
-const { safeJsonParse } = require("../utils/http");
-const { withPrismaRetry } = require("../utils/prismaRetry.ts");
-const { safeJSONStringify } = require("../utils/helpers/chat/responses");
+import { randomUUID } from "node:crypto";
+import type { agent_runs, Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { safeJsonParse } from "../utils/http/index.js";
+import { withPrismaRetry } from "../utils/prismaRetry.ts";
+import { safeJSONStringify } from "../utils/helpers/chat/responses.js";
+
+interface Conversation {
+  workspaceId: number;
+  threadId?: number | null;
+  userId?: number | null;
+}
+interface NewRun extends Conversation {
+  id?: string | null;
+  agentId?: number | null;
+  source?: string;
+  mode?: string;
+  prompt: string;
+  attachments?: unknown[];
+  configuration?: Record<string, unknown>;
+  runtimeKey?: string;
+  runtimeVersion?: number;
+  runtimeSnapshot?: Record<string, unknown>;
+  parentRunId?: string | null;
+  policySnapshot?: Record<string, unknown>;
+}
+type JsonField =
+  "attachments" | "configuration" | "runtimeSnapshot" | "policySnapshot";
+type RunUpdate = Omit<Prisma.agent_runsUncheckedUpdateManyInput, JsonField> &
+  Partial<Record<JsonField, unknown>>;
+function readObject(encoded: string): Record<string, unknown> {
+  const value = safeJsonParse(encoded, {});
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? { ...value }
+    : {};
+}
 
 const TERMINAL_STATUSES = new Set([
   "completed",
@@ -11,12 +42,12 @@ const TERMINAL_STATUSES = new Set([
   "cancelled",
 ]);
 
-function normalizeRun(run) {
+function normalizeRun(run: agent_runs | null) {
   if (!run) return null;
   return {
     ...run,
     attachments: safeJsonParse(run.attachments, []),
-    configuration: safeJsonParse(run.configuration, {}),
+    configuration: readObject(run.configuration),
     runtimeKey: run.runtimeKey || "governed-agent",
     runtimeVersion: Number(run.runtimeVersion) || 1,
     runtimeSnapshot: safeJsonParse(run.runtimeSnapshot, {}),
@@ -43,8 +74,8 @@ const AgentRun = {
     runtimeSnapshot = {},
     parentRunId = null,
     policySnapshot = {},
-  }) {
-    const runId = id || uuidv4();
+  }: NewRun) {
+    const runId = id || randomUUID();
     const run = await withPrismaRetry(() =>
       prisma.agent_runs.create({
         data: {
@@ -73,22 +104,36 @@ const AgentRun = {
     return normalizeRun(run);
   },
 
-  get: async function (id) {
+  get: async function (id: string) {
     return normalizeRun(
       await prisma.agent_runs.findUnique({ where: { id: String(id) } })
     );
   },
 
-  update: async function (id, data = {}, { onlyActive = false } = {}) {
-    const updates = { ...data, lastUpdatedAt: new Date() };
-    if (Object.hasOwn(updates, "attachments"))
-      updates.attachments = JSON.stringify(updates.attachments || []);
-    if (Object.hasOwn(updates, "configuration"))
-      updates.configuration = JSON.stringify(updates.configuration || {});
-    if (Object.hasOwn(updates, "runtimeSnapshot"))
-      updates.runtimeSnapshot = JSON.stringify(updates.runtimeSnapshot || {});
-    if (Object.hasOwn(updates, "policySnapshot"))
-      updates.policySnapshot = JSON.stringify(updates.policySnapshot || {});
+  update: async function (
+    id: string,
+    data: RunUpdate = {},
+    { onlyActive = false } = {}
+  ) {
+    const {
+      attachments,
+      configuration,
+      runtimeSnapshot,
+      policySnapshot,
+      ...columns
+    } = data;
+    const updates: Prisma.agent_runsUncheckedUpdateManyInput = {
+      ...columns,
+      lastUpdatedAt: new Date(),
+    };
+    if (Object.hasOwn(data, "attachments"))
+      updates.attachments = JSON.stringify(attachments || []);
+    if (Object.hasOwn(data, "configuration"))
+      updates.configuration = JSON.stringify(configuration || {});
+    if (Object.hasOwn(data, "runtimeSnapshot"))
+      updates.runtimeSnapshot = JSON.stringify(runtimeSnapshot || {});
+    if (Object.hasOwn(data, "policySnapshot"))
+      updates.policySnapshot = JSON.stringify(policySnapshot || {});
     if (onlyActive) {
       const changed = await withPrismaRetry(() =>
         prisma.agent_runs.updateMany({
@@ -114,13 +159,19 @@ const AgentRun = {
   // The conditional update locks the run until both its terminal state and chat
   // are committed. A late worker or a second cancel cannot save another reply.
   finalizeWithResponse: async function (
-    id,
+    id: string,
     {
       response,
       status,
       terminationReason,
       error = null,
       recoverCancelled = false,
+    }: {
+      response: { text: string; [key: string]: unknown };
+      status: string;
+      terminationReason: string | null;
+      error?: string | null;
+      recoverCancelled?: boolean;
     }
   ) {
     if (!TERMINAL_STATUSES.has(status))
@@ -151,6 +202,8 @@ const AgentRun = {
           const run = normalizeRun(
             await tx.agent_runs.findUnique({ where: { id: String(id) } })
           );
+          if (!run)
+            throw new Error("Agent run disappeared during finalization.");
           let chat = null;
           if (run.configuration?.persistChat !== false) {
             // Older versions could save a chat without setting finalResponse.
@@ -174,13 +227,20 @@ const AgentRun = {
                   user_id: run.user_id,
                   prompt: run.prompt,
                   response: safeJSONStringify(response),
-                  include: run.configuration?.include ?? true,
-                  api_session_id: run.configuration?.apiSessionId || null,
+                  include:
+                    typeof run.configuration.include === "boolean"
+                      ? run.configuration.include
+                      : true,
+                  api_session_id:
+                    typeof run.configuration.apiSessionId === "string"
+                      ? run.configuration.apiSessionId || null
+                      : null,
                   ...(recoverCancelled ? { createdAt: run.createdAt } : {}),
                 },
               });
             } else {
-              run.finalResponse = safeJsonParse(chat.response, {}).text || "";
+              const { text } = readObject(chat.response);
+              run.finalResponse = typeof text === "string" ? text : "";
               await tx.agent_runs.update({
                 where: { id: run.id },
                 data: { finalResponse: run.finalResponse },
@@ -194,7 +254,11 @@ const AgentRun = {
     );
   },
 
-  activeForConversation: async function ({ workspaceId, threadId, userId }) {
+  activeForConversation: async function ({
+    workspaceId,
+    threadId,
+    userId,
+  }: Conversation) {
     const run = await prisma.agent_runs.findFirst({
       where: {
         workspace_id: Number(workspaceId),
@@ -226,7 +290,7 @@ const AgentRun = {
     return rows.map(normalizeRun);
   },
 
-  deleteForWorkspace: async function (workspaceId) {
+  deleteForWorkspace: async function (workspaceId: number) {
     const parsed = Number(workspaceId);
     if (!Number.isInteger(parsed) || parsed < 1) return 0;
     const result = await withPrismaRetry(() =>
@@ -235,7 +299,7 @@ const AgentRun = {
     return result.count;
   },
 
-  claim: async function (id, owner, leaseMs = 30_000) {
+  claim: async function (id: string, owner: string, leaseMs = 30_000) {
     const now = new Date();
     const leaseExpiresAt = new Date(now.getTime() + leaseMs);
     const claimed = await withPrismaRetry(() =>
@@ -260,7 +324,7 @@ const AgentRun = {
     return this.get(id);
   },
 
-  heartbeat: async function (id, owner, leaseMs = 30_000) {
+  heartbeat: async function (id: string, owner: string, leaseMs = 30_000) {
     const now = new Date();
     const updated = await withPrismaRetry(() =>
       prisma.agent_runs.updateMany({
@@ -274,7 +338,7 @@ const AgentRun = {
     return updated.count === 1;
   },
 
-  releaseLease: async function (id, owner = null) {
+  releaseLease: async function (id: string, owner: string | null = null) {
     await withPrismaRetry(() =>
       prisma.agent_runs.updateMany({
         where: {
@@ -302,9 +366,9 @@ const AgentRun = {
     return rows.map(normalizeRun);
   },
 
-  isTerminal(status) {
+  isTerminal(status: string) {
     return TERMINAL_STATUSES.has(status);
   },
 };
 
-module.exports = { AgentRun, normalizeRun };
+export { AgentRun, normalizeRun };

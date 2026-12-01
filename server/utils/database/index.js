@@ -54,9 +54,9 @@ async function validateTablePragmas(force = false) {
     const { User } = require("../../models/user.ts");
     const { Workspace } = require("../../models/workspace.ts");
     const { WorkspaceUser } = require("../../models/workspaceUsers.ts");
-    const { Document } = require("../../models/documents");
+    const { Document } = require("../../models/documents.ts");
     const { DocumentVectors } = require("../../models/vectors.ts");
-    const { WorkspaceChats } = require("../../models/workspaceChats");
+    const { WorkspaceChats } = require("../../models/workspaceChats.ts");
     const { Invite } = require("../../models/invite.ts");
     const { ApiKey } = require("../../models/apiKeys.ts");
 

@@ -373,7 +373,7 @@ const User = {
     if (!user || user.dailyMessageLimit === null || user.role === "admin")
       return true;
 
-    const { WorkspaceChats } = await import("./workspaceChats.js");
+    const { WorkspaceChats } = await import("./workspaceChats.ts");
     const currentChatCount = await WorkspaceChats.count({
       user_id: user.id,
       createdAt: {

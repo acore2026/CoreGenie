@@ -1,4 +1,4 @@
-const { AgentRun } = require("../models/agentRun");
+const { AgentRun } = require("../models/agentRun.ts");
 const { AgentRunEvent } = require("../models/agentRunEvent.ts");
 const { agentRunSupervisor } = require("./supervisor");
 const { resolveAgent } = require("../resources/agents");

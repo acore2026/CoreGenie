@@ -6,7 +6,7 @@ jest.mock("../../utils/prisma", () => ({
   agent_runs: { findFirst: mockFindFirst, deleteMany: mockDeleteMany },
 }));
 
-const { AgentRun } = require("../../models/agentRun");
+const { AgentRun } = require("../../models/agentRun.ts");
 
 describe("AgentRun.activeForConversation", () => {
   beforeEach(() => {

@@ -1,4 +1,4 @@
-const { DocumentSyncQueue } = require("../../models/documentSyncQueue");
+const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
 
 const DEFAULT_STALE_AFTER = 604800000; // 7 days in MS
 const MIN_STALE_AFTER = 3600000; // 1 hour in MS

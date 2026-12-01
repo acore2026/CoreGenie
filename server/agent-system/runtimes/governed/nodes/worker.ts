@@ -1,5 +1,5 @@
 const { Send } = require("@langchain/langgraph");
-const { AgentRunTask } = require("../../../../models/agentRunTask");
+const { AgentRunTask } = require("../../../../models/agentRunTask.ts");
 const { AgentRunEvidence } = require("../../../../models/agentRunEvidence.ts");
 const {
   AgentToolExecution,

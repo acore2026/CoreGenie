@@ -1,22 +1,34 @@
-const { v4: uuidv4 } = require("uuid");
-const { getVectorDbClass } = require("../utils/helpers");
-const prisma = require("../utils/prisma");
-const { EventLogs } = require("./eventLogs.ts");
-const { safeJsonParse } = require("../utils/http");
+import { randomUUID } from "node:crypto";
+import { getVectorDbClass } from "../utils/helpers/index.js";
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { EventLogs } from "./eventLogs.ts";
+import { safeJsonParse } from "../utils/http/index.js";
+import type { workspace_documents, workspaces } from "@prisma/client";
+
+type DocumentWorkspace = Pick<workspaces, "id" | "slug" | "name">;
+declare global {
+  var __embeddingProgress: {
+    workspaceSlug: string;
+    filename: string;
+    userId: number | null;
+  } | null;
+}
 
 const Document = {
   writable: ["pinned", "watched", "lastUpdatedAt"],
-  /**
-   * @param {import("@prisma/client").workspace_documents} document - Document PrismaRecord
-   * @returns {{
-   *  metadata: (null|object),
-   *  type: import("./documentSyncQueue.js").validFileType,
-   *  source: string
-   * }}
-   */
-  parseDocumentTypeAndSource: function (document) {
+  parseDocumentTypeAndSource: function (
+    document: Pick<workspace_documents, "metadata">
+  ) {
     const metadata = safeJsonParse(document.metadata, null);
-    if (!metadata) return { metadata: null, type: null, source: null };
+    if (
+      !metadata ||
+      typeof metadata !== "object" ||
+      !("chunkSource" in metadata) ||
+      typeof metadata.chunkSource !== "string"
+    )
+      return { metadata: null, type: null, source: null };
 
     // Parse the correct type of source and its original source path.
     const idx = metadata.chunkSource.indexOf("://");
@@ -27,42 +39,41 @@ const Document = {
     return { metadata, type, source: this._stripSource(source, type) };
   },
 
-  /** @param {number | null} workspaceId */
-  forWorkspace: async function (workspaceId = null) {
+  forWorkspace: async function (workspaceId: number | null = null) {
     if (!workspaceId) return [];
     return await prisma.workspace_documents.findMany({
       where: { workspaceId },
     });
   },
 
-  delete: async function (clause = {}) {
+  delete: async function (clause: Prisma.workspace_documentsWhereInput = {}) {
     try {
       await prisma.workspace_documents.deleteMany({ where: clause });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
 
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.workspace_documentsWhereInput = {}) {
     try {
       const document = await prisma.workspace_documents.findFirst({
         where: clause,
       });
       return document || null;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return null;
     }
   },
 
   where: async function (
-    clause = {},
-    limit = null,
-    orderBy = null,
-    include = null,
-    select = null
+    clause: Prisma.workspace_documentsWhereInput = {},
+    limit: number | null = null,
+    orderBy: Prisma.workspace_documentsFindManyArgs["orderBy"] | null = null,
+    include: Prisma.workspace_documentsInclude | null = null,
+    select: Prisma.workspace_documentsSelect | null = null
   ) {
     try {
       const results = await prisma.workspace_documents.findMany({
@@ -74,16 +85,20 @@ const Document = {
       });
       return results;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return [];
     }
   },
 
-  addDocuments: async function (workspace, additions = [], userId = null) {
+  addDocuments: async function (
+    workspace: DocumentWorkspace,
+    additions: string[] = [],
+    userId: number | null = null
+  ) {
     const VectorDb = getVectorDbClass();
     if (additions.length === 0) return { failed: [], embedded: [] };
-    const { fileData } = require("../utils/files");
-    const { emitProgress } = require("../utils/EmbeddingWorkerManager");
+    const { fileData } = await import("../utils/files/index.js");
+    const { emitProgress } = await import("../utils/EmbeddingWorkerManager.js");
     const embedded = [];
     const failedToEmbed = [];
     const errors = new Set();
@@ -115,11 +130,11 @@ const Document = {
         continue;
       }
 
-      const docId = uuidv4();
+      const docId = randomUUID();
       const { pageContent: _pageContent, ...metadata } = data;
       const newDoc = {
         docId,
-        filename: path.split(/[/\\]/).pop(),
+        filename: path.split(/[/\\]/).pop() ?? "",
         docpath: path,
         workspaceId: workspace.id,
         metadata: JSON.stringify(metadata),
@@ -162,7 +177,7 @@ const Document = {
           ...docProgress,
         });
       } catch (error) {
-        console.error(error.message);
+        console.error(errorMessage(error));
         emitProgress(workspace.slug, {
           type: "doc_failed",
           ...docProgress,
@@ -193,7 +208,11 @@ const Document = {
     return { failedToEmbed, errors: Array.from(errors), embedded };
   },
 
-  removeDocuments: async function (workspace, removals = [], userId = null) {
+  removeDocuments: async function (
+    workspace: DocumentWorkspace,
+    removals: string[] = [],
+    userId: number | null = null
+  ) {
     const VectorDb = getVectorDbClass();
     if (removals.length === 0) return;
 
@@ -216,7 +235,7 @@ const Document = {
           where: { docId: document.docId },
         });
       } catch (error) {
-        console.error(error.message);
+        console.error(errorMessage(error));
       }
     }
 
@@ -231,7 +250,10 @@ const Document = {
     return true;
   },
 
-  count: async function (clause = {}, limit = null) {
+  count: async function (
+    clause: Prisma.workspace_documentsWhereInput = {},
+    limit: number | null = null
+  ) {
     try {
       const count = await prisma.workspace_documents.count({
         where: clause,
@@ -239,11 +261,14 @@ const Document = {
       });
       return count;
     } catch (error) {
-      console.error("FAILED TO COUNT DOCUMENTS.", error.message);
+      console.error("FAILED TO COUNT DOCUMENTS.", errorMessage(error));
       return 0;
     }
   },
-  update: async function (id = null, data = {}) {
+  update: async function (
+    id: number | null = null,
+    data: Prisma.workspace_documentsUncheckedUpdateInput = {}
+  ) {
     if (!id) throw new Error("No workspace document id provided for update");
 
     const validKeys = Object.keys(data).filter((key) =>
@@ -259,11 +284,14 @@ const Document = {
       });
       return { document, message: null };
     } catch (error) {
-      console.error(error.message);
-      return { document: null, message: error.message };
+      console.error(errorMessage(error));
+      return { document: null, message: errorMessage(error) };
     }
   },
-  _updateAll: async function (clause = {}, data = {}) {
+  _updateAll: async function (
+    clause: Prisma.workspace_documentsWhereInput = {},
+    data: Prisma.workspace_documentsUncheckedUpdateManyInput = {}
+  ) {
     try {
       await prisma.workspace_documents.updateMany({
         where: clause,
@@ -271,27 +299,27 @@ const Document = {
       });
       return true;
     } catch (error) {
-      console.error(error.message);
+      console.error(errorMessage(error));
       return false;
     }
   },
-  content: async function (docId) {
+  content: async function (docId: string) {
     if (!docId) throw new Error("No workspace docId provided!");
     const document = await this.get({ docId: String(docId) });
     if (!document) throw new Error(`Could not find a document by id ${docId}`);
 
-    const { fileData } = require("../utils/files");
+    const { fileData } = await import("../utils/files/index.js");
     const data = await fileData(document.docpath);
     return { title: data.title, content: data.pageContent };
   },
-  contentByDocPath: async function (docPath) {
-    const { fileData } = require("../utils/files");
+  contentByDocPath: async function (docPath: string) {
+    const { fileData } = await import("../utils/files/index.js");
     const data = await fileData(docPath);
     return { title: data.title, content: data.pageContent };
   },
 
   // Some data sources have encoded params in them we don't want to log - so strip those details.
-  _stripSource: function (sourceString, type) {
+  _stripSource: function (sourceString: string, type: string) {
     // Archived Confluence sources can also contain credentials in the query string.
     if (["confluence", "github"].includes(type)) {
       const _src = new URL(sourceString);
@@ -314,7 +342,10 @@ const Document = {
      * @param {string} docLocation - The location/path of the document that was uploaded
      * @returns {Promise<boolean>} - True if the document was uploaded successfully, false otherwise
      */
-    uploadToWorkspace: async function (wsSlugs = "", docLocation = null) {
+    uploadToWorkspace: async function (
+      wsSlugs = "",
+      docLocation: string | null = null
+    ) {
       if (!docLocation)
         return console.log(
           "No document location provided for embedding",
@@ -327,7 +358,7 @@ const Document = {
       if (slugs.length === 0)
         return console.log(`No workspaces provided got: ${wsSlugs}`);
 
-      const { Workspace } = require("./workspace.ts");
+      const { Workspace } = await import("./workspace.ts");
       const workspaces = await Workspace.where({ slug: { in: slugs } });
       if (workspaces.length === 0)
         return console.log("No valid workspaces found for slugs: ", slugs);
@@ -354,4 +385,4 @@ const Document = {
   },
 };
 
-module.exports = { Document };
+export { Document };

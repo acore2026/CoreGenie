@@ -41,7 +41,7 @@ const DocumentVectors = {
   },
 
   deleteForWorkspace: async function (workspaceId: number) {
-    const { Document } = await import("./documents.js");
+    const { Document } = await import("./documents.ts");
     const documents = await Document.forWorkspace(workspaceId);
     const docIds = [...new Set(documents.map((doc) => doc.docId))];
 

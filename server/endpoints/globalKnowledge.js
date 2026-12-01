@@ -1,7 +1,7 @@
 const fs = require("fs/promises");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
 const { handleGlobalKnowledgeUpload } = require("../utils/files/multer");
-const { GlobalDocument } = require("../models/globalDocuments");
+const { GlobalDocument } = require("../models/globalDocuments.ts");
 const { CollectorApi } = require("../utils/collectorApi");
 const prisma = require("../utils/prisma");
 const { canDeleteGlobalDocument } = require("../utils/globalKnowledgeAccess");

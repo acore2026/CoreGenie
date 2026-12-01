@@ -8,7 +8,7 @@ const {
   flexUserRoleValid,
   ROLES,
 } = require("../utils/middleware/multiUserProtected");
-const { WorkspaceChats } = require("../models/workspaceChats");
+const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { Workspace } = require("../models/workspace.ts");
 const { ScheduledJobRun } = require("../models/scheduledJobRun");
 const createFilesLib = require("../services/generatedFiles");

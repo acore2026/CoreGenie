@@ -1,7 +1,7 @@
 const { PublicChatShare } = require("../models/publicChatShare.ts");
 const { Workspace } = require("../models/workspace.ts");
-const { WorkspaceThread } = require("../models/workspaceThread");
-const { WorkspaceChats } = require("../models/workspaceChats");
+const { WorkspaceThread } = require("../models/workspaceThread.ts");
+const { WorkspaceChats } = require("../models/workspaceChats.ts");
 const { userFromSession, reqBody } = require("../utils/http");
 const { validatedRequest } = require("../utils/middleware/validatedRequest");
 const {

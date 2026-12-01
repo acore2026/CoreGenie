@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../models/agentRun", () => ({
+jest.mock("../../models/agentRun.ts", () => ({
   AgentRun: {
     isTerminal: (status) =>
       ["completed", "partial", "failed", "cancelled"].includes(status),
@@ -13,7 +13,7 @@ jest.mock("../../models/agentRun", () => ({
 jest.mock("../../models/agentRunEvent.ts", () => ({
   AgentRunEvent: { append: jest.fn() },
 }));
-jest.mock("../../models/agentRunTask", () => ({
+jest.mock("../../models/agentRunTask.ts", () => ({
   AgentRunTask: { reconcileTerminal: jest.fn() },
 }));
 jest.mock("../../models/agentToolExecution.ts", () => ({
@@ -30,9 +30,9 @@ jest.mock("../../agent-system/checkpointer", () => ({
   deleteCheckpointThread: jest.fn().mockResolvedValue(null),
 }));
 
-const { AgentRun } = require("../../models/agentRun");
+const { AgentRun } = require("../../models/agentRun.ts");
 const { AgentRunEvent } = require("../../models/agentRunEvent.ts");
-const { AgentRunTask } = require("../../models/agentRunTask");
+const { AgentRunTask } = require("../../models/agentRunTask.ts");
 const { AgentToolExecution } = require("../../models/agentToolExecution.ts");
 const {
   executeAgentRun,

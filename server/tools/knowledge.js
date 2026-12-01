@@ -4,7 +4,7 @@ const path = require("path");
 const { v4: uuidv4 } = require("uuid");
 const { z } = require("zod");
 const { defineTool } = require("./descriptor");
-const { Document } = require("../models/documents");
+const { Document } = require("../models/documents.ts");
 const {
   AgentReportPublication,
 } = require("../models/agentReportPublication.ts");

@@ -1,4 +1,4 @@
-const { WorkspaceChats } = require("../../../models/workspaceChats");
+const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
 
 async function resetMemory(
   workspace,

@@ -1,12 +1,12 @@
 /* eslint-env jest, node */
 jest.mock("../../models/workspace.ts", () => ({ Workspace: { get: jest.fn(), accessForUser: jest.fn() } }));
-jest.mock("../../models/workspaceThread", () => ({ WorkspaceThread: { get: jest.fn() } }));
+jest.mock("../../models/workspaceThread.ts", () => ({ WorkspaceThread: { get: jest.fn() } }));
 jest.mock("../../utils/http", () => ({
   reqBody: request => request.body,
   multiUserMode: response => Boolean(response.locals.multiUserMode),
   userFromSession: async (_request, response) => response.locals.user || null,
 }));
-jest.mock("../../models/agentRun", () => ({
+jest.mock("../../models/agentRun.ts", () => ({
   AgentRun: {
     get: jest.fn(),
     isTerminal: jest.fn((status) =>
@@ -14,7 +14,7 @@ jest.mock("../../models/agentRun", () => ({
     ),
   },
 }));
-jest.mock("../../models/agentRunTask", () => ({
+jest.mock("../../models/agentRunTask.ts", () => ({
   AgentRunTask: { list: jest.fn() },
 }));
 jest.mock("../../models/agentRunEvidence.ts", () => ({
@@ -40,8 +40,8 @@ jest.mock("../../agent-system/observability", () => ({
   agentTraceId: jest.fn(),
 }));
 
-const { AgentRun } = require("../../models/agentRun");
-const { AgentRunTask } = require("../../models/agentRunTask");
+const { AgentRun } = require("../../models/agentRun.ts");
+const { AgentRunTask } = require("../../models/agentRunTask.ts");
 const { AgentRunEvidence } = require("../../models/agentRunEvidence.ts");
 const { AgentRunArtifact } = require("../../models/agentRunArtifact.ts");
 const { AgentRunEvent } = require("../../models/agentRunEvent.ts");
@@ -57,7 +57,7 @@ const {
 
 describe("public workspace run visibility", () => {
   const { Workspace } = require("../../models/workspace.ts");
-  const { WorkspaceThread } = require("../../models/workspaceThread");
+  const { WorkspaceThread } = require("../../models/workspaceThread.ts");
   beforeEach(() => {
     jest.clearAllMocks();
     AgentRun.get.mockResolvedValue({ id: "run", workspace_id: 1, thread_id: 2, user_id: 10 });

@@ -1,5 +1,6 @@
-const prisma = require("../utils/prisma");
-const { safeJsonParse } = require("../utils/http");
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { safeJsonParse } from "../utils/http/index.js";
 
 const AgentSkillWhitelist = {
   SINGLE_USER_LABEL: "whitelisted_agent_skills",
@@ -7,7 +8,7 @@ const AgentSkillWhitelist = {
   APPROVAL_MODES: {
     ASK: "ask",
     ALWAYS_ALLOW: "always_allow",
-  },
+  } as const,
 
   /**
    * Get the global tool approval mode.
@@ -18,13 +19,14 @@ const AgentSkillWhitelist = {
       const setting = await prisma.system_settings.findFirst({
         where: { label: this.GLOBAL_APPROVAL_MODE_LABEL },
       });
-      return Object.values(this.APPROVAL_MODES).includes(setting?.value)
+      return setting?.value === this.APPROVAL_MODES.ASK ||
+        setting?.value === this.APPROVAL_MODES.ALWAYS_ALLOW
         ? setting.value
         : this.APPROVAL_MODES.ALWAYS_ALLOW;
     } catch (error) {
       console.error(
         "AgentSkillWhitelist.getApprovalMode error:",
-        error.message
+        errorMessage(error)
       );
       return this.APPROVAL_MODES.ALWAYS_ALLOW;
     }
@@ -35,7 +37,7 @@ const AgentSkillWhitelist = {
    * @param {"ask"|"always_allow"} mode
    * @returns {Promise<{success: boolean, mode?: string, error: string|null}>}
    */
-  setApprovalMode: async function (mode) {
+  setApprovalMode: async function (mode: "ask" | "always_allow") {
     try {
       if (!Object.values(this.APPROVAL_MODES).includes(mode)) {
         return { success: false, error: "Invalid tool approval mode" };
@@ -49,9 +51,9 @@ const AgentSkillWhitelist = {
     } catch (error) {
       console.error(
         "AgentSkillWhitelist.setApprovalMode error:",
-        error.message
+        errorMessage(error)
       );
-      return { success: false, error: error.message };
+      return { success: false, error: errorMessage(error) };
     }
   },
 
@@ -65,7 +67,7 @@ const AgentSkillWhitelist = {
    * @param {number|null} userId - User ID in multi-user mode, null for single-user
    * @returns {string}
    */
-  _getLabel: function (userId = null) {
+  _getLabel: function (userId: number | null = null) {
     if (userId) return `user_${userId}_whitelisted_agent_skills`;
     return this.SINGLE_USER_LABEL;
   },
@@ -75,15 +77,18 @@ const AgentSkillWhitelist = {
    * @param {number|null} userId - User ID in multi-user mode, null for single-user
    * @returns {Promise<string[]>} Array of whitelisted skill names
    */
-  get: async function (userId = null) {
+  get: async function (userId: number | null = null) {
     try {
       const label = this._getLabel(userId);
       const setting = await prisma.system_settings.findFirst({
         where: { label },
       });
-      return safeJsonParse(setting?.value, []);
+      const names = safeJsonParse(setting?.value ?? null, []);
+      return Array.isArray(names)
+        ? names.filter((name): name is string => typeof name === "string")
+        : [];
     } catch (error) {
-      console.error("AgentSkillWhitelist.get error:", error.message);
+      console.error("AgentSkillWhitelist.get error:", errorMessage(error));
       return [];
     }
   },
@@ -94,7 +99,7 @@ const AgentSkillWhitelist = {
    * @param {number|null} userId - User ID in multi-user mode, null for single-user
    * @returns {Promise<{success: boolean, error: string|null}>}
    */
-  add: async function (skillName, userId = null) {
+  add: async function (skillName: string, userId: number | null = null) {
     try {
       if (!skillName || typeof skillName !== "string") {
         return { success: false, error: "Invalid skill name" };
@@ -117,8 +122,8 @@ const AgentSkillWhitelist = {
 
       return { success: true, error: null };
     } catch (error) {
-      console.error("AgentSkillWhitelist.add error:", error.message);
-      return { success: false, error: error.message };
+      console.error("AgentSkillWhitelist.add error:", errorMessage(error));
+      return { success: false, error: errorMessage(error) };
     }
   },
 
@@ -128,7 +133,10 @@ const AgentSkillWhitelist = {
    * @param {number|null} userId - User ID in multi-user mode, null for single-user
    * @returns {Promise<boolean>}
    */
-  isWhitelisted: async function (skillName, userId = null) {
+  isWhitelisted: async function (
+    skillName: string,
+    userId: number | null = null
+  ) {
     const whitelist = await this.get(userId);
     return whitelist.includes(skillName);
   },
@@ -146,11 +154,11 @@ const AgentSkillWhitelist = {
     } catch (error) {
       console.error(
         "AgentSkillWhitelist.clearSingleUserWhitelist error:",
-        error.message
+        errorMessage(error)
       );
-      return { success: false, error: error.message };
+      return { success: false, error: errorMessage(error) };
     }
   },
 };
 
-module.exports = { AgentSkillWhitelist };
+export { AgentSkillWhitelist };

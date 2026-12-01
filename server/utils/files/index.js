@@ -1,8 +1,8 @@
 const fs = require("fs");
 const path = require("path");
 const { v5: uuidv5 } = require("uuid");
-const { Document } = require("../../models/documents");
-const { DocumentSyncQueue } = require("../../models/documentSyncQueue");
+const { Document } = require("../../models/documents.ts");
+const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
 const documentsPath =
   process.env.NODE_ENV === "development"
     ? path.resolve(__dirname, `../../storage/documents`)
@@ -22,6 +22,7 @@ const hotdirPath =
 
 // Should take in a folder that is a subfolder of documents
 // eg: youtube-subject/video-123.json
+/** @param {string | null} filePath */
 async function fileData(filePath = null) {
   if (!filePath) throw new Error("No docPath provided in request");
   const fullFilePath = path.resolve(documentsPath, normalizePath(filePath));

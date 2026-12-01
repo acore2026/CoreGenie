@@ -7,7 +7,7 @@ import {
 } from "../../utils/helpers/index.js";
 import { WorkspaceUser } from "../workspaceUsers.ts";
 import { User } from "../user.ts";
-import { Document } from "../documents.js";
+import { Document } from "../documents.ts";
 import { ROLES } from "../../utils/middleware/multiUserProtected.js";
 type Viewer = Pick<users, "id" | "role">;
 export const workspaceQueries = {

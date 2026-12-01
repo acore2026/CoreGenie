@@ -9,7 +9,7 @@ const {
 const { SystemSettings } = require("../../models/systemSettings");
 const { User } = require("../../models/user.ts");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
-const { WorkspaceChats } = require("../../models/workspaceChats");
+const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const {
   flexUserRoleValid,
   ROLES,
@@ -32,7 +32,7 @@ const {
   publicRegistrationRateLimit,
 } = require("../../utils/middleware/publicRegistrationRateLimit");
 const { TemporaryAuthToken } = require("../../models/temporaryAuthToken.ts");
-const { AgentSkillWhitelist } = require("../../models/agentSkillWhitelist");
+const { AgentSkillWhitelist } = require("../../models/agentSkillWhitelist.ts");
 const { Memory } = require("../../models/memory");
 
 function registerSystemAuthEndpoints(app: Record<string, any>) {

@@ -1,28 +1,34 @@
-const { v4: uuidv4 } = require("uuid");
-const prisma = require("../utils/prisma");
-const { getVectorDbClass } = require("../utils/helpers");
-const { fileData } = require("../utils/files");
-const { EventLogs } = require("./eventLogs.ts");
-const { SystemSettings } = require("./systemSettings");
-const { canDeleteGlobalDocument } = require("../utils/globalKnowledgeAccess");
-const {
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import prisma from "../utils/prisma/index.js";
+import { errorMessage } from "../utils/errors/message.ts";
+import { getVectorDbClass } from "../utils/helpers/index.js";
+import { fileData } from "../utils/files/index.js";
+import { EventLogs } from "./eventLogs.ts";
+import { SystemSettings } from "./systemSettings.js";
+import { canDeleteGlobalDocument } from "../utils/globalKnowledgeAccess.js";
+import {
   GLOBAL_KNOWLEDGE_NAMESPACE,
   removeGlobalKnowledgeSource,
-} = require("../utils/globalKnowledge");
+} from "../utils/globalKnowledge.js";
 
 const GlobalDocument = {
   all: async function () {
     return prisma.global_documents.findMany({ orderBy: { createdAt: "desc" } });
   },
 
-  get: async function (clause = {}) {
+  get: async function (clause: Prisma.global_documentsWhereInput = {}) {
     return prisma.global_documents.findFirst({ where: clause });
   },
 
   addDocuments: async function (
-    additions = [],
-    userId = null,
-    sourceFile = null
+    additions: string[] = [],
+    userId: number | null = null,
+    sourceFile: {
+      originalName: string;
+      storageName: string;
+      [key: string]: unknown;
+    } | null = null
   ) {
     const VectorDb = getVectorDbClass();
     const embedded = [];
@@ -41,7 +47,7 @@ const GlobalDocument = {
         continue;
       }
 
-      const docId = uuidv4();
+      const docId = randomUUID();
       const { pageContent: _pageContent, ...metadata } = data;
       const globalData = {
         ...data,
@@ -63,7 +69,7 @@ const GlobalDocument = {
         await prisma.global_documents.create({
           data: {
             docId,
-            filename: docpath.split(/[/\\]/).pop(),
+            filename: docpath.split(/[/\\]/).pop() ?? "",
             docpath,
             metadata: JSON.stringify({
               ...metadata,
@@ -83,7 +89,7 @@ const GlobalDocument = {
         );
         await prisma.document_vectors.deleteMany({ where: { docId } });
         failedToEmbed.push(metadata?.title || docpath);
-        errors.add(error.message);
+        errors.add(errorMessage(error));
       }
     }
 
@@ -95,16 +101,16 @@ const GlobalDocument = {
     return { failedToEmbed, errors: [...errors], embedded };
   },
 
-  delete: async function (id, userId = null) {
+  delete: async function (id: number, userId: number | null = null) {
     const document = await this.get({ id: Number(id) });
     if (!document) return false;
     const multiUserMode = userId
       ? true
       : await SystemSettings.isMultiUserMode();
     if (!canDeleteGlobalDocument(document, userId, multiUserMode)) {
-      const error = new Error("只能删除自己上传的资料。");
-      error.code = "GLOBAL_DOCUMENT_FORBIDDEN";
-      throw error;
+      throw Object.assign(new Error("只能删除自己上传的资料。"), {
+        code: "GLOBAL_DOCUMENT_FORBIDDEN",
+      });
     }
     let sourceFile = null;
     try {
@@ -136,7 +142,7 @@ const GlobalDocument = {
           (error) =>
             console.error(
               "Failed to remove global knowledge source:",
-              error.message
+              errorMessage(error)
             )
         );
     }
@@ -149,4 +155,4 @@ const GlobalDocument = {
   },
 };
 
-module.exports = { GlobalDocument };
+export { GlobalDocument };

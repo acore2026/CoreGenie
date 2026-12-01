@@ -1,5 +1,5 @@
 const { v4: uuidv4 } = require("uuid");
-const { Document } = require("../../../models/documents");
+const { Document } = require("../../../models/documents.ts");
 const { Workspace } = require("../../../models/workspace.ts");
 const { getEmbeddingEngineSelection } = require("../../../utils/helpers");
 const { reqBody } = require("../../../utils/http");

@@ -104,7 +104,7 @@ class BackgroundService {
   }
 
   async boot() {
-    const { DocumentSyncQueue } = require("../../models/documentSyncQueue");
+    const { DocumentSyncQueue } = require("../../models/documentSyncQueue.ts");
     const { SystemSettings } = require("../../models/systemSettings");
     const { ScheduledJobRun } = require("../../models/scheduledJobRun");
 

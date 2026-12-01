@@ -304,8 +304,8 @@ const ScheduledJobRun = {
   continueInThread: async function (runId) {
     try {
       const { Workspace } = require("./workspace.ts");
-      const { WorkspaceThread } = require("./workspaceThread");
-      const { WorkspaceChats } = require("./workspaceChats");
+      const { WorkspaceThread } = require("./workspaceThread.ts");
+      const { WorkspaceChats } = require("./workspaceChats.ts");
       const { safeJsonParse } = require("../utils/http");
 
       const run = await this.get({ id: Number(runId) }, { job: true });
@@ -360,8 +360,8 @@ const ScheduledJobRun = {
 
   continueInWorkspace: async function (runId, workspace, user = null) {
     try {
-      const { WorkspaceThread } = require("./workspaceThread");
-      const { WorkspaceChats } = require("./workspaceChats");
+      const { WorkspaceThread } = require("./workspaceThread.ts");
+      const { WorkspaceChats } = require("./workspaceChats.ts");
       const { safeJsonParse } = require("../utils/http");
       const run = await this.get({ id: Number(runId) }, { job: true });
       if (!run || run.job.workspace_id !== workspace.id)

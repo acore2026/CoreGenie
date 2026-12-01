@@ -6,7 +6,7 @@ const {
   safeJsonParse,
 } = require("../../utils/http");
 const { Workspace } = require("../../models/workspace.ts");
-const { WorkspaceChats } = require("../../models/workspaceChats");
+const { WorkspaceChats } = require("../../models/workspaceChats.ts");
 const { stripThinkingFromText } = require("../../utils/helpers");
 const { validatedRequest } = require("../../utils/middleware/validatedRequest");
 const {
@@ -19,7 +19,7 @@ const {
 } = require("../../models/workspacesSuggestedMessages.ts");
 const { validWorkspaceSlug } = require("../../utils/middleware/validWorkspace");
 const { convertToChatHistory } = require("../../utils/helpers/chat/responses");
-const { WorkspaceThread } = require("../../models/workspaceThread");
+const { WorkspaceThread } = require("../../models/workspaceThread.ts");
 const {
   canViewThread,
   acceptThreadSubmission,

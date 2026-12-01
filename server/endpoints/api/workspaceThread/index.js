@@ -1,5 +1,5 @@
 const { v4: uuidv4 } = require("uuid");
-const { WorkspaceThread } = require("../../../models/workspaceThread");
+const { WorkspaceThread } = require("../../../models/workspaceThread.ts");
 const { Workspace } = require("../../../models/workspace.ts");
 const { validApiKey } = require("../../../utils/middleware/validApiKey");
 const { reqBody } = require("../../../utils/http");
@@ -9,7 +9,7 @@ const {
   writeResponseChunk,
   convertToChatHistory,
 } = require("../../../utils/helpers/chat/responses");
-const { WorkspaceChats } = require("../../../models/workspaceChats");
+const { WorkspaceChats } = require("../../../models/workspaceChats.ts");
 const { User } = require("../../../models/user.ts");
 const { ApiChatHandler } = require("../../../utils/chats/apiChatHandler");
 
