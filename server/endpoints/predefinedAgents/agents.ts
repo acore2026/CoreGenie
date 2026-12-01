@@ -70,7 +70,7 @@ function registerPredefinedAgentCoreEndpoints(app: Record<string, any>): void {
     "/predefined-agents",
     [validatedRequest, flexUserRoleValid(ROLES.all)],
     async (_request: Record<string, any>, response: Record<string, any>) => {
-      await require("../../agent-skills/seed").seedBuiltinSkills();
+      await require("../../agent-skills/seed.ts").seedBuiltinSkills();
       const [agents, defaultAgentId] = await Promise.all([
         PredefinedAgent.all({ enabledOnly: true, rosterOnly: true }),
         PredefinedAgent.defaultId(),
@@ -114,7 +114,7 @@ function registerPredefinedAgentCoreEndpoints(app: Record<string, any>): void {
     "/admin/predefined-agents",
     [validatedRequest, flexUserRoleValid(EDIT_ROLES)],
     async (_request: Record<string, any>, response: Record<string, any>) => {
-      await require("../../agent-skills/seed").seedBuiltinSkills();
+      await require("../../agent-skills/seed.ts").seedBuiltinSkills();
       await ModelCapability.seedBuiltins();
       const [
         agents,
@@ -238,7 +238,10 @@ function registerPredefinedAgentCoreEndpoints(app: Record<string, any>): void {
           error:
             "Choose another global default Agent before deleting this one.",
         });
-      if (agent.iconFilename && !require("../../config-sync").enabled()) {
+      if (
+        agent.iconFilename &&
+        !require("../../config-sync/index.ts").enabled()
+      ) {
         const target = iconPath(agent.iconFilename);
         if (target && fs.existsSync(target)) fs.unlinkSync(target);
       }

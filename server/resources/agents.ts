@@ -1,7 +1,7 @@
 import { PredefinedAgent } from "../models/predefinedAgent.ts";
 
 async function resolveAgent(agentId: number | null = null) {
-  const { seedBuiltinSkills } = await import("../agent-skills/seed.js");
+  const { seedBuiltinSkills } = await import("../agent-skills/seed.ts");
   await seedBuiltinSkills();
   if (agentId) {
     const selected = await PredefinedAgent.get(agentId, {

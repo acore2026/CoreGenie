@@ -5,7 +5,9 @@ const {
   sandboxBrokerErrorResult,
   sandboxToolResult,
 } = require("./sandboxResult");
-const { resolveActivatedSkillSnapshot } = require("../agent-skills/registry.ts");
+const {
+  resolveActivatedSkillSnapshot,
+} = require("../agent-skills/registry.ts");
 
 const DEFAULT_TIMEOUT_SECONDS = 900;
 const MAX_TIMEOUT_SECONDS = 7200;

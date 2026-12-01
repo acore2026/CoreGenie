@@ -11,7 +11,7 @@ import {
 } from "./predefinedQuickTask.ts";
 import { SystemSettings } from "./systemSettings.ts";
 import { DEFAULT_RUNTIME_KEY } from "../agent-system/runtimes/registry.js";
-import { enabled, synchronizeWrites } from "../config-sync/index.js";
+import { enabled, synchronizeWrites } from "../config-sync/index.ts";
 
 type AgentInput = Partial<
   Omit<

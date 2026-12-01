@@ -17,10 +17,10 @@ const {
   seedRepositoryConfig,
   SEED_SETTING,
   CONFIG_ROOT,
-} = require("../../agent-skills/seed");
-const { ConfigFiles } = require("../../config-sync/files");
-const { ConfigDatabase } = require("../../config-sync/database");
-const { hash } = require("../../config-sync/engine");
+} = require("../../agent-skills/seed.ts");
+const { ConfigFiles } = require("../../config-sync/files.ts");
+const { ConfigDatabase } = require("../../config-sync/database.ts");
+const { hash } = require("../../config-sync/engine.ts");
 
 describe("single-source repository seeds", () => {
   let root, previousStorage, previousSync;

@@ -1,12 +1,17 @@
-const path = require("path");
-const { AsyncLocalStorage } = require("async_hooks");
-const { Synchronizer, hash } = require("./engine");
-const { ConfigFiles, validKey } = require("./files");
-const { ConfigDatabase } = require("./database");
-
-const context = new AsyncLocalStorage();
-let instance = null;
-let timer = null;
+import path from "node:path";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
+import YAML from "yaml";
+import { Synchronizer, hash } from "./engine.ts";
+import { ConfigFiles, validKey } from "./files.ts";
+import { ConfigDatabase } from "./database.ts";
+import type { SyncState, Resolution, ConfigValue } from "./values.ts";
+import prisma from "../utils/prisma/index.ts";
+import type { Prisma } from "@prisma/client";
+import { errorMessage } from "../utils/errors/message.ts";
+const context = new AsyncLocalStorage<boolean>();
+let instance: Synchronizer | null = null;
+let timer: NodeJS.Timeout | null = null;
 const enabled = () => process.env.AGENT_CONFIG_SYNC_ENABLED === "true";
 
 function getSynchronizer() {
@@ -15,10 +20,12 @@ function getSynchronizer() {
   const directory = process.env.AGENT_CONFIG_SYNC_DIR;
   if (!directory || !path.isAbsolute(directory))
     throw new Error("请配置绝对路径 AGENT_CONFIG_SYNC_DIR。");
-  const prisma = require("../utils/prisma/index.ts").default;
   const root = path.resolve(directory);
   const label = `agent_config_sync_${hash(root)}`;
-  const saveState = async (state, client = prisma) => {
+  const saveState = async (
+    state: SyncState,
+    client: Prisma.TransactionClient = prisma
+  ) => {
     const value = JSON.stringify(state);
     await client.system_settings.upsert({
       where: { label },
@@ -33,14 +40,16 @@ function getSynchronizer() {
       const record = await prisma.system_settings.findUnique({
         where: { label },
       });
-      return record ? JSON.parse(record.value) : { entries: {}, keys: {} };
+      return record?.value
+        ? JSON.parse(record.value)
+        : { entries: {}, keys: {} };
     },
     saveState,
   });
   return instance;
 }
 
-async function reconcile(resolution = null) {
+async function reconcile(resolution: Resolution | null = null) {
   const sync = getSynchronizer();
   if (!sync) return status();
   await context.run(true, () => sync.reconcile(resolution));
@@ -56,34 +65,42 @@ function status() {
       ...(sync?.status() || { items: [] }),
     };
   } catch (error) {
-    return { enabled: enabled(), items: [], error: error.message };
+    return { enabled: enabled(), items: [], error: errorMessage(error) };
   }
 }
 
 // Wrap only shared configuration writes. Nested saves/imports reuse the same lock.
-function synchronizeWrites(model, methods, relevant = () => true) {
+function synchronizeWrites<M extends object, K extends keyof M>(
+  model: M,
+  methods: K[],
+  relevant: (...args: never[]) => boolean = () => true
+) {
   for (const method of methods) {
     const original = model[method];
-    model[method] = async function (...args) {
+    if (typeof original !== "function")
+      throw new TypeError("Expected model method");
+    const wrapped = async function (this: M, ...args: never[]) {
       if (!enabled() || context.getStore() || !relevant(...args))
         return original.apply(this, args);
       const sync = getSynchronizer();
+      if (!sync) return original.apply(this, args);
       return sync.exclusive(() =>
         context.run(true, async () => {
           const result = await original.apply(this, args);
           try {
             await sync.scan();
           } catch (error) {
-            sync.error = error.message;
+            sync.error = errorMessage(error);
           }
           return result;
         })
       );
     };
+    Object.assign(model, { [method]: wrapped });
   }
 }
 
-async function detail(key) {
+async function detail(key: string) {
   validKey(key);
   const sync = getSynchronizer();
   if (!sync) throw new Error("尚未启用配置同步。");
@@ -105,15 +122,12 @@ async function detail(key) {
   );
 }
 
-function preview(value) {
+function preview(value: ConfigValue | undefined) {
   if (value == null || typeof value === "string") return value ?? null;
-  if (!value.skillMd) return require("yaml").stringify(value, { lineWidth: 0 });
+  if (!("skillMd" in value)) return YAML.stringify(value, { lineWidth: 0 });
   const resources = Object.entries(value.files || {}).map(([name, encoded]) => {
     const bytes = Buffer.from(encoded, "base64");
-    const digest = require("crypto")
-      .createHash("sha256")
-      .update(bytes)
-      .digest("hex");
+    const digest = createHash("sha256").update(bytes).digest("hex");
     const content = bytes.includes(0)
       ? "[二进制文件]"
       : bytes.toString("utf8").slice(0, 24000);
@@ -128,7 +142,7 @@ function start() {
     try {
       await reconcile();
     } catch (error) {
-      console.error(`[config-sync] ${error.message}`);
+      console.error(`[config-sync] ${errorMessage(error)}`);
     }
     if (timer) {
       timer = setTimeout(tick, 2000);
@@ -140,16 +154,8 @@ function start() {
 }
 
 function stop() {
-  clearTimeout(timer);
+  if (timer) clearTimeout(timer);
   timer = null;
 }
 
-module.exports = {
-  enabled,
-  start,
-  stop,
-  status,
-  reconcile,
-  detail,
-  synchronizeWrites,
-};
+export { enabled, start, stop, status, reconcile, detail, synchronizeWrites };

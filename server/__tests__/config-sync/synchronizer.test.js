@@ -1,8 +1,8 @@
 const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
-const { Synchronizer, hash } = require("../../config-sync/engine");
-const { ConfigFiles, skillSource } = require("../../config-sync/files");
+const { Synchronizer, hash } = require("../../config-sync/engine.ts");
+const { ConfigFiles, skillSource } = require("../../config-sync/files.ts");
 
 describe("repository configuration synchronization", () => {
   let root, files, database, records, persisted, sync;

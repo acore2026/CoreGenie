@@ -1,17 +1,35 @@
-const crypto = require("crypto");
+import crypto from "node:crypto";
+import type { ConfigFiles } from "./files.ts";
+import type { ConfigDatabase } from "./database.ts";
+import type { SyncState, Resolution } from "./values.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+interface Item {
+  key: string;
+  name: string;
+  status: string;
+  fileHash: string | null;
+  databaseHash: string | null;
+  error?: string;
+}
+interface Options {
+  files: ConfigFiles;
+  database: ConfigDatabase;
+  loadState: () => Promise<SyncState>;
+  saveState: (state: SyncState) => Promise<void>;
+}
 
-function canonical(value) {
+function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === "object")
     return Object.fromEntries(
       Object.keys(value)
         .sort()
-        .map((key) => [key, canonical(value[key])])
+        .map((key) => [key, canonical((value as Record<string, unknown>)[key])])
     );
   return value;
 }
 
-function hash(value) {
+function hash(value: unknown) {
   return value == null
     ? null
     : crypto
@@ -22,8 +40,20 @@ function hash(value) {
 
 // One queue covers reconciliation and application saves. No polling work overlaps.
 class Synchronizer {
-  constructor({ files, database, loadState, saveState }) {
-    Object.assign(this, { files, database, loadState, saveState });
+  readonly files: ConfigFiles;
+  readonly database: ConfigDatabase;
+  readonly loadState: Options["loadState"];
+  readonly saveState: Options["saveState"];
+  queue: Promise<unknown>;
+  state: SyncState | null;
+  items: Item[];
+  lastCheckedAt: string | null;
+  error: string | null;
+  constructor({ files, database, loadState, saveState }: Options) {
+    this.files = files;
+    this.database = database;
+    this.loadState = loadState;
+    this.saveState = saveState;
     this.queue = Promise.resolve();
     this.state = null;
     this.items = [];
@@ -31,13 +61,13 @@ class Synchronizer {
     this.error = null;
   }
 
-  exclusive(fn) {
+  exclusive<T>(fn: () => Promise<T>) {
     const result = this.queue.then(fn);
     this.queue = result.catch(() => {});
     return result;
   }
 
-  async scan(resolution = null) {
+  async scan(resolution: Resolution | null = null) {
     // Reload the durable baseline so a failed state write is retried after a scan.
     this.state = await this.loadState();
     let saved = JSON.stringify(this.state);
@@ -66,9 +96,12 @@ class Synchronizer {
       const fileHash = hash(file?.value);
       const databaseHash = hash(database?.value);
       const base = entry?.hash ?? null;
-      const item = {
+      const item: Item = {
         key,
-        name: database?.value?.name || key,
+        name:
+          typeof database?.value === "object" && "name" in database.value
+            ? database.value.name
+            : key,
         status: "synced",
         fileHash,
         databaseHash,
@@ -106,7 +139,7 @@ class Synchronizer {
         if (direction === "conflict") {
           item.status = "conflict";
         } else if (direction === "file") {
-          if (!file) throw new Error("文件版本不存在。");
+          if (file?.value === undefined) throw new Error("文件版本不存在。");
           await this.files.verify(key, fileHash);
           const id = await this.database.put(
             key,
@@ -130,7 +163,7 @@ class Synchronizer {
         }
       } catch (error) {
         item.status = "error";
-        item.error = error.message;
+        item.error = errorMessage(error);
       }
       this.items.push(item);
     }
@@ -140,12 +173,12 @@ class Synchronizer {
     return this.status();
   }
 
-  reconcile(resolution = null) {
+  reconcile(resolution: Resolution | null = null) {
     return this.exclusive(async () => {
       try {
         return await this.scan(resolution);
       } catch (error) {
-        this.error = error.message;
+        this.error = errorMessage(error);
         throw error;
       }
     });
@@ -160,4 +193,4 @@ class Synchronizer {
   }
 }
 
-module.exports = { Synchronizer, hash };
+export { Synchronizer, hash };

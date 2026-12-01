@@ -3,7 +3,7 @@ const {
   flexUserRoleValid,
   ROLES,
 } = require("../utils/middleware/multiUserProtected.ts");
-const sync = require("../config-sync");
+const sync = require("../config-sync/index.ts");
 
 function configSyncEndpoints(app) {
   const middleware = [validatedRequest, flexUserRoleValid([ROLES.admin])];
@@ -39,7 +39,7 @@ function configSyncEndpoints(app) {
       try {
         const { key, side, fileHash, databaseHash } = request.body || {};
         if (!sync.enabled()) throw new Error("尚未启用配置同步。");
-        require("../config-sync/files").validKey(key);
+        require("../config-sync/files.ts").validKey(key);
         if (!["file", "database"].includes(side))
           throw new Error("请选择文件版本或数据库版本。");
         const result = await sync.reconcile({

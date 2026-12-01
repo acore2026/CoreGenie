@@ -33,7 +33,7 @@ async function loadApiConversation(request, response, next) {
 }
 
 async function listAgents(_request, response) {
-  await require("../../../agent-skills/seed").seedBuiltinSkills();
+  await require("../../../agent-skills/seed.ts").seedBuiltinSkills();
   const [agents, defaultAgentId] = await Promise.all([
     PredefinedAgent.all({ enabledOnly: true, rosterOnly: true }),
     PredefinedAgent.defaultId(),

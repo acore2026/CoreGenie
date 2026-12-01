@@ -1,7 +1,7 @@
 /* eslint-env jest, node */
 const path = require("path");
 const { loadPackage } = require("../../agent-skills/package.ts");
-const { ConfigFiles } = require("../../config-sync/files");
+const { ConfigFiles } = require("../../config-sync/files.ts");
 
 describe("3gpp-proposal-ppt repository Skill", () => {
   it("loads its executable package and is discoverable from an enabled Agent with its dependency", async () => {

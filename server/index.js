@@ -112,7 +112,7 @@ workspaceSkillEndpoints(apiRouter);
 require("./endpoints/personalSkills").personalSkillEndpoints(apiRouter);
 agentFeedbackEndpoints(apiRouter);
 require("./endpoints/configSync").configSyncEndpoints(apiRouter);
-require("./config-sync").start();
+require("./config-sync/index.ts").start();
 require("./agent-system/feedbackSync").startAgentFeedbackSync();
 require("./agent-system/supervisor")
   .agentRunSupervisor.start()

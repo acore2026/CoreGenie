@@ -11,9 +11,9 @@ jest.mock("../../utils/prisma/index.ts", () => ({
     { get: (_target, key) => (key === "__esModule" ? false : mockPrisma[key]) }
   ),
 }));
-const { ConfigDatabase } = require("../../config-sync/database");
-const { ConfigFiles } = require("../../config-sync/files");
-const { Synchronizer } = require("../../config-sync/engine");
+const { ConfigDatabase } = require("../../config-sync/database.ts");
+const { ConfigFiles } = require("../../config-sync/files.ts");
+const { Synchronizer } = require("../../config-sync/engine.ts");
 
 describe("configuration sync with an isolated database", () => {
   let root, previousStorage, database, sync, files;

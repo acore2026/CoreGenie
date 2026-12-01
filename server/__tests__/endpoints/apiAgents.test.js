@@ -1,5 +1,5 @@
 /* eslint-env jest, node */
-jest.mock("../../agent-skills/seed", () => ({
+jest.mock("../../agent-skills/seed.ts", () => ({
   seedBuiltinSkills: jest.fn(),
 }));
 jest.mock("../../models/predefinedAgent.ts", () => ({

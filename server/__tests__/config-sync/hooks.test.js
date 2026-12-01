@@ -1,5 +1,5 @@
 const mockScan = jest.fn();
-jest.mock("../../config-sync/engine", () => ({
+jest.mock("../../config-sync/engine.ts", () => ({
   hash: () => "test",
   Synchronizer: jest
     .fn()
@@ -9,7 +9,7 @@ jest.mock("../../utils/prisma/index.ts", () => ({
   __esModule: true,
   default: {},
 }));
-const { synchronizeWrites } = require("../../config-sync");
+const { synchronizeWrites } = require("../../config-sync/index.ts");
 
 describe("web configuration saves", () => {
   let previousEnabled, previousDirectory;

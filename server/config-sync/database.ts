@@ -1,134 +1,46 @@
-const fs = require("fs/promises");
-const path = require("path");
-const { randomUUID } = require("crypto");
-const { hash } = require("./engine");
-const { skillSource } = require("./files");
-const {
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import type { PrismaClient, Prisma } from "@prisma/client";
+import { hash } from "./engine.ts";
+import { skillSource } from "./files.ts";
+import {
   parseSkillMarkdown,
   saveGlobalRevision,
-} = require("../agent-skills/package.ts");
-
-const AGENT_FIELDS = [
-  "name",
-  "description",
-  "welcomeMessage",
-  "examplePrompts",
-  "wizard",
-  "quickTasks",
-  "tools",
-  "skills",
-  "systemPrompt",
-  "runtimeKey",
-  "runtimeConfig",
-  "enabled",
-  "showInRoster",
-];
-
-function agentValue(value) {
-  if (
-    value.quickTasks != null &&
-    (!Array.isArray(value.quickTasks) ||
-      value.quickTasks.length > 12 ||
-      new Set(value.quickTasks).size !== value.quickTasks.length)
-  )
-    throw new Error("最多绑定 12 个不重复的快捷任务。");
-  const wizard = require("../utils/agentWizard.ts").validateWizard(
-    value.wizard
-  );
-  for (const key of Object.keys(value))
-    if (!AGENT_FIELDS.includes(key)) throw new Error(`未知 Agent 配置：${key}`);
-  for (const [key, limit, required] of [
-    ["name", 80, true],
-    ["systemPrompt", 40000, true],
-    ["description", 500, false],
-    ["welcomeMessage", 300, false],
-  ]) {
-    if (
-      (required && (typeof value[key] !== "string" || !value[key].trim())) ||
-      (value[key] != null &&
-        (typeof value[key] !== "string" || value[key].length > limit))
-    )
-      throw new Error(`无效的 ${key}，最多 ${limit} 字符。`);
-  }
-  for (const key of ["tools", "skills", "quickTasks"])
-    if (
-      value[key] != null &&
-      (!Array.isArray(value[key]) ||
-        value[key].some((item) => typeof item !== "string" || !item.trim()))
-    )
-      throw new Error(`${key} 必须是字符串列表。`);
-  if (value.enabled != null && typeof value.enabled !== "boolean")
-    throw new Error("enabled 必须是 true 或 false。");
-  if (value.showInRoster != null && typeof value.showInRoster !== "boolean")
-    throw new Error("showInRoster 必须是 true 或 false。");
-  if (
-    value.runtimeConfig != null &&
-    (typeof value.runtimeConfig !== "object" ||
-      Array.isArray(value.runtimeConfig))
-  )
-    throw new Error("runtimeConfig 必须是对象。");
-  if (
-    value.examplePrompts != null &&
-    (!Array.isArray(value.examplePrompts) ||
-      value.examplePrompts.length > 6 ||
-      value.examplePrompts.some(
-        (item) =>
-          typeof item !== "string" && (!item || typeof item.prompt !== "string")
-      ))
-  )
-    throw new Error("examplePrompts 必须包含最多 6 个有效示例。");
-  const runtimeKey = value.runtimeKey || "governed-agent";
-  require("../agent-system/runtimes/registry").normalizeRuntimeConfig(
-    runtimeKey,
-    value.runtimeConfig || {}
-  );
-  return {
-    name: value.name,
-    description: value.description || "",
-    welcomeMessage: value.welcomeMessage || null,
-    examplePrompts: value.examplePrompts || [],
-    ...(wizard ? { wizard } : {}),
-    tools: value.tools ?? null,
-    skills: value.skills || [],
-    ...(!wizard || Object.prototype.hasOwnProperty.call(value, "quickTasks")
-      ? { quickTasks: value.quickTasks || [] }
-      : {}),
-    systemPrompt: value.systemPrompt,
-    runtimeKey,
-    runtimeConfig: value.runtimeConfig || {},
-    enabled: value.enabled !== false,
-    ...(value.showInRoster === false ? { showInRoster: false } : {}),
-  };
-}
-
-function quickTaskValue(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error("快捷任务必须是对象。");
-  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(value.id || ""))
-    throw new Error("快捷任务标识须使用小写字母、数字和短横线。");
-  if (value.archived != null && typeof value.archived !== "boolean")
-    throw new Error("archived 必须是布尔值。");
-  const { archived = false, ...definition } = value;
-  require("../utils/agentWizard.ts").validateWizard([definition]);
-  return { ...definition, archived };
-}
-
+  workspaceSkillNameExists,
+} from "../agent-skills/package.ts";
+import {
+  agentValue,
+  quickTaskValue,
+  type SyncState,
+  type ConfigValue,
+  type FilesList,
+  type DbList,
+} from "./values.ts";
+type SaveState = (
+  state: SyncState,
+  tx: Prisma.TransactionClient
+) => Promise<void>;
 class ConfigDatabase {
-  constructor(prisma, saveState) {
+  readonly prisma: PrismaClient;
+  readonly saveState?: SaveState;
+  constructor(prisma: PrismaClient, saveState?: SaveState) {
     this.prisma = prisma;
     this.saveState = saveState;
   }
 
-  async list(state, disk = {}) {
+  async list(state: SyncState, disk: FilesList = {}) {
     const prisma = this.prisma;
-    await prisma.$transaction((client) =>
-      require("../models/predefinedQuickTask.ts").migrateLegacy(client)
-    );
+    const { migrateLegacy } = await import("../models/predefinedQuickTask.ts");
+    await prisma.$transaction((client) => migrateLegacy(client));
     const agents = await prisma.predefined_agents.findMany();
     const skills = await prisma.predefined_agent_skills.findMany();
     const quickTasks = await prisma.predefined_quick_tasks.findMany();
-    const output = {};
-    const keyFor = (kind, record) => {
+    const output: DbList = {};
+    const keyFor = (
+      kind: string,
+      record: { id: number; name?: string; key?: string }
+    ) => {
       const found = Object.entries(state.entries).find(
         ([key, entry]) => key.startsWith(`${kind}/`) && entry.id === record.id
       );
@@ -138,7 +50,9 @@ class ConfigDatabase {
         const candidates = Object.entries(disk).filter(
           ([key, file]) =>
             key.startsWith("agents/") &&
-            file.value?.name === record.name &&
+            typeof file.value === "object" &&
+            "name" in file.value &&
+            file.value.name === record.name &&
             !state.entries[key]
         );
         if (
@@ -162,9 +76,8 @@ class ConfigDatabase {
       const key = keyFor("skills", record);
       if (output[key]) throw new Error(`Skill 标识重复：${key}`);
       // Read directly; list methods that swallow DB/filesystem errors must not drive sync.
-      const {
-        PredefinedAgentSkill,
-      } = require("../models/predefinedAgentSkill.ts");
+      const { PredefinedAgentSkill } =
+        await import("../models/predefinedAgentSkill.ts");
       const skill = record.activeRevision
         ? await PredefinedAgentSkill.getRevision(
             record.id,
@@ -172,7 +85,7 @@ class ConfigDatabase {
           )
         : await PredefinedAgentSkill.get(record.id, { includeArchived: true });
       if (!skill) throw new Error(`无法读取 Skill：${record.name}`);
-      const files = {};
+      const files: Record<string, string> = {};
       for (const file of skill.files) {
         if (file.path === "SKILL.md") continue;
         files[file.path] = (
@@ -200,14 +113,14 @@ class ConfigDatabase {
     }
     for (const record of agents) {
       const key = keyFor("agents", record);
-      const skillKeys = JSON.parse(record.skillIds).map((id) => {
+      const skillKeys = JSON.parse(record.skillIds).map((id: unknown) => {
         const skill = skills.find((item) => item.id === Number(id));
         if (!skill)
           throw new Error(`Agent ${record.name} 引用了不存在的 Skill：${id}`);
         return keyFor("skills", skill).slice(7);
       });
       const quickTaskKeys = JSON.parse(record.quickTaskIds || "[]").map(
-        (id) => {
+        (id: unknown) => {
           const task = quickTasks.find((item) => item.id === Number(id));
           if (!task)
             throw new Error(
@@ -246,7 +159,12 @@ class ConfigDatabase {
     return output;
   }
 
-  async put(key, value, id, state) {
+  async put(
+    key: string,
+    value: ConfigValue,
+    id: number | null | undefined,
+    state: SyncState
+  ) {
     // Keep identity mapping and imported DB changes in the same transaction.
     // A crash must not create a second Agent on the next scan.
     return this.prisma.$transaction(
@@ -259,6 +177,7 @@ class ConfigDatabase {
             [key]: { id: result, hash: hash(value) },
           },
         };
+        if (!this.saveState) throw new Error("同步状态存储未配置。");
         await this.saveState(next, prisma);
         return result;
       },
@@ -266,8 +185,15 @@ class ConfigDatabase {
     );
   }
 
-  async apply(prisma, key, value, id, state) {
+  async apply(
+    prisma: Prisma.TransactionClient,
+    key: string,
+    value: ConfigValue,
+    id: number | null | undefined,
+    state: SyncState
+  ) {
     if (key === "global-prompt") {
+      if (typeof value !== "string") throw new Error("全局提示词须为文本。");
       await prisma.system_settings.upsert({
         where: { label: "global_system_prompt" },
         create: { label: "global_system_prompt", value },
@@ -287,19 +213,18 @@ class ConfigDatabase {
         if (!entry?.id) throw new Error(`快捷任务尚未同步：${name}`);
         return entry.id;
       });
-      const bindings =
-        await require("../models/predefinedQuickTask.ts").prepareBindings(
-          prisma,
-          {
-            ...(agent.wizard ? { wizard: agent.wizard } : {}),
-            ...(!agent.wizard ||
-            Object.prototype.hasOwnProperty.call(value, "quickTasks")
-              ? { quickTaskIds }
-              : {}),
-          }
-        );
-      const { skills: _skills, quickTasks: _quickTasks, ...data } = agent;
-      Object.assign(data, {
+      const bindings = await (
+        await import("../models/predefinedQuickTask.ts")
+      ).prepareBindings(prisma, {
+        ...(agent.wizard ? { wizard: agent.wizard } : {}),
+        ...(!agent.wizard ||
+        Object.prototype.hasOwnProperty.call(value, "quickTasks")
+          ? { quickTaskIds }
+          : {}),
+      });
+      const { skills: _skills, quickTasks: _quickTasks, ...fields } = agent;
+      const data = {
+        ...fields,
         showInRoster: agent.showInRoster !== false,
         skillIds: JSON.stringify(skillIds),
         quickTaskIds: JSON.stringify(quickTaskIds),
@@ -309,7 +234,7 @@ class ConfigDatabase {
         ...bindings,
         runtimeConfig: JSON.stringify(agent.runtimeConfig),
         lastUpdatedAt: new Date(),
-      });
+      };
       const result = id
         ? await prisma.predefined_agents.update({ where: { id }, data })
         : await prisma.predefined_agents.create({ data });
@@ -338,27 +263,25 @@ class ConfigDatabase {
         });
         if (current && current.key !== task.id)
           throw new Error("快捷任务标识不能修改。");
-        await require("../models/predefinedQuickTask.ts").validateTaskEdit(
-          prisma,
-          { id, ...data }
-        );
+        await (
+          await import("../models/predefinedQuickTask.ts")
+        ).validateTaskEdit(prisma, { id, ...data });
       }
       const record = id
         ? await prisma.predefined_quick_tasks.update({ where: { id }, data })
         : await prisma.predefined_quick_tasks.create({ data });
       return record.id;
     }
+    if (typeof value !== "object" || !("skillMd" in value))
+      throw new Error("Skill 内容无效。");
     const parsed = parseSkillMarkdown(value.skillMd);
-    if (!parsed.valid) throw new Error(parsed.errors.join(" "));
+    if (!parsed.valid || !parsed.manifest)
+      throw new Error(parsed.errors.join(" "));
     const collision = await prisma.predefined_agent_skills.findFirst({
       where: { name: parsed.manifest.name, ...(id ? { NOT: { id } } : {}) },
     });
     if (collision) throw new Error(`Skill 名称重复：${parsed.manifest.name}`);
-    if (
-      await require("../agent-skills/package.ts").workspaceSkillNameExists(
-        parsed.manifest.name
-      )
-    )
+    if (await workspaceSkillNameExists(parsed.manifest.name))
       throw new Error("已有同名工作区 Skill。");
     const input = {
       skillMd: value.skillMd,
@@ -412,4 +335,4 @@ class ConfigDatabase {
   }
 }
 
-module.exports = { ConfigDatabase, agentValue, quickTaskValue };
+export { ConfigDatabase, agentValue, quickTaskValue };

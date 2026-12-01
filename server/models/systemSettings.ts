@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
 import * as pgConfig from "../utils/vectorDbProviders/pgvector/config.ts";
-import { synchronizeWrites } from "../config-sync/index.js";
+import { synchronizeWrites } from "../config-sync/index.ts";
 import { currentSettings } from "./systemSettings/currentSettings.ts";
 import { settingsFields } from "./systemSettings/fields.ts";
 import { validations } from "./systemSettings/validations.ts";

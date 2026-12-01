@@ -1,17 +1,35 @@
-const fs = require("fs/promises");
-const path = require("path");
-const crypto = require("crypto");
-const YAML = require("yaml");
-const { loadPackage, parseSkillMarkdown } = require("../agent-skills/package.ts");
-const { hash } = require("./engine");
-
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
+import YAML from "yaml";
+import {
+  loadPackage,
+  parseSkillMarkdown,
+  normalizePackagePath,
+} from "../agent-skills/package.ts";
+import { hash } from "./engine.ts";
+import {
+  agentValue,
+  quickTaskValue,
+  type FilesList,
+  type ConfigValue,
+} from "./values.ts";
+import { errorMessage } from "../utils/errors/message.ts";
+function missing(error: unknown) {
+  return (
+    !!error &&
+    typeof error === "object" &&
+    "code" in error &&
+    error.code === "ENOENT"
+  );
+}
 const KEY = /^(agents|skills|quick-tasks)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
-function validKey(key) {
+function validKey(key: string) {
   if (key !== "global-prompt" && !KEY.test(key))
     throw new Error("无效的配置标识。");
 }
 
-async function assertSafe(root, target) {
+async function assertSafe(root: string, target: string) {
   const relative = path.relative(root, target);
   if (relative.startsWith("..") || path.isAbsolute(relative))
     throw new Error("配置路径超出同步目录。");
@@ -22,12 +40,16 @@ async function assertSafe(root, target) {
       if ((await fs.lstat(current)).isSymbolicLink())
         throw new Error("同步目录中不能使用符号链接。");
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+      if (!missing(error)) throw error;
     }
   }
 }
 
-async function atomicWrite(target, content, beforeReplace = null) {
+async function atomicWrite(
+  target: string,
+  content: string,
+  beforeReplace: (() => Promise<void>) | null = null
+) {
   await fs.mkdir(path.dirname(target), { recursive: true });
   const temporary = `${target}.sync-${crypto.randomUUID()}`;
   try {
@@ -39,29 +61,31 @@ async function atomicWrite(target, content, beforeReplace = null) {
   }
 }
 
-function skillSource(source) {
+function skillSource(source: string) {
   const parsed = parseSkillMarkdown(source);
-  if (!parsed.valid) throw new Error(parsed.errors.join(" "));
-  if (
-    parsed.manifest.archived != null &&
-    typeof parsed.manifest.archived !== "boolean"
-  )
+  if (!parsed.valid || !parsed.manifest)
+    throw new Error(parsed.errors.join(" "));
+  const archived =
+    "archived" in parsed.manifest ? parsed.manifest.archived : undefined;
+  if (archived != null && typeof archived !== "boolean")
     throw new Error("archived 必须是 true 或 false。");
   const match = source
     .replace(/\r\n/g, "\n")
     .match(/^---\n([\s\S]*?)\n---([\s\S]*)$/);
+  if (!match) throw new Error("Skill 文件缺少有效的元数据。");
   return {
     skillMd: `---\n${match[1].replace(/^archived:[^\n]*(?:\n|$)/m, "")}\n---${match[2]}`,
-    archived: parsed.manifest.archived === true,
+    archived: archived === true,
   };
 }
 
 class ConfigFiles {
-  constructor(root) {
+  readonly root: string;
+  constructor(root: string) {
     this.root = path.resolve(root);
   }
 
-  target(key) {
+  target(key: string) {
     validKey(key);
     return path.join(
       this.root,
@@ -73,13 +97,13 @@ class ConfigFiles {
     );
   }
 
-  async read(key) {
+  async read(key: string): Promise<ConfigValue> {
     const target = this.target(key);
     await assertSafe(this.root, target);
     if (key.startsWith("skills/")) {
       const pkg = await loadPackage(target);
       if (!pkg.valid) throw new Error(pkg.errors.join(" "));
-      const files = {};
+      const files: Record<string, string> = {};
       for (const file of pkg.files) {
         if (file.path === "SKILL.md") continue;
         files[file.path] = (
@@ -100,13 +124,13 @@ class ConfigFiles {
     if (!value || typeof value !== "object" || Array.isArray(value))
       throw new Error("Agent 配置必须是 YAML 对象。");
     return key.startsWith("quick-tasks/")
-      ? require("./database").quickTaskValue(value)
-      : require("./database").agentValue(value);
+      ? quickTaskValue(value)
+      : agentValue(value);
   }
 
   async list() {
     await assertSafe(this.root, this.root);
-    const values = {};
+    const values: FilesList = {};
     const keys = ["global-prompt"];
     for (const kind of ["agents", "skills", "quick-tasks"]) {
       const directory = path.join(this.root, kind);
@@ -114,7 +138,7 @@ class ConfigFiles {
       const entries = await fs
         .readdir(directory, { withFileTypes: true })
         .catch((error) => {
-          if (error.code === "ENOENT") return [];
+          if (missing(error)) return [];
           throw error;
         });
       for (const entry of entries) {
@@ -125,7 +149,7 @@ class ConfigFiles {
             .lstat(target)
             .then(() => true)
             .catch((error) => {
-              if (error.code === "ENOENT") return false;
+              if (missing(error)) return false;
               throw error;
             });
           if (!exists) {
@@ -149,31 +173,31 @@ class ConfigFiles {
         values[key] = { value: await this.read(key) };
       } catch (error) {
         // A missing SKILL.md is an incomplete package, not a deleted definition.
-        if (error.code === "ENOENT" && !key.startsWith("skills/")) continue;
-        values[key] = { error: error.message };
+        if (missing(error) && !key.startsWith("skills/")) continue;
+        values[key] = { error: errorMessage(error) };
       }
     }
     return values;
   }
 
-  async verify(key, expected) {
+  async verify(key: string, expected: string | null) {
     let current = null;
     try {
       current = hash(await this.read(key));
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+      if (!missing(error)) throw error;
     }
     if (current !== expected)
       throw new Error("文件仍在修改，将在下次扫描时重试。");
   }
 
-  async write(key, value, expectedHash) {
+  async write(key: string, value: ConfigValue, expectedHash?: string | null) {
     const target = this.target(key);
     await assertSafe(this.root, target);
     if (!key.startsWith("skills/")) {
       await atomicWrite(
         target,
-        key === "global-prompt"
+        typeof value === "string"
           ? value
           : YAML.stringify(value, { lineWidth: 0 }),
         expectedHash === undefined ? null : () => this.verify(key, expectedHash)
@@ -187,13 +211,14 @@ class ConfigFiles {
       `.backup-${path.basename(target)}`
     );
     try {
+      if (typeof value !== "object" || !("skillMd" in value))
+        throw new Error("Skill 内容无效。");
       const source = value.skillMd.replace(
         /^---\n/,
         `---\narchived: ${value.archived === true}\n`
       );
       await fs.writeFile(path.join(stage, "SKILL.md"), source);
       for (const [name, content] of Object.entries(value.files)) {
-        const { normalizePackagePath } = require("../agent-skills/package.ts");
         const destination = path.join(stage, normalizePackagePath(name));
         await fs.mkdir(path.dirname(destination), { recursive: true });
         await fs.writeFile(destination, Buffer.from(content, "base64"));
@@ -204,7 +229,7 @@ class ConfigFiles {
       // A prior completed replacement may have left its backup after a crash.
       await fs.rm(backup, { recursive: true, force: true });
       await fs.rename(target, backup).catch((error) => {
-        if (error.code !== "ENOENT") throw error;
+        if (!missing(error)) throw error;
       });
       await fs.rename(stage, target);
       await fs.rm(backup, { recursive: true, force: true });
@@ -214,4 +239,4 @@ class ConfigFiles {
   }
 }
 
-module.exports = { ConfigFiles, atomicWrite, skillSource, validKey };
+export { ConfigFiles, atomicWrite, skillSource, validKey };

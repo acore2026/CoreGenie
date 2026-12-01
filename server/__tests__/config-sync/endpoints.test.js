@@ -7,13 +7,13 @@ jest.mock("../../utils/middleware/multiUserProtected.ts", () => ({
   ROLES: { admin: "admin" },
   flexUserRoleValid: jest.fn(() => mockRole),
 }));
-jest.mock("../../config-sync", () => ({
+jest.mock("../../config-sync/index.ts", () => ({
   enabled: () => true,
   status: jest.fn(),
   detail: jest.fn(),
   reconcile: jest.fn(),
 }));
-const sync = require("../../config-sync");
+const sync = require("../../config-sync/index.ts");
 const {
   flexUserRoleValid,
 } = require("../../utils/middleware/multiUserProtected.ts");
