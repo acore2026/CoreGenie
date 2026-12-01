@@ -1,4 +1,4 @@
-const { PGVector: PGVectorClass } = require("../../../../utils/vectorDbProviders/pgvector");
+const { PGVector: PGVectorClass } = require("../../../../utils/vectorDbProviders/pgvector/index.ts");
 
 const PGVector = new PGVectorClass();
 
@@ -74,5 +74,22 @@ describe("PGVector.sanitizeForJsonb", () => {
     // Results are sanitized copies
     expect(resultObj).toEqual({ a: "bad", nested: { b: "ok" } });
     expect(resultArr).toEqual(["", { c: "bad" }]);
+  });
+});
+
+describe("PGVector document insertion", () => {
+  it("reports a rolled-back insert before creating document mappings", async () => {
+    const failure = new Error("invalid embedding dimension");
+    const query = jest.fn(async (sql) => {
+      if (sql.startsWith("INSERT INTO")) throw failure;
+    });
+    await expect(PGVector.updateOrCreateCollection({
+      connection: {query},
+      namespace: "workspace",
+      submissions: [{id: "test", vector: [1, 0], metadata: {text: "example"}}],
+      dimensions: 2,
+    })).rejects.toBe(failure);
+    expect(query).toHaveBeenLastCalledWith("ROLLBACK");
+    expect(query).not.toHaveBeenCalledWith("COMMIT");
   });
 });

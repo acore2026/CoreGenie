@@ -1,3 +1,9 @@
+const {
+  maximumChunkLength,
+  toChunks,
+  reportEmbeddingProgress,
+} = require("./embeddingChunks.ts");
+const { getEmbeddingEngineSelection } = require("./embeddingEngine.ts");
 /**
  * File Attachment for automatic upload on the chat container page.
  * @typedef Attachment
@@ -88,18 +94,20 @@ function getVectorDbClass(getExactly = null) {
   const vectorSelection = getExactly ?? process.env.VECTOR_DB ?? "lancedb";
   switch (vectorSelection) {
     case "lancedb": {
-      const { LanceDb } = require("../vectorDbProviders/lance");
+      const { LanceDb } = require("../vectorDbProviders/lance/index.ts");
       return new LanceDb();
     }
     case "pgvector": {
-      const { PGVector } = require("../vectorDbProviders/pgvector");
+      const { PGVector } = require("../vectorDbProviders/pgvector/index.ts");
       return new PGVector();
     }
     default: {
       console.error(
         `\x1b[31m[ENV ERROR]\x1b[0m Unsupported VECTOR_DB "${vectorSelection}". Falling back to LanceDB`
       );
-      const { LanceDb: DefaultLanceDb } = require("../vectorDbProviders/lance");
+      const {
+        LanceDb: DefaultLanceDb,
+      } = require("../vectorDbProviders/lance/index.ts");
       return new DefaultLanceDb();
     }
   }
@@ -131,30 +139,6 @@ function getLLMProvider({ provider = null, model = null } = {}) {
       throw new Error(
         `LLM provider "${LLMSelection}" is unavailable. Configure OpenAI or Generic OpenAI.`
       );
-  }
-}
-
-/**
- * Returns the EmbedderProvider by itself to whatever is currently in the system settings.
- * @returns {BaseEmbedderProvider}
- */
-function getEmbeddingEngineSelection() {
-  const { NativeEmbedder } = require("../EmbeddingEngines/native/index.ts");
-  const engineSelection = process.env.EMBEDDING_ENGINE;
-  switch (engineSelection) {
-    case "openai": {
-      const { OpenAiEmbedder } = require("../EmbeddingEngines/openAi/index.ts");
-      return new OpenAiEmbedder();
-    }
-    case "generic-openai": {
-      const {
-        GenericOpenAiEmbedder,
-      } = require("../EmbeddingEngines/genericOpenAi/index.ts");
-      return new GenericOpenAiEmbedder();
-    }
-    case "native":
-    default:
-      return new NativeEmbedder();
   }
 }
 
@@ -194,61 +178,6 @@ function getBaseLLMProviderModel({ provider = null } = {}) {
     default:
       return null;
   }
-}
-
-// Some models have lower restrictions on chars that can be encoded in a single pass
-// and by default we assume it can handle 1,000 chars, but some models use work with smaller
-// chars so here we can override that value when embedding information.
-function maximumChunkLength() {
-  if (
-    !!process.env.EMBEDDING_MODEL_MAX_CHUNK_LENGTH &&
-    !isNaN(process.env.EMBEDDING_MODEL_MAX_CHUNK_LENGTH) &&
-    Number(process.env.EMBEDDING_MODEL_MAX_CHUNK_LENGTH) > 1
-  )
-    return Number(process.env.EMBEDDING_MODEL_MAX_CHUNK_LENGTH);
-
-  return 1_000;
-}
-
-function toChunks(arr, size) {
-  return Array.from({ length: Math.ceil(arr.length / size) }, (_v, i) =>
-    arr.slice(i * size, i * size + size)
-  );
-}
-
-/**
- * Report chunk-level embedding progress from any embedder.
- * Works in both the child worker process (IPC via process.send) and the
- * main server process (direct SSE emit via EmbeddingWorkerManager).
- *
- * Requires `global.__embeddingProgress` to be set by the caller with
- * { workspaceSlug, filename, userId }.
- *
- * @param {number} chunksProcessed
- * @param {number} totalChunks
- */
-function reportEmbeddingProgress(chunksProcessed, totalChunks) {
-  if (!global.__embeddingProgress) return;
-  const ctx = global.__embeddingProgress;
-  const event = {
-    type: "chunk_progress",
-    workspaceSlug: ctx.workspaceSlug,
-    filename: ctx.filename,
-    userId: ctx.userId,
-    chunksProcessed,
-    totalChunks,
-    silent: true,
-  };
-
-  if (typeof process.send === "function") {
-    try {
-      process.send(event);
-    } catch {}
-    return;
-  }
-
-  const { emitProgress } = require("../EmbeddingWorkerManager.ts");
-  emitProgress(ctx.workspaceSlug, event);
 }
 
 function humanFileSize(bytes, si = false, dp = 1) {

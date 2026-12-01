@@ -3,7 +3,7 @@ import {
   toChunks,
   maximumChunkLength,
   reportEmbeddingProgress,
-} from "../../helpers/index.js";
+} from "../../helpers/embeddingChunks.ts";
 import OpenAI from "openai";
 import { embeddingError } from "../response.ts";
 

@@ -2,7 +2,7 @@ import "../utils/boot/environment.ts";
 import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma/index.ts";
 import { errorMessage } from "../utils/errors/message.ts";
-import { PGVector } from "../utils/vectorDbProviders/pgvector/index.js";
+import * as pgConfig from "../utils/vectorDbProviders/pgvector/config.ts";
 import { synchronizeWrites } from "../config-sync/index.js";
 import { currentSettings } from "./systemSettings/currentSettings.ts";
 import { settingsFields } from "./systemSettings/fields.ts";
@@ -249,8 +249,8 @@ export const SystemSettings = {
   vectorDBPreferenceKeys: function () {
     return {
       // PGVector Keys
-      PGVectorConnectionString: !!PGVector.connectionString() || false,
-      PGVectorTableName: PGVector.tableName(),
+      PGVectorConnectionString: !!pgConfig.connectionString(),
+      PGVectorTableName: pgConfig.tableName(),
     };
   },
 

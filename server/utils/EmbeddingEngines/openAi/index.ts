@@ -1,6 +1,9 @@
 import { sdkRequestOptions } from "../../boot/sdkTimeouts.ts";
 import OpenAI from "openai";
-import { toChunks, reportEmbeddingProgress } from "../../helpers/index.js";
+import {
+  toChunks,
+  reportEmbeddingProgress,
+} from "../../helpers/embeddingChunks.ts";
 import { embeddingError } from "../response.ts";
 
 export class OpenAiEmbedder {

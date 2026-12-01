@@ -298,7 +298,7 @@ async function validatePGVectorConnectionString(
   )
     return;
 
-  const { PGVector } = await import("../vectorDbProviders/pgvector/index.js");
+  const { PGVector } = await import("../vectorDbProviders/pgvector/index.ts");
   const { error, success } = await PGVector.validateConnection({
     connectionString: nextValue,
     tableName: null,
@@ -323,7 +323,7 @@ async function validatePGVectorTableName(
   )
     return;
 
-  const { PGVector } = await import("../vectorDbProviders/pgvector/index.js");
+  const { PGVector } = await import("../vectorDbProviders/pgvector/index.ts");
   const { error, success } = await PGVector.validateConnection({
     connectionString: process.env.PGVECTOR_CONNECTION_STRING,
     tableName: nextValue,

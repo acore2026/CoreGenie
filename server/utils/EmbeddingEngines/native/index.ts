@@ -2,7 +2,10 @@ import path from "node:path";
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { FeatureExtractionPipeline } from "@xenova/transformers";
-import { toChunks, reportEmbeddingProgress } from "../../helpers/index.js";
+import {
+  toChunks,
+  reportEmbeddingProgress,
+} from "../../helpers/embeddingChunks.ts";
 import { serverRoot } from "../../paths.mts";
 import { SUPPORTED_NATIVE_EMBEDDING_MODELS } from "./constants.ts";
 
