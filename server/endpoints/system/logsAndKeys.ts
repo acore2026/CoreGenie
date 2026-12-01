@@ -261,7 +261,7 @@ function registerSystemLogsAndKeysEndpoints(app: Record<string, any>) {
         try {
           const {
             validateConnection,
-          } = require("../../services/sqlConnectors");
+          } = require("../../services/sqlConnectors/index.ts");
           const result = await validateConnection(engine, { connectionString });
 
           if (!result.success) {

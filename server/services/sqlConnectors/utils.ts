@@ -1,26 +1,21 @@
 // Credit: https://github.com/sindilevich/connection-string-parser
+interface ConnectionParts {
+  scheme?: string;
+  username?: string;
+  password?: string;
+  endpoint?: string;
+  hosts?: { host: string; port?: number }[];
+  options?: Record<string, string>;
+}
 
-/**
- * @typedef {Object} ConnectionStringParserOptions
- * @property {'mssql' | 'mysql' | 'postgresql' | 'db'} [scheme] - The scheme of the connection string
- */
-
-/**
- * @typedef {Object} ConnectionStringObject
- * @property {string} scheme - The scheme of the connection string eg: mongodb, mssql, mysql, postgresql, etc.
- * @property {string} username - The username of the connection string
- * @property {string} password - The password of the connection string
- * @property {{host: string, port: number}[]} hosts - The hosts of the connection string
- * @property {string} endpoint - The endpoint (database name) of the connection string
- * @property {Object} options - The options of the connection string
- */
-class ConnectionStringParser {
+export class ConnectionStringParser {
+  readonly scheme: string;
   static DEFAULT_SCHEME = "db";
 
   /**
    * @param {ConnectionStringParserOptions} options
    */
-  constructor(options = {}) {
+  constructor(options: { scheme?: string } = {}) {
     this.scheme =
       (options && options.scheme) || ConnectionStringParser.DEFAULT_SCHEME;
   }
@@ -31,7 +26,7 @@ class ConnectionStringParser {
    * scheme://[username[:password]@]host1[:port1][,host2[:port2],...[,hostN[:portN]]][/[endpoint]][?options]
    * @param {Object} connectionStringObject The object that describes connection string parameters
    */
-  format(connectionStringObject) {
+  format(connectionStringObject?: ConnectionParts) {
     if (!connectionStringObject) {
       return this.scheme + "://localhost";
     }
@@ -67,12 +62,10 @@ class ConnectionStringParser {
     ) {
       uri +=
         "?" +
-        Object.keys(connectionStringObject.options)
+        Object.entries(connectionStringObject.options)
           .map(
-            (option) =>
-              encodeURIComponent(option) +
-              "=" +
-              encodeURIComponent(connectionStringObject.options[option])
+            ([option, value]) =>
+              encodeURIComponent(option) + "=" + encodeURIComponent(value)
           )
           .join("&");
     }
@@ -85,7 +78,7 @@ class ConnectionStringParser {
    * @param {string} uri The connection string URI
    * @returns {ConnectionStringObject} The connection string object
    */
-  parse(uri) {
+  parse(uri: string) {
     const connectionStringParser = new RegExp(
       "^\\s*" + // Optional whitespace padding at the beginning of the line
         "([^:]+)://" + // Scheme (Group 1)
@@ -96,10 +89,10 @@ class ConnectionStringParser {
         "\\s*$", // Optional whitespace padding at the end of the line
       "gi"
     );
-    const connectionStringObject = {};
+    const connectionStringObject: ConnectionParts = {};
 
-    if (!uri.includes("://")) {
-      throw new Error(`No scheme found in URI ${uri}`);
+    if (!uri?.includes("://")) {
+      throw new Error("No scheme found in URI");
     }
 
     const tokens = connectionStringParser.exec(uri);
@@ -121,7 +114,7 @@ class ConnectionStringParser {
         : tokens[5];
       connectionStringObject.options = tokens[6]
         ? this._parseOptions(tokens[6])
-        : tokens[6];
+        : undefined;
     }
     return connectionStringObject;
   }
@@ -130,8 +123,8 @@ class ConnectionStringParser {
    * Formats the address portion of a connection string
    * @param {Object} connectionStringObject The object that describes connection string parameters
    */
-  _formatAddress(connectionStringObject) {
-    return connectionStringObject.hosts
+  _formatAddress(connectionStringObject: ConnectionParts) {
+    return (connectionStringObject.hosts ?? [])
       .map(
         (address) =>
           encodeURIComponent(address.host) +
@@ -146,7 +139,7 @@ class ConnectionStringParser {
    * Parses an address
    * @param {string} addresses The address(es) to process
    */
-  _parseAddress(addresses) {
+  _parseAddress(addresses: string) {
     return addresses.split(",").map((address) => {
       const i = address.indexOf(":");
 
@@ -163,8 +156,8 @@ class ConnectionStringParser {
    * Parses options
    * @param {string} options The options to process
    */
-  _parseOptions(options) {
-    const result = {};
+  _parseOptions(options: string) {
+    const result: Record<string, string> = {};
 
     options.split("&").forEach((option) => {
       const i = option.indexOf("=");
@@ -178,5 +171,3 @@ class ConnectionStringParser {
     return result;
   }
 }
-
-module.exports = { ConnectionStringParser };

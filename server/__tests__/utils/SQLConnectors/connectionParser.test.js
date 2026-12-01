@@ -1,5 +1,5 @@
 /* eslint-env jest */
-const { ConnectionStringParser } = require("../../../services/sqlConnectors/utils");
+const { ConnectionStringParser } = require("../../../services/sqlConnectors/utils.ts");
 
 describe("ConnectionStringParser", () => {
   describe("Basic Parsing", () => {
