@@ -24,8 +24,17 @@ function fixture(options = {}) {
   let time = 1000;
   const routes = {};
   const config = {
-    clientId: "client",
-    clientSecret: "private-secret",
+    clients: new Map([
+      [
+        "genie.example.test",
+        { clientId: "client", clientSecret: "private-secret" },
+      ],
+      [
+        "campus.example.test",
+        { clientId: "second", clientSecret: "second-secret" },
+      ],
+    ]),
+    identityClientId: "client",
     environment: "production",
     baseUrl: "https://uniportal.huawei.com",
   };
@@ -211,6 +220,12 @@ describe("IDaaS login", () => {
     expect(new URL(s.res.location).searchParams.get("redirect_uri")).toBe(
       callbackUrl
     );
+    expect(new URL(s.res.location).searchParams.get("client_id")).toBe(
+      "second"
+    );
+    expect(new URL(other.res.location).searchParams.get("client_id")).toBe(
+      "client"
+    );
     expect(s.res.cookieOptions.secure).toBe(false);
     for (const wrong of [
       {},
@@ -221,9 +236,12 @@ describe("IDaaS login", () => {
     }
     expect(f.fetch).not.toHaveBeenCalled();
     expect((await f.callback(s, campus)).location).toBe("/oauth/complete");
-    expect(JSON.parse(f.fetch.mock.calls[0][1].body).redirect_uri).toBe(
-      callbackUrl
-    );
+    expect(JSON.parse(f.fetch.mock.calls[0][1].body)).toMatchObject({
+      client_id: "second",
+      client_secret: "second-secret",
+      redirect_uri: callbackUrl,
+    });
+    expect(JSON.parse(f.fetch.mock.calls[1][1].body).client_id).toBe("second");
     expect(
       (await f.call("POST", "/auth/idaas/session", { headers: f.headers(s) }))
         .statusCode
@@ -257,6 +275,9 @@ describe("IDaaS login", () => {
       ).body.success
     ).toBe(true);
     expect((await f.callback(other)).location).toBe("/oauth/complete");
+    const identityConfigs = f.resolveUser.mock.calls.map(([, cfg]) => cfg);
+    expect(identityConfigs[0].clientId).toBe("client");
+    expect(identityConfigs[1]).toEqual(identityConfigs[0]);
   });
   test("uses forwarded origin headers only from the configured proxy peer", async () => {
     const f = fixture();
@@ -265,30 +286,28 @@ describe("IDaaS login", () => {
     f.config.trustedProxies = trusted;
     const headers = {
       host: "internal:3001",
-      "x-forwarded-host": "external.example.test",
+      "x-forwarded-host": "campus.example.test",
       "x-forwarded-proto": "https",
       "x-forwarded-port": "646",
     };
     const proxy = { headers, socket: { remoteAddress: "::ffff:192.0.2.1" } };
     const s = await f.start(proxy);
-    const uri = "https://external.example.test:646/api/auth/idaas/callback";
+    const uri = "https://campus.example.test:646/api/auth/idaas/callback";
     expect(new URL(s.res.location).searchParams.get("redirect_uri")).toBe(uri);
     expect(s.res.cookieOptions.secure).toBe(true);
     expect((await f.callback(s, proxy)).location).toBe("/oauth/complete");
     expect(JSON.parse(f.fetch.mock.calls[0][1].body).redirect_uri).toBe(uri);
-    const direct = await f.start({
+    const direct = await f.call("GET", "/auth/idaas/start", {
       headers,
       socket: { remoteAddress: "192.0.2.2" },
     });
-    expect(new URL(direct.res.location).searchParams.get("redirect_uri")).toBe(
-      "http://internal:3001/api/auth/idaas/callback"
-    );
-    expect(direct.res.cookieOptions.secure).toBe(false);
+    expect(direct.statusCode).toBe(403);
+    expect(direct.location).toBeUndefined();
     for (const bad of [
       { "x-forwarded-host": "a.test,b.test" },
       { "x-forwarded-proto": "https,http" },
       { "x-forwarded-port": "65536" },
-      { "x-forwarded-host": "external.example.test:80" },
+      { "x-forwarded-host": "campus.example.test:80" },
     ]) {
       const res = await f.call("GET", "/auth/idaas/start", {
         ...proxy,
@@ -297,6 +316,26 @@ describe("IDaaS login", () => {
       expect(res.statusCode).toBe(400);
       expect(res.location).toBeUndefined();
     }
+  });
+  test.each([
+    "genie.example.test.evil.test",
+    "campus.example.test.",
+    "127.0.0.1",
+  ])("rejects unconfigured host %s for all OAuth operations", async (host) => {
+    const f = fixture();
+    for (const [method, action] of [
+      ["GET", "start"],
+      ["GET", "callback"],
+      ["POST", "session"],
+      ["POST", "logout"],
+    ]) {
+      const res = await f.call(method, "/auth/idaas/" + action, {
+        headers: { host },
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.location).toBeUndefined();
+    }
+    expect(f.fetch).not.toHaveBeenCalled();
   });
   test.each([
     undefined,

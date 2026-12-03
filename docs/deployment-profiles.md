@@ -71,13 +71,21 @@ IDAAS_CONFIG_FILE=/absolute/path/idaas.json bash deploy-image.sh install
 
 ```json
 {
+  "hostname": "aicore.tool.huawei.com",
   "clientId": "your-client-id",
   "clientSecret": "your-client-secret",
-  "environment": "production"
+  "environment": "production",
+  "secondaryClient": {
+    "hostname": "aicore-y.tool.huawei.com",
+    "clientId": "your-secondary-client-id",
+    "clientSecret": "your-secondary-client-secret"
+  }
 }
 ```
 
-`environment` 支持 `production` 和 `beta`。CoreGenie 按浏览器访问入口的协议、主机和端口生成回调，路径固定为 `/api/auth/idaas/callback`。应用端允许所有入口域名，旧配置中的 `redirectUri` 字段会被忽略。请在 IDaaS 客户端登记每个实际入口的完整回调地址。
+`environment` 支持 `production` 和 `beta`。CoreGenie 按浏览器访问入口的协议、主机和端口生成回调，路径固定为 `/api/auth/idaas/callback`。只有配置的域名可以登录。每个域名的完整回调地址（包括使用的非默认端口）须登记到对应的 IDaaS 客户端。单入口安装可省略 `secondaryClient`。旧配置缺少 `hostname` 时沿用 `redirectUri` 的主机名，两者都省略时使用 `aicore.tool.huawei.com`。
+
+两套客户端须属于同一 IDaaS 身份环境，并为同一员工返回相同的租户与用户 UUID。两个入口都使用主客户端原有的账号映射，保留同一用户的工作区、角色及停用状态。
 
 若反向代理终止 HTTPS 或改写 Host，在上述 JSON 中设置 `"trustedProxyIps": ["代理的实际 IP"]`，填写直接连接 CoreGenie 的代理 IP 地址。代理须覆盖客户端传入的 `X-Forwarded-Host`、`X-Forwarded-Proto` 和 `X-Forwarded-Port`，传递单一的公开入口地址和协议；非默认端口可包含在主机头中或由端口头传递。直连或仅进行端口转发时无需此配置。
 

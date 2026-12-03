@@ -68,7 +68,6 @@ function oauthPolicy(request: Request, response: Response, next: NextFunction) {
   next();
 }
 
-type Config = NonNullable<ReturnType<typeof getConfig>>;
 interface LoginFlow {
   redirectUri: string;
   state: string;
@@ -141,8 +140,15 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
       res.status(400).json({ error: "无法识别当前登录入口地址。" });
       return null;
     }
+    const { clients, ...shared } = config;
+    const client = clients.get(new URL(origin).hostname);
+    if (!client) {
+      res.status(403).json({ error: "此域名未配置华为账号登录。" });
+      return null;
+    }
     return {
-      ...config,
+      ...shared,
+      ...client,
       origin,
       redirectUri: origin + "/api/auth/idaas/callback",
     };
@@ -206,7 +212,7 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
     }
   });
   async function post(
-    config: Config,
+    config: { baseUrl: string },
     endpoint: string,
     body: Record<string, string>
   ) {
@@ -268,7 +274,12 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
         access_token: token.access_token,
         scope: "base.profile",
       });
-      const user = await resolveUser(profile, config);
+      // Keep the original identity namespace across the two IDaaS clients.
+      const user = await resolveUser(profile, {
+        environment: config.environment,
+        clientId: config.identityClientId,
+        bindings: config.bindings,
+      });
       if (!user) throw Error("INVALID_USER");
       flow.userId = user.id;
       flow.expiresAt = now() + HANDOFF_TTL_MS;

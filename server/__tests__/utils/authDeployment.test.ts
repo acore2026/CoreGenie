@@ -48,25 +48,45 @@ describe("authentication deployment isolation", () => {
     expect(() => getConfig()).toThrow("missing config");
   });
   test.each([
-    {},
-    { redirectUri: "https://legacy.test/api/auth/idaas/callback" },
-  ])("loads credentials without pinning a callback origin", async (legacy) => {
-    vi.resetModules();
-    const { getConfig } = await import("../../utils/idaas/config.ts");
-    process.env.COREGENIE_AUTH_MODE = "idaas";
-    process.env.COREGENIE_IDAAS_CONFIG_FILE = "/test/idaas.json";
-    fs.readFileSync.mockReturnValue(
-      JSON.stringify({
-        clientId: "client",
-        clientSecret: "secret",
-        environment: "beta",
-        trustedProxyIps: ["192.0.2.1"],
-        ...legacy,
-      })
-    );
-    const config = getConfig();
-    expect(config.baseUrl).toBe("https://uniportal-beta.huawei.com");
-    expect(config.trustedProxies.check("192.0.2.1")).toBe(true);
-    expect(config).not.toHaveProperty("redirectUri");
-  });
+    [{}, "aicore.tool.huawei.com"],
+    [
+      { redirectUri: "https://legacy.test/api/auth/idaas/callback" },
+      "legacy.test",
+    ],
+    [{ hostname: "Primary.Test" }, "primary.test"],
+  ])(
+    "loads host-specific clients and preserves the primary identity namespace",
+    async (legacy, primaryHost) => {
+      vi.resetModules();
+      const { getConfig } = await import("../../utils/idaas/config.ts");
+      process.env.COREGENIE_AUTH_MODE = "idaas";
+      process.env.COREGENIE_IDAAS_CONFIG_FILE = "/test/idaas.json";
+      fs.readFileSync.mockReturnValue(
+        JSON.stringify({
+          clientId: "client",
+          clientSecret: "secret",
+          environment: "beta",
+          trustedProxyIps: ["192.0.2.1"],
+          secondaryClient: {
+            hostname: "secondary.test",
+            clientId: "second",
+            clientSecret: "second-secret",
+          },
+          ...legacy,
+        })
+      );
+      const config = getConfig();
+      expect(config.baseUrl).toBe("https://uniportal-beta.huawei.com");
+      expect(config.trustedProxies.check("192.0.2.1")).toBe(true);
+      expect(config.identityClientId).toBe("client");
+      expect(Array.from(config.clients.keys())).toEqual([
+        primaryHost,
+        "secondary.test",
+      ]);
+      expect(config.clients.get("secondary.test")).toEqual({
+        clientId: "second",
+        clientSecret: "second-secret",
+      });
+    }
+  );
 });
