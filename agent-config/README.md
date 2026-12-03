@@ -1,7 +1,7 @@
 # Shared Agent configuration
 
-This directory contains the shared production Prompt, 10 Agent definitions and
-9 Skill packages. It can be edited by Codex and synchronized
+This directory contains the shared production Prompt, 11 Agent definitions and
+10 Skill packages. It can be edited by Codex and synchronized
 with the web admin editors when repository sync is enabled.
 
 This is the only maintained source of shared Prompt, Agent and Skill definitions
@@ -49,6 +49,7 @@ the mode and relevant references; deterministic document operations live in scri
 | `3gpp-proposal-evolution` | Two-meeting relations, new content and delegated per-chain analysis against user-supplied viewpoints | `3gpp-review`; hidden proposal analysis Agent |
 | `3gpp-doc2md` | Batch conversion selection, checkpoints and failed-item retries | `3gpp-review` converter |
 | `3gpp-review-direct` | Continuous execution experiment | `3gpp-review` helper; ReAct runtime |
+| `tool-app-builder` | Build and test a Tool App in a workspace, open its preview and publish on request | Authoring spec, Python package runner, preview and publish tools |
 | `3gpp-split-docx` | Preserve body blocks and DOCX relationships while splitting | Own packaged splitter |
 | `3gpp-proposal-ppt` | Source-linked proposal cards, editable PPTX, rendered-page review | `3gpp-review` source indexes; Python PPTX and LibreOffice sandbox dependencies |
 

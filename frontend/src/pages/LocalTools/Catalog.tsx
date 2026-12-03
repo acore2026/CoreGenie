@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import Sidebar, { SidebarMobileHeader } from "@/components/Sidebar";
 import LanguageToggle from "@/components/LanguageToggle";
 import paths from "@/utils/paths";
+import Market from "./market/Market";
 import PlannedToolSketch from "./PlannedToolSketch";
 import ToolLogo, { type LocalToolId } from "./ToolLogo";
 
@@ -103,6 +104,7 @@ export default function ToolCatalog() {
               ))}
             </ul>
           </section>
+          <Market />
           <section
             className="mt-8 border-t border-theme-sidebar-border pt-6"
             aria-labelledby="planned-tools-title"

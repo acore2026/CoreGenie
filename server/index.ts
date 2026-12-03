@@ -21,6 +21,13 @@ async function startServer() {
   const { startAgentFeedbackSync } =
     await import("./agent-system/feedbackSync.ts");
   const { agentRunSupervisor } = await import("./agent-system/supervisor.ts");
+  const { sweepMarket } = await import("./services/toolApps/index.ts");
+  const collectTools = () =>
+    void sweepMarket().catch((error) =>
+      console.warn("Tool build cleanup:", error)
+    );
+  collectTools();
+  setInterval(collectTools, 6 * 60 * 60 * 1000).unref();
   startConfigSync();
   startAgentFeedbackSync();
   void agentRunSupervisor

@@ -55,6 +55,26 @@ describe("governed tool execution policy", () => {
     );
   });
 
+  it("retries a resource read once the required Skill is activated", async () => {
+    const ctx = context();
+    const read = toLangChainTool(
+      defineTool({
+        id: "skill.read_resource",
+        description: "Read an activated Skill resource",
+        schema: z.object({ name: z.string() }),
+        action: false,
+        execute: ({ name }, ctx) => ctx.activatedSkill(name)
+          ? "read spec"
+          : { ok: false, code: "SKILL_NOT_ACTIVATED", summary: "activate first", retryable: false },
+      }),
+      ctx
+    );
+    const invoke = (id: string) => read.func({ name: "demo" }, undefined, { toolCall: { id } });
+    expect(JSON.parse(await invoke("before")).code).toBe("SKILL_NOT_ACTIVATED");
+    vi.spyOn(ctx, "activatedSkill").mockReturnValue({ name: "demo", revision: "v1" });
+    expect(JSON.parse(await invoke("after")).ok).toBe(true);
+  });
+
   it("reuses a successful read and stops after repeated calls add no new result", async () => {
     const emit = vi.fn().mockResolvedValue(undefined);
     const execute = vi.fn().mockResolvedValue("usable result");

@@ -10,9 +10,11 @@ from .config import (
     DEFAULT_RUNNER_MEMORY,
     MAX_QUEUE_TIMEOUT_SECONDS,
     BrokerConfig,
+    MAX_OUTPUT_BYTES,
+    MAX_TOOL_JSON_BYTES,
     NetworkMode,
 )
-from .docker_runner import build_docker_command, kill_container, run_container
+from .docker_runner import build_docker_command, tool_app_command, kill_container, run_container
 from .mounts import SkillMount, ensure_workspace_dir, resolve_skill_mount
 from .protocol import (
     BrokerError,
@@ -114,11 +116,15 @@ class SandboxBroker:
             )
 
         try:
-            workspace_path = self.workspace_path(request["workspace_id"])
-            command, container_name = self.docker_command(request, workspace_path)
+            if request["build_path"]:
+                command, container_name = tool_app_command(self.config, request["build_path"])
+            else:
+                workspace_path = self.workspace_path(request["workspace_id"])
+                command, container_name = self.docker_command(request, workspace_path)
             return run_container(
                 command,
                 code=request["code"],
+                output_limit=MAX_TOOL_JSON_BYTES if request["build_path"] else MAX_OUTPUT_BYTES,
                 timeout_seconds=request["timeout_seconds"],
                 docker_binary=self.docker_binary,
                 container_name=container_name,

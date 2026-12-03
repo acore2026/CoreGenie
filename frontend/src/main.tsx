@@ -59,6 +59,13 @@ const router = createBrowserRouter([
         },
       },
       {
+        path: "/tools/apps/:id",
+        lazy: async () => {
+          const { default: ToolApp } = await import("@/pages/LocalTools/market/ToolApp");
+          return { element: <PrivateRoute Component={ToolApp} /> };
+        },
+      },
+      {
         path: "/tools/protocol-finder",
         lazy: async () => {
           const { default: ProtocolFinder } =

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import re
 import uuid
 from typing import Literal, TypedDict, cast
 
@@ -11,13 +12,14 @@ from .config import (
     DEFAULT_TIMEOUT_SECONDS,
     INVOCATION_ID_PATTERN,
     MAX_CODE_BYTES,
+    MAX_TOOL_JSON_BYTES,
     MAX_QUEUE_TIMEOUT_SECONDS,
     MAX_TIMEOUT_SECONDS,
     SKILL_NAME_PATTERN,
     SKILL_REVISION_PATTERN,
 )
 
-Language = Literal["bash", "python"]
+Language = Literal["bash", "python", "tool-app"]
 SkillScope = Literal["global", "workspace", "personal"]
 
 
@@ -34,6 +36,7 @@ class SkillRequest(_OptionalSkillFields):
 
 class ExecutionRequest(TypedDict):
     language: Language
+    build_path: str | None
     code: str
     workspace_id: int
     invocation_id: str
@@ -118,14 +121,16 @@ def _validate_language(value: object) -> Language:
         return "bash"
     if value == "python":
         return "python"
-    raise BrokerError("language must be bash or python")
+    if value == "tool-app":
+        return "tool-app"
+    raise BrokerError("unsupported language (expected bash or python or tool-app)")
 
 
-def _validate_code(value: object) -> str:
+def _validate_code(value: object, limit: int) -> str:
     if not isinstance(value, str) or not value.strip():
         raise BrokerError("code must be a non-empty string")
-    if len(value.encode("utf-8")) > MAX_CODE_BYTES:
-        raise BrokerError(f"code exceeds the {MAX_CODE_BYTES}-byte limit")
+    if len(value.encode("utf-8")) > limit:
+        raise BrokerError(f"code exceeds the {limit}-byte limit")
     return value
 
 
@@ -185,7 +190,7 @@ def validate_request(payload: object, expected_token: str) -> ExecutionRequest:
     raw = cast(dict[str, object], payload)
     _validate_token(raw.get("token"), expected_token)
     language = _validate_language(raw.get("language"))
-    code = _validate_code(raw.get("code"))
+    code = _validate_code(raw.get("code"), MAX_TOOL_JSON_BYTES if language == "tool-app" else MAX_CODE_BYTES)
     workspace_id = parse_positive_int(raw.get("workspaceId"), "workspaceId")
     invocation_id = _validate_invocation_id(raw.get("invocationId"), workspace_id)
 
@@ -205,7 +210,17 @@ def validate_request(payload: object, expected_token: str) -> ExecutionRequest:
     )
     skill = _validate_skill(raw.get("skill"))
 
+    build_path = None
+    if language == "tool-app":
+        tool_id, digest = raw.get("toolId"), raw.get("build")
+        if not isinstance(tool_id, str) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", tool_id):
+            raise BrokerError("invalid tool ID")
+        if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+            raise BrokerError("invalid build digest")
+        build_path = f".tool-market/{tool_id}/{digest}"
+
     return {
+        "build_path": build_path,
         "language": language,
         "code": code,
         "workspace_id": workspace_id,

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import cast
 
 from .broker import SandboxBroker
-from .config import MAX_REQUEST_BYTES
+from .config import MAX_REQUEST_BYTES, MAX_TOOL_WIRE_BYTES
 from .protocol import BrokerError, BrokerResponse
 
 
@@ -18,8 +18,8 @@ class RequestHandler(socketserver.StreamRequestHandler):
     """Line-delimited JSON handler over the broker Unix socket."""
 
     def handle(self) -> None:
-        raw = self.rfile.readline(MAX_REQUEST_BYTES + 1)
-        if len(raw) > MAX_REQUEST_BYTES:
+        raw = self.rfile.readline(MAX_TOOL_WIRE_BYTES + 1)
+        if len(raw) > MAX_TOOL_WIRE_BYTES:
             self.respond({"ok": False, "error": "request is too large"})
             return
 
@@ -27,6 +27,8 @@ class RequestHandler(socketserver.StreamRequestHandler):
         result: BrokerResponse
         try:
             payload: object = json.loads(raw.decode("utf-8"))
+            if len(raw) > MAX_REQUEST_BYTES and not (isinstance(payload, dict) and payload.get("language") == "tool-app"):
+                raise BrokerError("request is too large")
             result = broker_server.broker.execute(payload)
         except (json.JSONDecodeError, UnicodeDecodeError):
             result = {"ok": False, "error": "request must contain valid JSON"}

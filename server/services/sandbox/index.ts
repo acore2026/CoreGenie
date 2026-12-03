@@ -17,6 +17,8 @@ export interface SandboxResult {
 }
 interface SandboxRequest {
   language: string;
+  toolId?: string;
+  build?: string;
   code: string;
   workspaceId: number;
   invocationId?: string;
@@ -63,12 +65,16 @@ class SandboxClient {
     invocationId,
     timeoutSeconds,
     skill = null,
+    toolId,
+    build,
   }: SandboxRequest): Promise<SandboxResult> {
     const token = (await fsp.readFile(this.tokenPath(), "utf8")).trim();
     if (!token) throw new Error("Sandbox broker token is empty");
 
     const payload = JSON.stringify({
       token,
+      toolId,
+      build,
       language,
       code,
       workspaceId,
@@ -87,7 +93,9 @@ class SandboxClient {
 
     return new Promise<SandboxResult>((resolve, reject) => {
       const socket = net.createConnection({ path: this.socketPath() });
-      let response = "";
+      const chunks: string[] = [];
+      const limit =
+        language === "tool-app" ? 24 * 1024 * 1024 : MAX_RESPONSE_BYTES;
       let settled = false;
       const clientTimeoutMs = ((Number(timeoutSeconds) || 900) + 150) * 1_000;
 
@@ -104,8 +112,7 @@ class SandboxClient {
       let bytes = 0;
       socket.on("data", (chunk: string) => {
         bytes += Buffer.byteLength(chunk);
-        response += chunk;
-        if (bytes > MAX_RESPONSE_BYTES) {
+        if (bytes > limit) {
           finish(
             reject,
             new Error("Sandbox broker response exceeded its limit")
@@ -113,10 +120,11 @@ class SandboxClient {
           return;
         }
 
-        const newline = response.indexOf("\n");
+        const newline = chunk.indexOf("\n");
+        chunks.push(newline === -1 ? chunk : chunk.slice(0, newline));
         if (newline === -1) return;
         try {
-          const result = JSON.parse(response.slice(0, newline));
+          const result = JSON.parse(chunks.join(""));
           if (!result?.ok) {
             const error = new Error(
               result?.error || "Sandbox execution failed"

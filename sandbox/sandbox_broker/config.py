@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Literal
 
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
+MAX_TOOL_JSON_BYTES = 18 * 1024 * 1024
+MAX_TOOL_WIRE_BYTES = 24 * 1024 * 1024
 MAX_CODE_BYTES = 256 * 1024
 MAX_OUTPUT_BYTES = 1024 * 1024
 

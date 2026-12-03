@@ -195,7 +195,14 @@ export async function executeRegisteredTool(
       : undefined,
   };
   const callId = runnableConfig?.toolCall?.id || uuidv4();
-  const opKey = operationKey(descriptor, args);
+  // Reading a Skill before activation and reading its mounted revision are
+  // different operations, including when the former failed before a pause.
+  const opKey = operationKey(
+    descriptor,
+    descriptor.id === "skill.read_resource" && typeof args.name === "string"
+      ? { args, revision: context.activatedSkill(args.name)?.revision ?? null }
+      : args
+  );
   const existing = await AgentToolExecution.get(context.run.id, callId);
   if (existing?.status === "completed")
     return typeof existing.result === "string"

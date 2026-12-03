@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from sandbox_broker import OutputBudget, validate_request
-from sandbox_broker.docker_runner import kill_container
+from sandbox_broker.docker_runner import kill_container, tool_app_command
 from tests.helpers import TEST_TOKEN, make_broker, make_payload
 
 
@@ -22,6 +22,23 @@ class DockerRunnerTests(unittest.TestCase):
         self.assertEqual(budget.take(b"defg"), b"de")
         self.assertTrue(budget.truncated)
         self.assertEqual(budget.take(b"h"), b"")
+
+    def test_market_run_mounts_one_prebuilt_directory_and_no_workspace(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            broker = make_broker(root, proxy_url="http://example.invalid")
+            request = validate_request(make_payload(language="tool-app", extra={
+                "toolId": "04132962-2b30-47a4-bc94-66734cd37a19", "build": "a" * 64
+            }), TEST_TOKEN)
+            directory = request["build_path"]
+            assert directory is not None
+            (root / directory).mkdir(parents=True)
+            command, _ = tool_app_command(broker.config, directory)
+            self.assertEqual(command.count("--mount"), 1)
+            self.assertIn(f"type=bind,src={root / directory},dst=/tool,readonly", command)
+            self.assertEqual(command[command.index("--network") + 1], "none")
+            self.assertNotIn("/workspace", " ".join(command))
+            self.assertNotIn("example.invalid", " ".join(command))
 
     def test_runner_uses_configured_network_and_proxy(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

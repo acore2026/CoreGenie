@@ -1,3 +1,4 @@
+import { parseJsonObject } from "../utils/http/jsonObject.ts";
 import type { agent_tool_executions } from "@prisma/client";
 import prisma from "../utils/prisma/index.ts";
 import { randomUUID as uuidv4 } from "node:crypto";
@@ -157,6 +158,25 @@ const AgentToolExecution = {
       orderBy: { createdAt: "asc" },
     });
     return rows.map(normalizeExecution);
+  },
+
+  activatedSkillNames: async function (runId: string) {
+    // The activation result can be truncated. Its persisted arguments still
+    // identify the Skill, and only a successful call may restore it.
+    const rows = await prisma.agent_tool_executions.findMany({
+      where: {
+        run_id: runId,
+        task_id: null,
+        tool_id: "skill.activate",
+        status: "completed",
+      },
+      select: { arguments: true },
+      distinct: ["arguments"],
+    });
+    return rows.flatMap((row) => {
+      const args = parseJsonObject(row.arguments);
+      return typeof args.name === "string" ? [args.name] : [];
+    });
   },
 
   completedToolIds: async function (runId: string) {

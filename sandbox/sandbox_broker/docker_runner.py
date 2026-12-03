@@ -198,6 +198,23 @@ def build_docker_command(
     return command, container_name
 
 
+def tool_app_command(config: BrokerConfig, build_path: str) -> tuple[list[str], str]:
+    directory = config.workspace_root / build_path
+    if directory.resolve() != directory or not directory.is_dir():
+        raise BrokerError("tool build unavailable")
+    name = f"anythingllm-tool-{secrets.token_hex(12)}"
+    return [
+        config.docker_binary, "run", "--rm", "--interactive", "--name", name,
+        "--network", "none", "--read-only", "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges:true", "--user", f"{config.workspace_uid}:{config.workspace_gid}",
+        "--pids-limit", RUNNER_PIDS_LIMIT, "--memory", config.runner_memory,
+        "--memory-swap", config.runner_memory, "--cpus", RUNNER_CPUS,
+        "--ulimit", RUNNER_FSIZE_ULIMIT, "--tmpfs", f"/tmp:rw,nosuid,nodev,size={RUNNER_TMPFS_SIZE}",
+        "--mount", f"type=bind,src={config.docker_workspace_root / build_path},dst=/tool,readonly",
+        "--workdir", "/tmp", config.image, "python3", "-I", "-B", "/tool/runner.py",
+    ], name
+
+
 def kill_container(docker_binary: str, container_name: str) -> None:
     """Force-remove a runner container, tolerating CLI errors or timeouts."""
     try:
@@ -237,6 +254,7 @@ def run_container(
     timeout_seconds: int,
     docker_binary: str,
     container_name: str,
+    output_limit: int = MAX_OUTPUT_BYTES,
 ) -> ExecutionSuccess:
     """Execute a prepared Docker command with bounded I/O and hard timeout."""
     try:
@@ -259,7 +277,7 @@ def run_container(
 
     stdout = bytearray()
     stderr = bytearray()
-    budget = OutputBudget(MAX_OUTPUT_BYTES)
+    budget = OutputBudget(output_limit)
     workers: list[threading.Thread] = []
     input_errors: list[OSError] = []
     completed = False

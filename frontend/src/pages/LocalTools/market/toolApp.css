@@ -1,0 +1,10 @@
+/* Keep the iframe's layout viewport aligned with pointer coordinates. */
+body:has(.tool-app-host) {
+  zoom: 1;
+  width: 100%;
+  min-height: 100dvh;
+}
+#root:has(.tool-app-host),
+.tool-app-host {
+  height: 100dvh !important;
+}

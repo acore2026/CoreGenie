@@ -58,10 +58,10 @@ describe("single-source repository seeds", () => {
   });
 
   it("seeds exactly the canonical prompts, settings, bindings and complete packages", async () => {
-    expect(SEED_SETTING).toBe("agent_config_seed_v20");
+    expect(SEED_SETTING).toBe("agent_config_seed_v22");
     await seedRepositoryConfig();
-    expect(await mockPrisma.predefined_agents.count()).toBe(10);
-    expect(await mockPrisma.predefined_agent_skills.count()).toBe(9);
+    expect(await mockPrisma.predefined_agents.count()).toBe(11);
+    expect(await mockPrisma.predefined_agent_skills.count()).toBe(10);
     const disk = await new ConfigFiles(CONFIG_ROOT).list();
     expect(disk["agents/3gpp-general"].value.runtimeConfig.visionModel).toBe(
       "qwen3.7-plus"
@@ -75,6 +75,17 @@ describe("single-source repository seeds", () => {
       expect(disk[key].error).toBeUndefined();
       expect(hash(database[key].value)).toBe(hash(disk[key].value));
     }
+    const builder = await mockPrisma.predefined_agents.findFirstOrThrow({
+      where: { name: "工具应用构建助手" },
+    });
+    const builderSkill = await mockPrisma.predefined_agent_skills.findFirstOrThrow({
+      where: { name: "tool-app-builder" },
+    });
+    expect(builder).toMatchObject({ enabled: true, showInRoster: true, runtimeKey: "default-react" });
+    expect(JSON.parse(builder.skillIds)).toEqual([builderSkill.id]);
+    expect(JSON.parse(builder.tools)).toEqual(expect.arrayContaining([
+      "bash", "filesystem.write", "skill.activate", "skill.read_resource", "tool_app.preview", "tool_app.publish",
+    ]));
     const defaultAssistant = await mockPrisma.predefined_agents.findFirst({
       where: { name: "通用助手" },
     });
@@ -151,8 +162,8 @@ describe("single-source repository seeds", () => {
     ])
       await mockPrisma.system_settings.create({ data });
     await seedRepositoryConfig();
-    expect(await mockPrisma.predefined_agents.count()).toBe(10);
-    expect(await mockPrisma.predefined_agent_skills.count()).toBe(9);
+    expect(await mockPrisma.predefined_agents.count()).toBe(11);
+    expect(await mockPrisma.predefined_agent_skills.count()).toBe(10);
     expect(
       (
         await mockPrisma.predefined_agent_skills.findUnique({
@@ -212,7 +223,7 @@ describe("single-source repository seeds", () => {
         })
       ).systemPrompt
     ).toBe("Web edit");
-    expect(await mockPrisma.agent_skill_revisions.count()).toBe(9);
+    expect(await mockPrisma.agent_skill_revisions.count()).toBe(10);
   });
 
   it("reads cache-bearing historical revisions without changing pinned identities or accepting tampering", async () => {
@@ -294,6 +305,7 @@ describe("single-source repository seeds", () => {
     "agent_config_seed_v1",
     "agent_config_seed_v2",
     "agent_config_seed_v14",
+    "agent_config_seed_v20",
   ])(
     "upgrades %s and binds every shared Skill dependency",
     async (previousVersion) => {

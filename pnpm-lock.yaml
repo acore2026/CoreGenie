@@ -644,6 +644,9 @@ importers:
       dotenv:
         specifier: ^16.0.3
         version: 16.6.1
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       exceljs:
         specifier: 4.4.0
         version: 4.4.0
@@ -725,6 +728,15 @@ importers:
       prisma:
         specifier: 5.3.1
         version: 5.3.1
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: 18.3.1
+        version: 18.3.1(react@18.3.1)
+      sharp:
+        specifier: 0.33.5
+        version: 0.33.5
       slugify:
         specifier: ^1.6.6
         version: 1.6.9

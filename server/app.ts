@@ -5,6 +5,7 @@ import { announcementEndpoints } from "./endpoints/announcements.ts";
 import { threeGppCatalogEndpoints } from "./endpoints/threeGppCatalog.ts";
 import { personalSkillEndpoints } from "./endpoints/personalSkills.ts";
 import { configSyncEndpoints } from "./endpoints/configSync.ts";
+import { toolAppEndpoints } from "./endpoints/toolApps.ts";
 import express from "express";
 import bodyParser from "body-parser";
 import cors from "cors";
@@ -106,6 +107,7 @@ export function createApp() {
   personalSkillEndpoints(apiRouter);
   agentFeedbackEndpoints(apiRouter);
   configSyncEndpoints(apiRouter);
+  toolAppEndpoints(apiRouter);
 
   if (process.env.NODE_ENV !== "development") {
     const IndexPage = new MetaGenerator();

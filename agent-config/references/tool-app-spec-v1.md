@@ -1,0 +1,1 @@
+../skills/tool-app-builder/references/tool-app-spec-v1.md

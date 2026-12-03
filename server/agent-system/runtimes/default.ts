@@ -4,6 +4,8 @@ import {
   type RuntimeResult,
 } from "./types.ts";
 import { record } from "../message.ts";
+import { AgentToolExecution } from "../../models/agentToolExecution.ts";
+import { resolveAvailableSkill } from "../../agent-skills/registry.ts";
 import { Command } from "@langchain/langgraph";
 import { buildAgentGraph } from "../graph.ts";
 import { finalText, userContent } from "../message.ts";
@@ -12,7 +14,9 @@ import { withRetrieverTrace } from "../observability.ts";
 import { consumeGraphStream } from "./stream.ts";
 import {
   activatedSkillsPrompt,
+  activatedSkillSnapshot,
   restoreActivatedSkills,
+  mergeActivatedSkills,
 } from "../activatedSkills.ts";
 import { recursionLimitFor } from "../executionLimits.ts";
 
@@ -46,7 +50,28 @@ async function executeSegment({
     skillScope,
     user?.id ?? run?.user_id
   );
-  const inheritedSkillContext = activatedSkillsPrompt(inheritedSkills);
+  // LangGraph resumes messages and tool calls, but the tool context is rebuilt.
+  // Rehydrate this run's own activations before a replay can reuse tool results.
+  const resumedSkills = [];
+  if (run.configuration?.resume || run.configuration?.recover) {
+    for (const name of await AgentToolExecution.activatedSkillNames(run.id)) {
+      const skill = await resolveAvailableSkill(
+        agent,
+        workspace,
+        name,
+        user?.id ?? run.user_id
+      );
+      if (!skill)
+        throw new Error(
+          `已激活的 Skill ${name} 当前不可用，无法恢复此次运行。`
+        );
+      skillScope.set(name, skill);
+      resumedSkills.push(activatedSkillSnapshot(skill));
+    }
+  }
+  const inheritedSkillContext = activatedSkillsPrompt(
+    mergeActivatedSkills(inheritedSkills, resumedSkills)
+  );
   let sources: unknown[] = [];
   let retrievedContext: string[] = [];
   if (["query", "chat"].includes(run.mode)) {

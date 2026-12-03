@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <title>提案检索</title>
+  <rect x="1" y="1" width="46" height="46" rx="11" fill="#ECFEFF"/>
+  <path d="M11 8h15l6 6v20H11z" fill="#FFFFFF" stroke="#155E75" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M25 8v8h7M16 20h8M16 25h5" stroke="#155E75" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="30" cy="29" r="6.5" fill="#CFFAFE" stroke="#0E7490" stroke-width="3"/>
+  <path d="m35 34 5.5 5.5" stroke="#0E7490" stroke-width="3.4" stroke-linecap="round"/>
+</svg>
