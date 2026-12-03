@@ -28,7 +28,7 @@ CoreGenie 同一套代码支持两种部署形态：
 
 | 维度 | 本地认证（`local`，默认） | 华为 IDaaS OAuth（`idaas`） |
 | --- | --- | --- |
-| 密钥配置 | 不读取 `COREGENIE_IDAAS_CONFIG_FILE` | 宿主机只读挂载安装专属 JSON 密钥文件（`clientId`、`clientSecret`、`environment`、`redirectUri`） |
+| 密钥配置 | 不读取 `COREGENIE_IDAAS_CONFIG_FILE` | 宿主机只读挂载安装专属 JSON 密钥文件（`clientId`、`clientSecret`、`environment`），回调地址随访问入口生成 |
 | 路由策略（[idaas.js](../../../server/endpoints/idaas.js)） | 放行本地登录、注册、找回密码、邀请链接与原有 SSO | `oauthPolicy` 中间件在 API 入口直接以 **403** 拦截本地登录、注册、改密、找回密码与邀请注册接口 |
 | 会话与用户表 | 使用 `users` 表签发 JWT | 新增可空字段与 `oauth_sessions` 表，不破坏原有本地用户与内容数据 |
 

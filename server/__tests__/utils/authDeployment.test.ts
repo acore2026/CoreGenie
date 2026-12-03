@@ -47,4 +47,26 @@ describe("authentication deployment isolation", () => {
     expect(oauthOnly()).toBe(true);
     expect(() => getConfig()).toThrow("missing config");
   });
+  test.each([
+    {},
+    { redirectUri: "https://legacy.test/api/auth/idaas/callback" },
+  ])("loads credentials without pinning a callback origin", async (legacy) => {
+    vi.resetModules();
+    const { getConfig } = await import("../../utils/idaas/config.ts");
+    process.env.COREGENIE_AUTH_MODE = "idaas";
+    process.env.COREGENIE_IDAAS_CONFIG_FILE = "/test/idaas.json";
+    fs.readFileSync.mockReturnValue(
+      JSON.stringify({
+        clientId: "client",
+        clientSecret: "secret",
+        environment: "beta",
+        trustedProxyIps: ["192.0.2.1"],
+        ...legacy,
+      })
+    );
+    const config = getConfig();
+    expect(config.baseUrl).toBe("https://uniportal-beta.huawei.com");
+    expect(config.trustedProxies.check("192.0.2.1")).toBe(true);
+    expect(config).not.toHaveProperty("redirectUri");
+  });
 });

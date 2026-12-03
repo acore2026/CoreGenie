@@ -1,10 +1,11 @@
 import fs from "node:fs";
+import { BlockList, isIP } from "node:net";
+
 interface Config {
-  redirectUri: string;
   environment: "production" | "beta";
   clientId: string;
   clientSecret: string;
-  origin: string;
+  trustedProxies?: BlockList;
   baseUrl: string;
   pkce?: boolean;
   bindings?: { tenantId: string; employeeNumber: string; username: string }[];
@@ -21,22 +22,27 @@ function getConfig() {
   const file = process.env.COREGENIE_IDAAS_CONFIG_FILE;
   if (!file) throw new Error("Missing IDaaS configuration file");
   const config = JSON.parse(fs.readFileSync(file, "utf8"));
-  const callback = new URL(config.redirectUri);
   if (
-    !["http:", "https:"].includes(callback.protocol) ||
-    callback.username ||
-    callback.password ||
-    callback.search ||
-    callback.hash ||
-    callback.pathname !== "/api/auth/idaas/callback" ||
     !config.clientId ||
     !config.clientSecret ||
     !["production", "beta"].includes(config.environment)
   )
     throw new Error("Invalid IDaaS configuration");
+  const proxyIps: unknown = config.trustedProxyIps ?? [];
+  if (!Array.isArray(proxyIps)) throw new Error("Invalid IDaaS proxy list");
+  const trustedProxies = new BlockList();
+  for (const ip of proxyIps) {
+    const family = typeof ip === "string" ? isIP(ip) : 0;
+    if (!family) throw new Error("Invalid IDaaS proxy address");
+    trustedProxies.addAddress(ip, family === 6 ? "ipv6" : "ipv4");
+  }
   cached = {
-    ...config,
-    origin: callback.origin,
+    environment: config.environment,
+    clientId: config.clientId,
+    clientSecret: config.clientSecret,
+    pkce: config.pkce,
+    bindings: config.bindings,
+    trustedProxies,
     baseUrl:
       config.environment === "production"
         ? "https://uniportal.huawei.com"

@@ -6,6 +6,7 @@ import { errorMessage } from "../utils/errors/message.ts";
 import type { Router, Request, Response, NextFunction } from "express";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { oauthOnly, getConfig } from "../utils/idaas/config.ts";
+import { requestOrigin } from "../utils/idaas/requestOrigin.ts";
 import { resolveOAuthUser } from "../models/oauthUser.ts";
 import { makeJWT, decodeJWT } from "../utils/http/index.ts";
 import { User } from "../models/user.ts";
@@ -69,6 +70,7 @@ function oauthPolicy(request: Request, response: Response, next: NextFunction) {
 
 type Config = NonNullable<ReturnType<typeof getConfig>>;
 interface LoginFlow {
+  redirectUri: string;
   state: string;
   returnTo: string;
   expiresAt: number;
@@ -96,10 +98,10 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
   const now = dependencies.now || Date.now;
   const flows = new Map<string, LoginFlow>();
   const limits = new Map<string, { count: number; expiresAt: number }>();
-  const cookieOptions = (config: Config): CookieOptions => ({
+  const cookieOptions = (origin: string): CookieOptions => ({
     httpOnly: true,
     sameSite: "lax",
-    secure: config.origin.startsWith("https:"),
+    secure: origin.startsWith("https:"),
     path: "/api/auth/idaas",
   });
   function cleanup() {
@@ -119,23 +121,34 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
     const cookie = browserKey(req);
     return cookie ? flows.get(digest(cookie).toString("hex")) : null;
   }
-  function guard(_req: Request, res: Response) {
+  function guard(req: Request, res: Response) {
     res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     cleanup();
     if (!enabled()) {
       res.sendStatus(404);
       return null;
     }
+    let config;
     try {
-      return configFor();
+      config = configFor();
+      if (!config) throw Error("Missing IDaaS configuration");
     } catch {
       res.status(503).json({ error: "统一登录暂时不可用，请联系管理员。" });
       return null;
     }
+    const origin = requestOrigin(req, config.trustedProxies);
+    if (!origin) {
+      res.status(400).json({ error: "无法识别当前登录入口地址。" });
+      return null;
+    }
+    return {
+      ...config,
+      origin,
+      redirectUri: origin + "/api/auth/idaas/callback",
+    };
   }
-  const localRequest = (req: Request, config: Config) =>
-    req.headers.origin === config.origin &&
-    req.headers["x-coregenie-oauth"] === "1";
+  const localRequest = (req: Request, origin: string) =>
+    req.headers.origin === origin && req.headers["x-coregenie-oauth"] === "1";
   app.get("/auth/config", (_req: Request, res: Response) =>
     res
       .set("Cache-Control", "no-store")
@@ -158,6 +171,7 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
       if (old) flows.delete(digest(old).toString("hex"));
       const flow: LoginFlow = {
         state,
+        redirectUri: config.redirectUri,
         returnTo: safeReturnTo(req.query.returnTo),
         expiresAt: now() + LOGIN_TTL_MS,
         used: false,
@@ -167,14 +181,14 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
         flow.verifier = randomBytes(32).toString("base64url");
       flows.set(digest(browser).toString("hex"), flow);
       res.cookie(COOKIE, browser, {
-        ...cookieOptions(config),
+        ...cookieOptions(config.origin),
         maxAge: LOGIN_TTL_MS,
       });
       const url = new URL(config.baseUrl + "/saaslogin1/oauth2/authorize");
       url.search = new URLSearchParams({
         client_id: config.clientId,
         response_type: "code",
-        redirect_uri: config.redirectUri,
+        redirect_uri: flow.redirectUri,
         scope: "base.profile",
         display: "page",
         state,
@@ -223,6 +237,8 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
     if (!config) return;
     const flow = flowFor(req);
     if (!flow) return rejectCallback(res, "flow missing or expired");
+    if (flow.redirectUri !== config.redirectUri)
+      return rejectCallback(res, "origin mismatch");
     if (flow.used) return rejectCallback(res, "callback already used");
     if (
       typeof req.query.state !== "string" ||
@@ -240,7 +256,7 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
       const token = await post(config, "accesstoken", {
         client_id: config.clientId,
         client_secret: config.clientSecret,
-        redirect_uri: config.redirectUri,
+        redirect_uri: flow.redirectUri,
         grant_type: "authorization_code",
         code: req.query.code,
         ...(flow.verifier ? { code_verifier: flow.verifier } : {}),
@@ -259,13 +275,13 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
       // Keep the browser cookie alive for the full handoff window, even after
       // a long provider login.
       res.cookie(COOKIE, browserKey(req), {
-        ...cookieOptions(config),
+        ...cookieOptions(config.origin),
         maxAge: HANDOFF_TTL_MS,
       });
       res.redirect(303, "/oauth/complete");
     } catch (error) {
       flows.delete(digest(browserKey(req)).toString("hex"));
-      res.clearCookie(COOKIE, cookieOptions(config));
+      res.clearCookie(COOKIE, cookieOptions(config.origin));
       const reason =
         errorMessage(error) === "ACCOUNT_SUSPENDED" ? "suspended" : "failed";
       // Never log authorization codes, tokens, profiles, or provider response bodies.
@@ -278,13 +294,15 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
     typedHandler({ params: z.object({}) }, async ({ raw: req }, res) => {
       const config = guard(req, res);
       if (!config) return;
-      if (!localRequest(req, config)) {
+      if (!localRequest(req, config.origin)) {
         console.warn(
           "IDaaS session rejected: invalid request origin or header"
         );
         return res.sendStatus(403);
       }
       const flow = flowFor(req);
+      if (flow && flow.redirectUri !== config.redirectUri)
+        return res.sendStatus(403);
       if (!flow?.userId) {
         console.warn(
           flow
@@ -294,7 +312,7 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
         return res.status(401).json({ error: "登录已过期，请重新登录。" });
       }
       flows.delete(digest(browserKey(req)).toString("hex"));
-      res.clearCookie(COOKIE, cookieOptions(config));
+      res.clearCookie(COOKIE, cookieOptions(config.origin));
       try {
         const user = await database.users.findUnique({
           where: { id: flow.userId },
@@ -332,7 +350,7 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
     typedHandler({ params: z.object({}) }, async ({ raw: req }, res) => {
       const config = guard(req, res);
       if (!config) return;
-      if (!localRequest(req, config)) return res.sendStatus(403);
+      if (!localRequest(req, config.origin)) return res.sendStatus(403);
       const token = String(req.headers.authorization || "").replace(
         /^Bearer /,
         ""
@@ -347,7 +365,7 @@ function idaasEndpoints(app: Router, dependencies: Partial<Dependencies> = {}) {
           await database.oauth_sessions.deleteMany({
             where: { id: claims.sid, userId: claims.id },
           });
-        res.clearCookie(COOKIE, cookieOptions(config));
+        res.clearCookie(COOKIE, cookieOptions(config.origin));
         res.json({ success: true });
       } catch {
         res.sendStatus(503);

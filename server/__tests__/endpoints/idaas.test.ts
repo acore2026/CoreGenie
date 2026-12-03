@@ -1,3 +1,4 @@
+import { BlockList } from "node:net";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("../../utils/prisma/index.ts", () => ({
@@ -25,8 +26,7 @@ function fixture(options = {}) {
   const config = {
     clientId: "client",
     clientSecret: "private-secret",
-    origin: "https://genie.example.test",
-    redirectUri: "https://genie.example.test/api/auth/idaas/callback",
+    environment: "production",
     baseUrl: "https://uniportal.huawei.com",
   };
   const db = {
@@ -103,18 +103,19 @@ function fixture(options = {}) {
     const res = response();
     await routes[method + " " + path](
       {
-        headers: {},
         query: {},
-        socket: { remoteAddress: "127.0.0.1" },
+        socket: { remoteAddress: "127.0.0.1", encrypted: true },
         ...req,
+        headers: { host: "genie.example.test", ...req.headers },
       },
       res
     );
     return res;
   }
-  async function start() {
+  async function start(request = {}) {
     const res = await call("GET", "/auth/idaas/start", {
       query: { returnTo: "/workspace/research" },
+      ...request,
     });
     return {
       cookie: res.cookie,
@@ -122,15 +123,16 @@ function fixture(options = {}) {
       res,
     };
   }
-  async function callback(s) {
+  async function callback(s, request = {}) {
     return call("GET", "/auth/idaas/callback", {
-      headers: { cookie: s.cookie },
+      ...request,
+      headers: { ...request.headers, cookie: s.cookie },
       query: { state: s.state, code: "single-code" },
     });
   }
   const headers = (s) => ({
     cookie: s.cookie,
-    origin: config.origin,
+    origin: "https://genie.example.test",
     "x-coregenie-oauth": "1",
   });
   return {
@@ -171,7 +173,7 @@ describe("IDaaS login", () => {
       client_id: "client",
       client_secret: "private-secret",
       code: "single-code",
-      redirect_uri: f.config.redirectUri,
+      redirect_uri: "https://genie.example.test/api/auth/idaas/callback",
     });
     expect(JSON.parse(f.fetch.mock.calls[1][1].body)).toEqual({
       client_id: "client",
@@ -195,6 +197,117 @@ describe("IDaaS login", () => {
     ).toBe(401);
     expect((await f.callback(s)).location).toContain("expired");
     expect(f.fetch).toHaveBeenCalledTimes(2);
+  });
+  test("keeps concurrent logins bound to their public scheme, host and port", async () => {
+    const f = fixture();
+    const host = "campus.example.test:646";
+    const origin = "http://" + host;
+    const campus = {
+      headers: { host },
+      socket: { remoteAddress: "127.0.0.1" },
+    };
+    const [s, other] = await Promise.all([f.start(campus), f.start()]);
+    const callbackUrl = origin + "/api/auth/idaas/callback";
+    expect(new URL(s.res.location).searchParams.get("redirect_uri")).toBe(
+      callbackUrl
+    );
+    expect(s.res.cookieOptions.secure).toBe(false);
+    for (const wrong of [
+      {},
+      { ...campus, headers: { host: "campus.example.test" } },
+      { headers: { host } },
+    ]) {
+      expect((await f.callback(s, wrong)).location).toContain("expired");
+    }
+    expect(f.fetch).not.toHaveBeenCalled();
+    expect((await f.callback(s, campus)).location).toBe("/oauth/complete");
+    expect(JSON.parse(f.fetch.mock.calls[0][1].body).redirect_uri).toBe(
+      callbackUrl
+    );
+    expect(
+      (await f.call("POST", "/auth/idaas/session", { headers: f.headers(s) }))
+        .statusCode
+    ).toBe(403);
+    const headers = { ...f.headers(s), host, origin };
+    const session = await f.call("POST", "/auth/idaas/session", {
+      ...campus,
+      headers,
+    });
+    expect(session.body.valid).toBe(true);
+    const logout = {
+      ...headers,
+      authorization: "Bearer " + session.body.token,
+    };
+    f.db.oauth_sessions.deleteMany.mockClear();
+    expect(
+      (
+        await f.call("POST", "/auth/idaas/logout", {
+          ...campus,
+          headers: { ...logout, origin: "https://genie.example.test" },
+        })
+      ).statusCode
+    ).toBe(403);
+    expect(f.db.oauth_sessions.deleteMany).not.toHaveBeenCalled();
+    expect(
+      (
+        await f.call("POST", "/auth/idaas/logout", {
+          ...campus,
+          headers: logout,
+        })
+      ).body.success
+    ).toBe(true);
+    expect((await f.callback(other)).location).toBe("/oauth/complete");
+  });
+  test("uses forwarded origin headers only from the configured proxy peer", async () => {
+    const f = fixture();
+    const trusted = new BlockList();
+    trusted.addAddress("192.0.2.1");
+    f.config.trustedProxies = trusted;
+    const headers = {
+      host: "internal:3001",
+      "x-forwarded-host": "external.example.test",
+      "x-forwarded-proto": "https",
+      "x-forwarded-port": "646",
+    };
+    const proxy = { headers, socket: { remoteAddress: "::ffff:192.0.2.1" } };
+    const s = await f.start(proxy);
+    const uri = "https://external.example.test:646/api/auth/idaas/callback";
+    expect(new URL(s.res.location).searchParams.get("redirect_uri")).toBe(uri);
+    expect(s.res.cookieOptions.secure).toBe(true);
+    expect((await f.callback(s, proxy)).location).toBe("/oauth/complete");
+    expect(JSON.parse(f.fetch.mock.calls[0][1].body).redirect_uri).toBe(uri);
+    const direct = await f.start({
+      headers,
+      socket: { remoteAddress: "192.0.2.2" },
+    });
+    expect(new URL(direct.res.location).searchParams.get("redirect_uri")).toBe(
+      "http://internal:3001/api/auth/idaas/callback"
+    );
+    expect(direct.res.cookieOptions.secure).toBe(false);
+    for (const bad of [
+      { "x-forwarded-host": "a.test,b.test" },
+      { "x-forwarded-proto": "https,http" },
+      { "x-forwarded-port": "65536" },
+      { "x-forwarded-host": "external.example.test:80" },
+    ]) {
+      const res = await f.call("GET", "/auth/idaas/start", {
+        ...proxy,
+        headers: { ...headers, ...bad },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.location).toBeUndefined();
+    }
+  });
+  test.each([
+    undefined,
+    "app.test/path",
+    "app.test@other.test",
+    "app.test:99999",
+  ])("rejects malformed or absent Host %s before redirecting", async (host) => {
+    const f = fixture();
+    const res = await f.call("GET", "/auth/idaas/start", { headers: { host } });
+    expect(res.statusCode).toBe(400);
+    expect(res.location).toBeUndefined();
   });
   test("rejects wrong browser, wrong state, expiry and cross-origin handoff", async () => {
     const f = fixture();
