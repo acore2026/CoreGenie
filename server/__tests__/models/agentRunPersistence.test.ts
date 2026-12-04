@@ -262,7 +262,7 @@ describe("atomic Agent response persistence", () => {
       const artifact = {
         runId: run.id,
         kind: "workspaceFile",
-        title: "report.md",
+        description: "分析报告中的主要结论",
         mimeType: "text/markdown",
         storagePath: "reports/report.md",
         byteSize: 24,
@@ -289,6 +289,8 @@ describe("atomic Agent response persistence", () => {
           type: "workspaceFile",
           payload: expect.objectContaining({
             path: "reports/report.md",
+            description: artifact.description,
+            filename: "report.md",
             workspaceSlug: "test-cancellation",
           }),
         }),

@@ -1,3 +1,7 @@
+import {
+  describesFile,
+  resultDescription,
+} from "../agent-system/resultFile.ts";
 import { record } from "../agent-system/message.ts";
 import type { AgentToolContext } from "./context.ts";
 import { errorMessage } from "../utils/errors/message.ts";
@@ -211,7 +215,12 @@ function safeSegment(value: unknown, fallback = "report") {
 }
 
 function publicationOutput(
-  publication: { id: string; sourcePath: string },
+  publication: {
+    id: string;
+    sourcePath: string;
+    title: string;
+    metadata?: unknown;
+  },
   workspace: { slug: string },
   sourceStats: { size: number }
 ) {
@@ -220,6 +229,14 @@ function publicationOutput(
     payload: {
       workspaceSlug: workspace.slug,
       path: publication.sourcePath,
+      description:
+        (record(publication.metadata) &&
+          typeof publication.metadata.description === "string" &&
+          publication.metadata.description.trim()) ||
+        (publication.title &&
+        describesFile(publication.title, publication.sourcePath)
+          ? publication.title
+          : "已发布到工作区知识库的报告"),
       filename: path.basename(publication.sourcePath),
       fileSize: sourceStats.size,
       publicationId: publication.id,
@@ -435,24 +452,29 @@ const publishReport = defineTool({
   idempotency: "keyed",
   concurrencyKey: "knowledge-publish",
   failureScope: "Knowledge publication",
-  schema: z.object({
-    path: z.string().trim().min(1).max(2_000),
-    title: z.string().trim().min(1).max(500),
-    description: z.string().trim().max(2_000).optional(),
-    meeting: z.string().trim().max(120).optional(),
-    ki: z.string().trim().max(120).optional(),
-    tdocIds: z
-      .array(
-        z
-          .string()
-          .trim()
-          .regex(/^[A-Za-z]\d-\d{6,8}$/)
-      )
-      .max(500)
-      .default([]),
-    manifestPath: z.string().trim().min(1).max(2_000).optional(),
-    coverageReceiptPath: z.string().trim().min(1).max(2_000).optional(),
-  }),
+  schema: z
+    .object({
+      path: z.string().trim().min(1).max(2_000),
+      title: z.string().trim().min(1).max(500),
+      description: resultDescription,
+      meeting: z.string().trim().max(120).optional(),
+      ki: z.string().trim().max(120).optional(),
+      tdocIds: z
+        .array(
+          z
+            .string()
+            .trim()
+            .regex(/^[A-Za-z]\d-\d{6,8}$/)
+        )
+        .max(500)
+        .default([]),
+      manifestPath: z.string().trim().min(1).max(2_000).optional(),
+      coverageReceiptPath: z.string().trim().min(1).max(2_000).optional(),
+    })
+    .refine((item) => describesFile(item.description, item.path), {
+      path: ["description"],
+      message: "Describe the report contents.",
+    }),
   activity: ({ path: reportPath }) => `Publishing ${reportPath}`,
   execute: async (args, context) => {
     const manager = filesystem.forWorkspace(context.workspace.id);
@@ -539,6 +561,7 @@ const publishReport = defineTool({
 
     const publicationId = existing?.id || uuidv4();
     const metadata = {
+      description: args.description,
       meeting: args.meeting || null,
       ki: args.ki || null,
       tdocIds: [...new Set(args.tdocIds.map((item) => item.toUpperCase()))],

@@ -51,6 +51,7 @@ describe("Agent run completion requirements", () => {
         path: "3gpp-markdown/results/run-1.zip",
         filename: "S2-2606085.zip",
         fileSize: 1234,
+        description: "历史附件（未填写说明）",
         artifactId: "artifact-1",
       },
     });

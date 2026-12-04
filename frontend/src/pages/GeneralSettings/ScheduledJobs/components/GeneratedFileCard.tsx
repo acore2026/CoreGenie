@@ -110,10 +110,13 @@ export default function GeneratedFileCard({ file }: { file: GeneratedFile }) {
           {badge}
         </div>
         <div className="flex flex-col min-w-0">
-          <p className="text-sm text-white light:text-slate-950 truncate">
-            {file.filename || t("scheduledJobs.file.unknown")}
+          <p className="text-sm text-white light:text-slate-950 break-words">
+            {file.description?.trim() ||
+              t("chat_window.file_download.unlabelled")}
           </p>
-          <p className="text-sm text-zinc-400 light:text-slate-600">
+          <p className="text-sm text-zinc-400 light:text-slate-600 break-all">
+            {file.filename || t("scheduledJobs.file.unknown")}
+            {" · "}
             {humanFileSize(file.fileSize, true, 1)}
             {file.fileSize && type ? " · " : ""}
             {type}

@@ -77,6 +77,7 @@ function context() {
 const args = {
   path: "3gpp-review/reports/SA2-175/KI22/report.md",
   title: "SA2#175 KI#22 提案分析",
+  description: "参会公司的技术方案与分歧",
   meeting: "SA2#175",
   ki: "KI#22",
   tdocIds: ["S2-2606085"],
@@ -106,6 +107,7 @@ describe("knowledge.publish", () => {
       run_id: "run-publish",
       sourcePath: args.path,
       title: args.title,
+      metadata: { description: args.description },
       status: "published",
       ...value,
     }));
@@ -139,7 +141,7 @@ describe("knowledge.publish", () => {
       data: {
         output: {
           type: "workspaceFile",
-          payload: { workspaceSlug: "3gpp", path: args.path },
+          payload: { workspaceSlug: "3gpp", path: args.path, description: args.description },
         },
       },
     });

@@ -2,6 +2,8 @@ import fs from "fs/promises";
 import type { Stats } from "node:fs";
 import path from "node:path";
 import mime from "mime";
+import { marked } from "marked";
+import { describesFile, resultFile } from "./resultFile.ts";
 import { AgentRunArtifact } from "../models/agentRunArtifact.ts";
 import { workspaceFileRelativePath } from "./attachments.ts";
 
@@ -13,7 +15,12 @@ type Artifact = NonNullable<
   Awaited<ReturnType<typeof AgentRunArtifact.forRun>>[number]
 >;
 type Manager = Pick<ReturnType<typeof filesystem.forWorkspace>, "validatePath">;
-type Reference = { storagePath: string; taskId?: string | null };
+type Reference = {
+  storagePath: string;
+  description: string;
+  fromReply?: boolean;
+  taskId?: string | null;
+};
 type RunOutputs = { runId: string; workspaceManager: Manager };
 type TaskOutputs = RunOutputs & {
   tasks?: {
@@ -68,20 +75,32 @@ async function registerWorkspaceOutputs({
       if (!stats.isFile() && !directory) continue;
       const previous = byPath.get(relative);
       const filename = `${path.posix.basename(relative)}${directory ? ".zip" : ""}`;
-      const artifact =
-        previous ||
-        (await AgentRunArtifact.registerWorkspaceOutput({
-          runId,
-          taskId: reference.taskId,
-          kind: directory ? "workspaceDirectory" : "workspaceFile",
-          title: filename,
-          mimeType: directory
-            ? "application/zip"
-            : mime.getType(relative) || "application/octet-stream",
-          storagePath: relative,
-          byteSize: directory ? 0 : stats.size,
-          metadata: { filename, role: "agent-reported-output" },
-        }));
+      const metadata = record(previous?.metadata) ? previous.metadata : {};
+      const needsUpdate =
+        !previous ||
+        (metadata.description !== reference.description &&
+          reference.description !== LEGACY_DESCRIPTION &&
+          !(
+            reference.fromReply &&
+            typeof metadata.description === "string" &&
+            metadata.description.trim() &&
+            metadata.description !== LEGACY_DESCRIPTION
+          ));
+      const artifact = needsUpdate
+        ? await AgentRunArtifact.registerWorkspaceOutput({
+            id: previous?.id,
+            runId,
+            taskId: reference.taskId,
+            kind: directory ? "workspaceDirectory" : "workspaceFile",
+            description: reference.description,
+            mimeType: directory
+              ? "application/zip"
+              : mime.getType(relative) || "application/octet-stream",
+            storagePath: relative,
+            byteSize: directory ? 0 : stats.size,
+            metadata: { role: "agent-reported-output", filename, ...metadata },
+          })
+        : previous;
       if (artifact) registered.set(relative, artifact);
     } catch (error) {
       if (!record(error) || !["ENOENT", "ENOTDIR"].includes(String(error.code)))
@@ -94,7 +113,7 @@ async function registerWorkspaceOutputs({
   return [...registered.values()];
 }
 
-function toolOutputReferences(
+function legacyToolPaths(
   toolId: string,
   args: unknown,
   result: unknown
@@ -115,44 +134,138 @@ function toolOutputReferences(
   return [];
 }
 
+const LEGACY_DESCRIPTION = "历史附件（未填写说明）";
+
+function describedResult(value: unknown): Reference[] {
+  const parsed = resultFile.safeParse(value);
+  return parsed.success
+    ? [{ storagePath: parsed.data.path, description: parsed.data.description }]
+    : [];
+}
+
+function toolOutputReferences(
+  toolId: string,
+  args: unknown,
+  result: unknown
+): Reference[] {
+  if (!record(result)) return [];
+  if (toolId === "filesystem.write")
+    return result.ok ? describedResult(args) : [];
+  if (toolId === "bash" || toolId === "python")
+    return result.ok && record(args) && Array.isArray(args.resultFiles)
+      ? args.resultFiles.flatMap(describedResult)
+      : [];
+  if (!record(result.data)) return [];
+  const data = result.data;
+  if (toolId === "3gpp.download" && Array.isArray(data.outputs)) {
+    return data.outputs.flatMap((output: unknown) => {
+      if (!record(output) || typeof output.directory !== "string") return [];
+      const scope = [data.meeting, output.ki || output.agendaItem]
+        .filter(Boolean)
+        .join(" ");
+      const count =
+        typeof output.fileCount === "number"
+          ? `（${output.fileCount} 份）`
+          : "";
+      return [
+        {
+          storagePath: output.directory,
+          description: `${scope} 提案下载目录${count}`.trim(),
+        },
+      ];
+    });
+  }
+  // The conversion tool registers its ZIP with the source document and download name.
+  if (
+    toolId === "3gpp.convert-markdown" &&
+    result.ok &&
+    typeof data.markdownPath === "string"
+  )
+    return [
+      {
+        storagePath: data.markdownPath,
+        description: `${data.tdoc || path.posix.parse(data.markdownPath).name} 的 Markdown 正文`,
+      },
+    ];
+  return [];
+}
+
+function replyReferences(text: string): Reference[] {
+  const refs: Reference[] = [];
+  marked.walkTokens(marked.lexer(text), (token) => {
+    if (
+      token.type !== "link" ||
+      !token.href.startsWith("/workspace/") ||
+      refs.length >= MAX_REFERENCED_ARTIFACTS
+    )
+      return;
+    let file = token.href;
+    try {
+      file = decodeURIComponent(file);
+    } catch {
+      return;
+    }
+    refs.push(...describedResult({ path: file, description: token.text }));
+  });
+  return refs;
+}
+
 async function registerRunArtifacts({
   runId,
   tasks = [],
   finalResponse = "",
   workspaceManager,
-}: TaskOutputs) {
-  // Final reply links lead the list. Tool records also cover files omitted from
-  // prose, default runtimes without write tasks, and runs resumed after upgrades.
-  const references: Reference[] = referencedWorkspacePaths(finalResponse).map(
-    (storagePath) => ({ storagePath })
-  );
-  for (const task of tasks.filter((task) => task.writeIntent))
-    references.push(
-      ...referencedWorkspacePaths(task.resultSummary).map((storagePath) => ({
-        storagePath,
-        taskId: task.id,
-      }))
-    );
+  restoreLegacy = false,
+}: TaskOutputs & { restoreLegacy?: boolean }) {
+  const references = new Map<string, Reference>();
+  function add(ref: Reference) {
+    const key = outputRelativePath(ref.storagePath);
+    if (key && (ref.description !== LEGACY_DESCRIPTION || !references.has(key)))
+      references.set(key, ref);
+  }
+  function fromReply(text: string, taskId?: string) {
+    if (restoreLegacy) {
+      for (const storagePath of referencedWorkspacePaths(text))
+        add({ storagePath, description: LEGACY_DESCRIPTION, taskId });
+    }
+    for (const ref of replyReferences(text))
+      add({ ...ref, taskId, fromReply: true });
+  }
+  for (const task of tasks) {
+    if (task.writeIntent) fromReply(task.resultSummary || "", task.id);
+  }
+  fromReply(finalResponse);
+
+  // Declarations from the producing tool take precedence over link text.
   const executions = await AgentRunArtifact.outputExecutionsForRun(runId);
   for (const execution of executions) {
     try {
-      const args =
-        execution.tool_id === "filesystem.write"
-          ? JSON.parse(execution.arguments || "{}")
-          : {};
+      const args = JSON.parse(execution.arguments || "{}");
       const result = JSON.parse(execution.result || "{}");
-      for (const storagePath of toolOutputReferences(
-        execution.tool_id,
-        args,
-        result
-      ))
-        if (storagePath)
-          references.push({ storagePath, taskId: execution.task_id });
+      if (restoreLegacy) {
+        for (const storagePath of legacyToolPaths(
+          execution.tool_id,
+          args,
+          result
+        )) {
+          add({
+            storagePath,
+            description: LEGACY_DESCRIPTION,
+            taskId: execution.task_id,
+          });
+        }
+      }
+      for (const ref of toolOutputReferences(execution.tool_id, args, result))
+        add({ ...ref, taskId: execution.task_id });
     } catch {
-      /* Older unstructured tool records may not have usable paths. */
+      /* Old tool records can be unstructured. */
     }
   }
-  return registerWorkspaceOutputs({ runId, references, workspaceManager });
+  return registerWorkspaceOutputs({
+    runId,
+    references: [...references.values()],
+    workspaceManager,
+  });
 }
 
 async function registerToolArtifacts({
@@ -166,8 +279,11 @@ async function registerToolArtifacts({
   result: ToolResult;
   context: AgentToolContext;
 }) {
-  const paths = toolOutputReferences(descriptor.id, args, result);
-  if (!context.workspace?.id || (!paths.length && !result.artifactIds?.length))
+  const references = toolOutputReferences(descriptor.id, args, result);
+  if (
+    !context.workspace?.id ||
+    (!references.length && !result.artifactIds?.length)
+  )
     return [];
   const workspaceManager = (
     await import("../services/workspaceFiles/manager.ts")
@@ -176,9 +292,7 @@ async function registerToolArtifacts({
   const registered = await registerWorkspaceOutputs({
     runId: context.run.id,
     workspaceManager,
-    references: paths
-      .filter(Boolean)
-      .map((storagePath) => ({ storagePath, taskId: context.taskId })),
+    references: references.map((ref) => ({ ...ref, taskId: context.taskId })),
   });
   result.artifactIds = [
     ...new Set([
@@ -201,16 +315,22 @@ function artifactOutput(
   stats: Pick<Stats, "size">
 ) {
   const archive = artifact.kind === "workspaceDirectory";
+  const metadata = record(artifact.metadata) ? artifact.metadata : {};
+  const filename =
+    (typeof metadata.filename === "string" && metadata.filename) ||
+    `${path.posix.basename(artifact.storagePath)}${archive ? ".zip" : ""}`;
+  const description =
+    (typeof metadata.description === "string" && metadata.description.trim()) ||
+    (artifact.title && describesFile(artifact.title, filename)
+      ? artifact.title
+      : LEGACY_DESCRIPTION);
   return {
     type: "workspaceFile",
     payload: {
       workspaceSlug: workspace.slug,
+      description,
       path: artifact.storagePath,
-      filename:
-        (record(artifact.metadata) &&
-          typeof artifact.metadata.filename === "string" &&
-          artifact.metadata.filename) ||
-        `${path.posix.basename(artifact.storagePath || artifact.title)}${archive ? ".zip" : ""}`,
+      filename,
       ...(archive ? { archive: true } : { fileSize: stats.size }),
       artifactId: artifact.id,
     },
@@ -320,25 +440,6 @@ function referencedWorkspacePaths(value: unknown) {
     .slice(0, MAX_REFERENCED_ARTIFACTS);
 }
 
-async function registerReferencedArtifacts({
-  runId,
-  tasks = [],
-  finalResponse = "",
-  workspaceManager,
-}: TaskOutputs) {
-  const writeTasks = tasks.filter((task) => task.writeIntent === true);
-
-  const references = [];
-  for (const task of writeTasks) {
-    for (const storagePath of referencedWorkspacePaths(task.resultSummary))
-      references.push({ storagePath, taskId: task.id });
-  }
-  for (const storagePath of referencedWorkspacePaths(finalResponse))
-    references.push({ storagePath, taskId: null });
-
-  return registerWorkspaceOutputs({ runId, references, workspaceManager });
-}
-
 async function completeInlineDatasetResponse({
   request,
   responseText,
@@ -387,6 +488,6 @@ export {
   MAX_REFERENCED_ARTIFACTS,
   referencedWorkspacePaths,
   requestNeedsInlineDataset,
-  registerReferencedArtifacts,
+  replyReferences,
   tabularRowCount,
 };

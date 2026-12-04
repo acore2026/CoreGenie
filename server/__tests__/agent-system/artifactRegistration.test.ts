@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockArtifact = {
   forRun: vi.fn(),
+  outputExecutionsForRun: vi.fn(),
   registerWorkspaceOutput: vi.fn(),
 };
 
@@ -18,7 +19,8 @@ import fs from "fs/promises";
 const {
   completeInlineDatasetResponse,
   referencedWorkspacePaths,
-  registerReferencedArtifacts,
+  registerRunArtifacts,
+  replyReferences,
   registerWorkspaceOutputs,
   toolOutputReferences,
   collectRunOutputs,
@@ -29,10 +31,13 @@ describe("Agent artifact registration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockArtifact.forRun.mockResolvedValue([]);
+    mockArtifact.outputExecutionsForRun.mockResolvedValue([]);
     mockArtifact.registerWorkspaceOutput.mockImplementation(
       async (artifact) => ({
-        id: `artifact-${artifact.title}`,
         ...artifact,
+        id: `artifact-${artifact.storagePath}`,
+        title: artifact.description,
+        metadata: { ...artifact.metadata, description: artifact.description },
       })
     );
     fs.stat.mockResolvedValue({ isFile: () => true, size: 321 });
@@ -51,14 +56,14 @@ describe("Agent artifact registration", () => {
     const workspaceManager = {
       validatePath: vi.fn((relative) => `/storage/workspace-2/${relative}`),
     };
-    const artifacts = await registerReferencedArtifacts({
+    const artifacts = await registerRunArtifacts({
       runId: "run-1",
       tasks: [
         {
           id: "download",
           writeIntent: true,
           resultSummary:
-            "Saved /workspace/docs/S2-001.docx and /workspace/docs/S2-002.docx",
+            "[会议原始提案](/workspace/docs/S2-001.docx) 和 [修订后的提案](/workspace/docs/S2-002.docx)",
         },
         {
           id: "read",
@@ -85,14 +90,35 @@ describe("Agent artifact registration", () => {
   });
 
   it("attaches a final referenced file even without write tasks in the default runtime", async () => {
-    const result = await registerReferencedArtifacts({
+    const result = await registerRunArtifacts({
       runId: "run-1",
       tasks: [{ id: "read", writeIntent: false }],
-      finalResponse: "/workspace/input.docx",
+      finalResponse: "[审阅过的提案](/workspace/input.docx)",
       workspaceManager: { validatePath: async (value) => value },
     });
     expect(result).toHaveLength(1);
     expect(result[0].storagePath).toBe("input.docx");
+  });
+
+  it("preserves a producer's description when the final reply also links to the file", async () => {
+    mockArtifact.outputExecutionsForRun.mockResolvedValue([
+      {
+        tool_id: "filesystem.write",
+        task_id: "analysis",
+        arguments: JSON.stringify({
+          path: "analysis/table.csv",
+          description: "每家公司的提案数量和支持方",
+        }),
+        result: JSON.stringify({ ok: true }),
+      },
+    ]);
+    const artifacts = await registerRunArtifacts({
+      runId: "r",
+      finalResponse: "[查看统计表](/workspace/analysis/table.csv)",
+      workspaceManager: { validatePath: async (path) => path },
+    });
+    expect(artifacts).toHaveLength(1);
+    expect(artifacts[0]?.title).toBe("每家公司的提案数量和支持方");
   });
 
   it("attaches batch folders as ZIP downloads and keeps images together", async () => {
@@ -113,17 +139,22 @@ describe("Agent artifact registration", () => {
         },
       }
     );
-    expect(paths).toEqual(["/workspace/3gpp/KI21"]);
+    expect(paths).toEqual([
+      {
+        storagePath: "/workspace/3gpp/KI21",
+        description: "提案下载目录（120 份）",
+      },
+    ]);
     const workspaceManager = { validatePath: async (value) => value };
     fs.stat.mockResolvedValue({ isFile: () => false, isDirectory: () => true });
     const artifacts = await registerWorkspaceOutputs({
       runId: "r",
-      references: paths.map((storagePath) => ({ storagePath })),
+      references: paths,
       workspaceManager,
     });
     expect(artifacts[0]).toMatchObject({
       kind: "workspaceDirectory",
-      title: "KI21.zip",
+      title: "提案下载目录（120 份）",
     });
     expect(
       await collectRunOutputs({
@@ -138,6 +169,7 @@ describe("Agent artifact registration", () => {
           workspaceSlug: "demo",
           path: "3gpp/KI21",
           filename: "KI21.zip",
+          description: "提案下载目录（120 份）",
           archive: true,
           artifactId: artifacts[0].id,
         },
@@ -145,35 +177,55 @@ describe("Agent artifact registration", () => {
     ]);
   });
 
-  it("captures relative writes and sandbox reported results, never read tool inputs", () => {
-    expect(
-      toolOutputReferences(
-        "filesystem.write",
-        { path: "reports/总结.md" },
-        { ok: true }
-      )
-    ).toEqual(["reports/总结.md"]);
-    expect(
-      toolOutputReferences(
-        "filesystem.write",
-        { path: "reports/总结.md" },
-        { ok: false }
-      )
-    ).toEqual([]);
+  it("only attaches files with their own description, including multi-file sandbox results", () => {
+    const a = { path: "reports/out.csv", description: "按公司统计提案数" };
+    const b = {
+      path: "reports/list.txt",
+      description: "本次纳入统计的提案编号",
+    };
+    expect(toolOutputReferences("filesystem.write", a, { ok: true })).toEqual([
+      { storagePath: a.path, description: a.description },
+    ]);
+    for (const description of [
+      undefined,
+      "  ",
+      "out.csv",
+      "reports/out.csv",
+      "下载",
+    ]) {
+      expect(
+        toolOutputReferences(
+          "filesystem.write",
+          { path: a.path, description },
+          { ok: true }
+        )
+      ).toEqual([]);
+    }
     expect(
       toolOutputReferences(
         "bash",
-        { code: "cat /workspace/input.md" },
-        { data: "Saved `/workspace/results/结果 表.csv`" }
+        { resultFiles: [a, b] },
+        { ok: true, data: "Saved /workspace/intermediate.txt" }
       )
-    ).toEqual(["/workspace/results/结果 表.csv"]);
+    ).toEqual(
+      [a, b].map(({ path, description }) => ({
+        storagePath: path,
+        description,
+      }))
+    );
     expect(
-      toolOutputReferences(
-        "filesystem.read",
-        { path: "/workspace/input.md" },
-        { ok: true, data: "/workspace/input.md" }
-      )
+      toolOutputReferences("python", { resultFiles: [a] }, { ok: false })
     ).toEqual([]);
+    expect(toolOutputReferences("filesystem.read", a, { ok: true })).toEqual(
+      []
+    );
+    expect(
+      replyReferences(
+        "[指标对比表](</workspace/reports/a b.csv>) [下载](/workspace/debug.log) `/workspace/tmp.py`"
+      )
+    ).toEqual([
+      { storagePath: "/workspace/reports/a b.csv", description: "指标对比表" },
+    ]);
   });
 
   it.each([
@@ -195,13 +247,14 @@ describe("Agent artifact registration", () => {
       id: "a",
       kind: "workspaceFile",
       storagePath: "result.md",
+      metadata: { description: "统计结果" },
     };
     mockArtifact.forRun.mockResolvedValue([existing]);
     const result = await registerWorkspaceOutputs({
       runId: "r",
       references: [
-        { storagePath: "result.md" },
-        { storagePath: "/workspace/result.md" },
+        { storagePath: "result.md", description: "统计结果" },
+        { storagePath: "/workspace/result.md", description: "统计结果" },
       ],
       workspaceManager: { validatePath: async (v) => v },
     });

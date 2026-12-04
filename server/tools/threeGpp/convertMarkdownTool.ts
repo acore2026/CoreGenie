@@ -196,7 +196,7 @@ const convertMarkdown = defineTool({
       runId: context.run.id,
       taskId: context.taskId,
       kind: "workspaceFile",
-      title: displayName,
+      description: `${parsed?.tdoc || path.basename(sourceRelative)} 的 Markdown 转换包，含正文和提取的资源`,
       mimeType: "application/zip",
       storagePath: archiveRelative,
       byteSize: archiveStats.size,

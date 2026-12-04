@@ -12,6 +12,17 @@ const { bash } = await import("../../tools/sandbox.ts");
 describe("sandbox descriptor broker failures", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("requires a meaningful description for every declared result", () => {
+    const parse = (item: unknown) =>
+      bash.schema.safeParse({ code: "echo ready", resultFiles: [item] })
+        .success;
+    for (const description of [undefined, "  ", "totals.csv", "下载"])
+      expect(parse({ path: "out/totals.csv", description })).toBe(false);
+    expect(
+      parse({ path: "out/totals.csv", description: "每家公司提交的提案数量" })
+    ).toBe(true);
+  });
+
   it("allows long conversions and retains an explicit execution deadline", () => {
     expect(bash.schema.parse({ code: "echo ready" }).timeout_seconds).toBe(900);
     expect(

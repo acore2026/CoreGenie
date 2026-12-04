@@ -35,6 +35,7 @@ export interface JobToolCall {
 }
 export interface GeneratedFile {
   filename: string;
+  description?: string;
   storageFilename?: string;
   fileSize: number;
 }

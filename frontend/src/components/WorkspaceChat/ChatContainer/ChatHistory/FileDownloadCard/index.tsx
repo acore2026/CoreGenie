@@ -17,6 +17,9 @@ function FileDownloadCard({
   const { t } = useTranslation();
   const content = isRecord(props.content) ? props.content : {};
   const filename = typeof content.filename === "string" ? content.filename : "";
+  const description =
+    (typeof content.description === "string" && content.description.trim()) ||
+    t("chat_window.file_download.unlabelled");
   const storageFilename =
     typeof content.storageFilename === "string" ? content.storageFilename : "";
   const fileSize =
@@ -65,12 +68,14 @@ function FileDownloadCard({
             </div>
             <div className="flex flex-col min-w-0">
               <p
-                title={filename}
-                className="text-theme-text-primary text-sm font-medium break-all leading-snug"
+                title={description}
+                className="text-theme-text-primary text-sm font-medium break-words leading-snug"
               >
-                {filename || t("chat_window.file_download.unknown")}
+                {description}
               </p>
-              <p className="text-theme-text-secondary text-xs leading-snug mt-1">
+              <p className="text-theme-text-secondary text-xs leading-snug mt-1 break-all">
+                {filename || t("chat_window.file_download.unknown")}
+                {" · "}
                 {archive
                   ? t("chat_window.file_download.folder_hint")
                   : [

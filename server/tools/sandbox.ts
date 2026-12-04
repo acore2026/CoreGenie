@@ -1,4 +1,5 @@
 import type { AgentToolContext } from "./context.ts";
+import { resultFile } from "../agent-system/resultFile.ts";
 import { z } from "zod";
 import { defineTool } from "./definition.ts";
 import { sandbox } from "../services/sandbox/index.ts";
@@ -94,6 +95,13 @@ function sandboxDescriptor(language: "bash" | "python") {
         : "Run Python in a disposable network-enabled container. Use cwd=skill://<name> to run an activated skill's bundled scripts relative to its root. The workspace persists at /workspace.",
     failureScope: "Sandbox runtime",
     schema: z.object({
+      resultFiles: z
+        .array(resultFile)
+        .max(500)
+        .optional()
+        .describe(
+          "List each file or folder to attach to the reply with its own description. Omit intermediate files. For paths known only after execution, use [what it contains](</workspace/path>) in the final reply."
+        ),
       code: z.string().min(1),
       timeout_seconds: z
         .number()

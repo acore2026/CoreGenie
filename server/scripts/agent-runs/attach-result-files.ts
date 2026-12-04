@@ -40,6 +40,7 @@ async function attachResultFiles(
     runId,
     tasks: (await AgentRunTask.list(runId)).filter((task) => task !== null),
     finalResponse: response.text,
+    restoreLegacy: true,
     workspaceManager,
   });
   const artifacts = (await AgentRunArtifact.forRun(runId)).filter(

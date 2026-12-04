@@ -8,7 +8,7 @@ import type { ConfigValue, SyncState } from "../config-sync/values.ts";
 import { parseSkillMarkdown } from "./package.ts";
 // Replaces the three independent 3GPP seed versions. Bump this when changing
 // bundled definitions for installations that do not use repository sync.
-const SEED_SETTING = "agent_config_seed_v22";
+const SEED_SETTING = "agent_config_seed_v23";
 const CONFIG_ROOT = path.resolve(serverRoot, "../agent-config");
 const LEGACY_NAMES: Record<string, string[]> = {
   "skills/3gpp-review": ["3gpp-tdocs"],

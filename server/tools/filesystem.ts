@@ -1,4 +1,8 @@
 import type { AgentToolContext } from "./context.ts";
+import {
+  describesFile,
+  resultDescription,
+} from "../agent-system/resultFile.ts";
 import { record } from "../agent-system/message.ts";
 import path from "node:path";
 import fs from "node:fs/promises";
@@ -121,12 +125,21 @@ const writeFile = defineTool({
   id: "filesystem.write",
   name: "filesystem_write",
   description:
-    "Create, replace, or append to a UTF-8 text file in the persistent workspace. For long reports, write the header first and append sections in bounded chunks.",
-  schema: z.object({
-    path: z.string().min(1),
-    content: z.string(),
-    append: z.boolean().default(false),
-  }),
+    "Create, replace, or append to a UTF-8 text file in the persistent workspace. For long reports, write the header first and append sections in bounded chunks. Supply description when delivering a file to the user. Omit it for intermediate files. To deliver an existing file, link it in the final reply as [what it contains](</workspace/path>).",
+  schema: z
+    .object({
+      path: z.string().min(1),
+      content: z.string(),
+      append: z.boolean().default(false),
+      description: resultDescription.optional(),
+    })
+    .refine(
+      (item) => !item.description || describesFile(item.description, item.path),
+      {
+        path: ["description"],
+        message: "Describe the file's contents or purpose.",
+      }
+    ),
   execute: async ({ path: filePath, content, append }, context) => {
     const skillUri = skillUriResult(filePath);
     if (skillUri) return skillUri;

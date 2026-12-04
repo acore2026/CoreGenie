@@ -4,13 +4,18 @@ import { randomUUID as uuidv4 } from "node:crypto";
 import { safeJsonParse } from "../utils/http/index.ts";
 import { createHash } from "node:crypto";
 
-type ArtifactInput = Pick<agent_run_artifacts, "title"> &
-  Partial<
-    Pick<
-      agent_run_artifacts,
-      "id" | "kind" | "mimeType" | "storagePath" | "byteSize" | "content"
-    >
-  > & { runId: string; taskId?: string | null; metadata?: unknown };
+import { resultFile } from "../agent-system/resultFile.ts";
+
+type ArtifactInput = { description: string } & Partial<
+  Pick<
+    agent_run_artifacts,
+    "id" | "kind" | "mimeType" | "storagePath" | "byteSize" | "content"
+  >
+> & {
+    runId: string;
+    taskId?: string | null;
+    metadata?: Record<string, unknown>;
+  };
 
 function normalizeArtifact(row: agent_run_artifacts | null) {
   if (!row) return null;
@@ -22,15 +27,21 @@ const AgentRunArtifact = {
   registerWorkspaceOutput: async function (
     data: ArtifactInput & { storagePath: string; kind: string }
   ) {
-    const id = createHash("sha256")
-      .update(`${data.runId}\0${data.storagePath}`)
-      .digest("hex");
+    const id =
+      data.id ??
+      createHash("sha256")
+        .update(`${data.runId}\0${data.storagePath}`)
+        .digest("hex");
+    const { description } = resultFile.parse({
+      path: data.storagePath,
+      description: data.description,
+    });
     const values = {
       kind: data.kind,
-      title: data.title,
+      title: description,
       mimeType: data.mimeType,
       byteSize: data.byteSize,
-      metadata: JSON.stringify(data.metadata || {}),
+      metadata: JSON.stringify({ ...data.metadata, description }),
     };
     return normalizeArtifact(
       await prisma.agent_run_artifacts.upsert({
@@ -51,13 +62,17 @@ const AgentRunArtifact = {
     runId,
     taskId = null,
     kind = "workspaceFile",
-    title,
+    description,
     mimeType = null,
     storagePath,
     content = null,
     metadata = {},
     byteSize = 0,
   }: ArtifactInput) {
+    const label = resultFile.parse({
+      path: storagePath || id,
+      description,
+    }).description;
     return normalizeArtifact(
       await prisma.agent_run_artifacts.create({
         data: {
@@ -65,11 +80,11 @@ const AgentRunArtifact = {
           run_id: String(runId),
           task_id: taskId ? String(taskId) : null,
           kind: String(kind),
-          title: String(title),
+          title: label,
           mimeType: mimeType ? String(mimeType) : null,
           storagePath: storagePath ? String(storagePath) : null,
           content: content === null ? null : String(content),
-          metadata: JSON.stringify(metadata || {}),
+          metadata: JSON.stringify({ ...metadata, description: label }),
           byteSize: Math.max(0, Number(byteSize) || 0),
         },
       })
