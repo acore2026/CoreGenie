@@ -89,10 +89,7 @@ function sandboxDescriptor(language: "bash" | "python") {
   return defineTool({
     id: language,
     name: language,
-    description:
-      language === "bash"
-        ? "Run Bash in a disposable network-enabled container. Use cwd=skill://<name> to run an activated skill's bundled scripts relative to its root. The workspace persists at /workspace."
-        : "Run Python in a disposable network-enabled container. Use cwd=skill://<name> to run an activated skill's bundled scripts relative to its root. The workspace persists at /workspace.",
+    description: `Run ${language === "bash" ? "Bash" : "Python"} in a disposable network-enabled container. Use cwd=skill://<name> to run an activated skill's bundled scripts relative to its root. The workspace persists at /workspace. To deliver files to the user, list each in resultFiles with its path and a description of its contents or purpose. Omit intermediate files.`,
     failureScope: "Sandbox runtime",
     schema: z.object({
       resultFiles: z

@@ -446,7 +446,7 @@ const publishReport = defineTool({
   id: "knowledge.publish",
   name: "knowledge_publish",
   description:
-    "Publish one final Markdown report into this Workspace RAG knowledge base. The report is embedded and becomes searchable through knowledge.search for retrieval-augmented generation (RAG). Call exactly once after coverage and report validation are complete; this is not personal memory or general document ingestion.",
+    "Publish one final Markdown report into this Workspace RAG knowledge base. Supply a description of what the report covers for its result card. The report is embedded and becomes searchable through knowledge.search for retrieval-augmented generation (RAG). Call exactly once after coverage and report validation are complete; this is not personal memory or general document ingestion.",
   action: true,
   effect: "write",
   idempotency: "keyed",

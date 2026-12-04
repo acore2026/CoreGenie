@@ -26,6 +26,38 @@ function context(emit = vi.fn().mockResolvedValue(undefined)) {
   });
 }
 
+it("exposes result file instructions and required fields in model-facing tools", async () => {
+  const { convertToOpenAITool } =
+    await import("@langchain/core/utils/function_calling");
+  const { bash, python } = await import("../../tools/sandbox.ts");
+  const { writeFile } = await import("../../tools/filesystem.ts");
+  const { publishReport } = await import("../../tools/knowledge.ts");
+  for (const descriptor of [writeFile, bash, python, publishReport]) {
+    const { description, parameters } = convertToOpenAITool(
+      toLangChainTool(descriptor, context())
+    ).function;
+    expect(description).toContain("description");
+    const label = { description: expect.stringContaining("card heading") };
+    if (descriptor === bash || descriptor === python) {
+      expect(description).toContain("resultFiles");
+      expect(parameters).toMatchObject({
+        properties: {
+          resultFiles: {
+            items: {
+              required: expect.arrayContaining(["path", "description"]),
+              properties: { description: label },
+            },
+          },
+        },
+      });
+    } else {
+      expect(parameters).toMatchObject({ properties: { description: label } });
+      if (descriptor === publishReport)
+        expect(parameters.required).toContain("description");
+    }
+  }
+});
+
 describe("governed tool execution policy", () => {
   beforeEach(() => vi.clearAllMocks());
 
