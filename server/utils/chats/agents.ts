@@ -27,25 +27,31 @@ export async function grepAgents({
 
   // If the workspace is in automatic mode, check if the workspace supports native tooling
   // to determine if the agent flow should be used or not.
-  if (workspace?.chatMode === "automatic")
+  if (!workspace.pinnedAgentId && workspace?.chatMode === "automatic")
     nativeToolingEnabled = await Workspace.supportsNativeToolCalling(workspace);
 
   const explicitlyInvoked = message.startsWith("@agent");
   const requestedAgent =
-    Number(predefinedAgentId) > 0
+    !workspace.pinnedAgentId && Number(predefinedAgentId) > 0
       ? await PredefinedAgent.get(Number(predefinedAgentId), {
           enabledOnly: true,
         })
       : null;
-  const defaultAgentId = requestedAgent
-    ? null
-    : await PredefinedAgent.defaultId();
+  const defaultAgentId =
+    workspace.pinnedAgentId || requestedAgent
+      ? null
+      : await PredefinedAgent.defaultId();
   const predefinedAgent =
     requestedAgent ||
     (defaultAgentId
       ? await PredefinedAgent.get(defaultAgentId, { enabledOnly: true })
       : null);
-  if (explicitlyInvoked || nativeToolingEnabled || predefinedAgent) {
+  if (
+    workspace.pinnedAgentId ||
+    explicitlyInvoked ||
+    nativeToolingEnabled ||
+    predefinedAgent
+  ) {
     const normalizedAttachments = await normalizeAgentAttachments({
       attachments,
       workspace,
@@ -56,7 +62,9 @@ export async function grepAgents({
       workspace,
       user,
       thread,
-      agentId: predefinedAgent?.id || null,
+      agentId: workspace.pinnedAgentId
+        ? Number(predefinedAgentId) || null
+        : predefinedAgent?.id || null,
       mode: workspace.chatMode || "automatic",
       source: "workspace",
       attachments: normalizedAttachments,

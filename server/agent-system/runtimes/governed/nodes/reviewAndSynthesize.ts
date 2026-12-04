@@ -69,10 +69,13 @@ function afterReview(
 }
 
 function createApplyRevisionNode(context: GovernedContext) {
-  const { run, agent, emit } = context;
+  const { run, workspace, agent, emit } = context;
 
   return async (state: GovernedStateValue) => {
-    const availableAgents = await agentListForPrompt(agent.id);
+    const availableAgents = await agentListForPrompt(
+      agent.id,
+      workspace.pinnedAgentId
+    );
     const revised = validatePlan(
       {
         goal: state.plan!.goal,

@@ -121,7 +121,10 @@ function createControllerNode(
             review: converted.partial ? { status: "partial" } : null,
           };
         }
-        const agents = await agentListForPrompt(agent.id);
+        const agents = await agentListForPrompt(
+          agent.id,
+          workspace.pinnedAgentId
+        );
         const allControllerToolDescriptors = visibleToolDescriptorsForAgent(
           agent,
           {

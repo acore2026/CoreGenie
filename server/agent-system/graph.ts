@@ -79,7 +79,7 @@ async function buildAgentGraph({
   const allowActions =
     !["query", "chat"].includes(run.mode) && run.source !== "embed";
   const availableAgents = allowActions
-    ? await agentListForPrompt(agent?.id)
+    ? await agentListForPrompt(agent?.id, workspace.pinnedAgentId)
     : [];
   const strictSelection = Array.isArray(run.configuration?.toolOverrides);
   const visibleToolIds = new Set(

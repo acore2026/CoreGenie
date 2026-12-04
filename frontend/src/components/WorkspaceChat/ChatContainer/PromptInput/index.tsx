@@ -58,6 +58,7 @@ interface PromptInputProps {
   workspace?: {
     slug?: string;
     showAgentCommand?: boolean;
+    pinnedAgentId?: number | null;
     [key: string]: unknown;
   };
   submit: (event: FormEvent | KeyboardEvent) => void;
@@ -85,7 +86,7 @@ function PromptInput({
 }: PromptInputProps) {
   const { t } = useTranslation();
   const { user } = useUser();
-  const { selectedAgent } = usePredefinedAgent();
+  const { selectedAgent } = usePredefinedAgent(workspace?.pinnedAgentId);
   const { showAgentCommand = true } = workspace ?? {};
   const { isDisabled: attachmentsDisabled } = useIsDisabled();
   const { uploading = 0 } = useDndUploader();
@@ -477,7 +478,13 @@ function PromptInput({
                       textareaRef={textareaRef}
                     />
                   )}
-                  <AgentSwitcher disabled={agentSessionActive} />
+                  {workspace?.pinnedAgentId ? (
+                    <span className="px-2 text-xs font-medium text-theme-text-secondary">
+                      {selectedAgent?.name || "工具应用构建助手"}
+                    </span>
+                  ) : (
+                    <AgentSwitcher disabled={agentSessionActive} />
+                  )}
                 </div>
                 <div className="flex min-w-0 items-center justify-end gap-x-1 md:gap-x-1.5">
                   <WorkspaceModelPicker

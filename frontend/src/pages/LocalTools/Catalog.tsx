@@ -1,5 +1,9 @@
-import { Link } from "react-router-dom";
-import { ArrowRight } from "@phosphor-icons/react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api } from "@/utils/api";
+import { WORKSPACE_CREATED_EVENT } from "@/components/Sidebar/events";
+import type { WorkspaceRecord } from "@coregenie/contracts";
+import { MagicWand, ArrowRight } from "@phosphor-icons/react";
 import { isMobile } from "react-device-detect";
 import { useTranslation } from "react-i18next";
 import Sidebar, { SidebarMobileHeader } from "@/components/Sidebar";
@@ -51,6 +55,28 @@ const plannedCategories = ["documents", "data", "meetings"] as const;
 
 export default function ToolCatalog() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState("");
+  async function openStudio() {
+    if (opening) return;
+    setOpening(true);
+    setError("");
+    try {
+      const { workspace } = await api.post<{ workspace: WorkspaceRecord }>(
+        "/tool-apps/studio"
+      );
+      window.dispatchEvent(
+        new CustomEvent(WORKSPACE_CREATED_EVENT, { detail: { workspace } })
+      );
+      navigate(paths.workspace.chat(workspace.slug));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : t("local_tools.studio_error")
+      );
+      setOpening(false);
+    }
+  }
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-theme-bg-chat text-theme-text-primary">
       {isMobile ? <SidebarMobileHeader /> : <Sidebar />}
@@ -58,8 +84,28 @@ export default function ToolCatalog() {
         <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-semibold">{t("local_tools.nav")}</h1>
-            <LanguageToggle />
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={opening}
+                onClick={openStudio}
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary-button px-4 py-2 text-sm font-semibold text-slate-950 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-button focus-visible:ring-offset-2 disabled:opacity-60"
+              >
+                <MagicWand size={18} weight="bold" />
+                {t(
+                  opening
+                    ? "local_tools.studio_opening"
+                    : "local_tools.studio_create"
+                )}
+              </button>
+              <LanguageToggle />
+            </div>
           </div>
+          {error && (
+            <p role="alert" className="mt-2 text-sm text-red-500">
+              {error}
+            </p>
+          )}
           <p className="mt-2 text-sm leading-6 text-theme-text-secondary">
             {t("local_tools.catalog_description")}
           </p>

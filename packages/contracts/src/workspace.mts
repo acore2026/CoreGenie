@@ -29,6 +29,7 @@ export interface WorkspaceThreadRecord {
 }
 
 export interface WorkspaceRecord {
+  pinnedAgentId?: number | null;
   id: number;
   name: string;
   slug: string;

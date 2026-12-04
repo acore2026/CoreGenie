@@ -175,6 +175,8 @@ model document_vectors {
 
 model workspaces {
   toolApps tool_apps[]
+  toolStudioOwnerKey String? @unique
+  pinnedAgentId Int?
   id                           Int                            @id @default(autoincrement())
   name                         String
   slug                         String                         @unique

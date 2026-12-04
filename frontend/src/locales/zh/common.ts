@@ -78,6 +78,9 @@ const TRANSLATIONS = {
     load_skill_error: "无法加载 Skill，请关闭后重试。",
   },
   local_tools: {
+    studio_create: "让 AI 把想法做成工具",
+    studio_opening: "正在打开创作区…",
+    studio_error: "暂时无法打开创作区，请重试。",
     docAssistant,
     protocol: {
       title: "3GPP 文档速查",

@@ -177,6 +177,8 @@ const createRun = typedHandler(
       });
       return response.status(202).json({ run });
     } catch (error) {
+      if (record(error) && error.code === "WORKSPACE_AGENT_LOCKED")
+        return response.status(409).json({ error: errorMessage(error) });
       if (record(error) && error.code === "AGENT_RUN_ACTIVE")
         return response
           .status(409)

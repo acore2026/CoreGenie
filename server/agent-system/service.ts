@@ -53,7 +53,14 @@ async function submitAgentRun({
     throw Object.assign(error, { code: "AGENT_RUN_ACTIVE", run: active });
   }
   const approvalMode = "always_allow";
-  const agent = await resolveAgent(agentId);
+  const pinned = workspace.pinnedAgentId;
+  if (pinned && agentId && agentId !== pinned)
+    throw Object.assign(new Error("此工作区只能使用工具应用构建助手。"), {
+      code: "WORKSPACE_AGENT_LOCKED",
+    });
+  const agent = pinned
+    ? await resolveAgent(pinned, true)
+    : await resolveAgent(agentId);
   if (!agent) throw new Error("No enabled Agent is configured.");
   const requestedMaxRuntimeMs =
     Number(configuration.maxRuntimeMs) ||

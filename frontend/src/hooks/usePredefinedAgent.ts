@@ -22,7 +22,9 @@ export interface UsePredefinedAgentResult {
   refresh: () => Promise<Agent[]>;
 }
 
-export default function usePredefinedAgent(): UsePredefinedAgentResult {
+export default function usePredefinedAgent(
+  pinnedAgentId?: number | null
+): UsePredefinedAgentResult {
   const queryClient = useQueryClient();
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(
     storedAgentId
@@ -77,24 +79,31 @@ export default function usePredefinedAgent(): UsePredefinedAgentResult {
       window.removeEventListener(PREDEFINED_AGENT_CHANGE_EVENT, sync);
   }, []);
 
-  const selectAgent = useCallback((agentId: number | string | null) => {
-    const normalized = agentId ? Number(agentId) : null;
-    if (normalized) localStorage.setItem(STORAGE_KEY, String(normalized));
-    else localStorage.removeItem(STORAGE_KEY);
-    setSelectedAgentId(normalized);
-    window.dispatchEvent(
-      new CustomEvent(PREDEFINED_AGENT_CHANGE_EVENT, {
-        detail: { agentId: normalized },
-      })
-    );
-  }, []);
+  const selectAgent = useCallback(
+    (agentId: number | string | null) => {
+      if (pinnedAgentId) return;
+      const normalized = agentId ? Number(agentId) : null;
+      if (normalized) localStorage.setItem(STORAGE_KEY, String(normalized));
+      else localStorage.removeItem(STORAGE_KEY);
+      setSelectedAgentId(normalized);
+      window.dispatchEvent(
+        new CustomEvent(PREDEFINED_AGENT_CHANGE_EVENT, {
+          detail: { agentId: normalized },
+        })
+      );
+    },
+    [pinnedAgentId]
+  );
 
+  const effectiveId = pinnedAgentId ?? selectedAgentId;
   return {
-    agents,
+    agents: pinnedAgentId
+      ? agents.filter((agent) => agent.id === pinnedAgentId)
+      : agents,
     loading: isPending,
-    selectedAgentId,
-    defaultAgentId,
-    selectedAgent: agents.find((agent) => agent.id === selectedAgentId) || null,
+    selectedAgentId: effectiveId,
+    defaultAgentId: pinnedAgentId ?? defaultAgentId,
+    selectedAgent: agents.find((agent) => agent.id === effectiveId) || null,
     selectAgent,
     refresh,
   };

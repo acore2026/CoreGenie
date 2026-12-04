@@ -173,7 +173,8 @@ async function executeAgentRunSegment(
       })
     : null;
   const agent =
-    snapshottedAgent(initialRun) || (await resolveAgent(initialRun.agent_id));
+    snapshottedAgent(initialRun) ||
+    (await resolveAgent(initialRun.agent_id, Boolean(workspace.pinnedAgentId)));
   if (!agent) throw new Error("No enabled Agent is configured.");
   const { definition, runtime } = await requireRuntime(
     initialRun.runtimeKey || "default-react",

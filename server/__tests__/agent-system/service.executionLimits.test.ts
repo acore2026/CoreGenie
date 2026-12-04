@@ -53,6 +53,22 @@ describe("submitAgentRun execution limit override", () => {
     mockCreate.mockImplementation(async (input) => ({ id: "run-1", ...input }));
   });
 
+  it("pins the builder across submissions and rejects a different agent before enqueue", async () => {
+    const options = {
+      workspace: { id: 7, pinnedAgentId: 6 },
+      prompt: "构建工具",
+    };
+    await expect(
+      submitAgentRun({ ...options, agentId: 12 })
+    ).rejects.toMatchObject({ code: "WORKSPACE_AGENT_LOCKED" });
+    expect(mockCreate).not.toHaveBeenCalled();
+    await submitAgentRun(options);
+    expect(resolveAgent).toHaveBeenCalledWith(6, true);
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ agentId: 6 })
+    );
+  });
+
   it("stores an unlimited execution snapshot for new runs", async () => {
     await submitAgentRun({
       workspace: { id: 7, chatMode: "automatic" },

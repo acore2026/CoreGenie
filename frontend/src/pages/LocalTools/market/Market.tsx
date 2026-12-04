@@ -38,11 +38,6 @@ export default function Market() {
       <h2 id="market-title" className="text-lg font-semibold">
         {lang === "en" ? "Tool market" : "工具市场"}
       </h2>
-      <p className="mt-1 text-sm text-theme-text-secondary">
-        {lang === "en"
-          ? "To create a tool, select 工具应用构建助手 in a workspace chat."
-          : "创建工具时，在工作区对话中选择「工具应用构建助手」。"}
-      </p>
       {error && <p role="alert">{error}</p>}
       {apps?.length === 0 && (
         <p className="mt-3 text-sm">

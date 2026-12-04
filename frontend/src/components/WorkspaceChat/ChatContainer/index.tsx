@@ -121,7 +121,9 @@ export default function ChatContainer({
   const readOnly = Boolean(
     workspaceReadOnly || (threadSlug && thread?.canModify === false)
   );
-  const { selectedAgent, selectedAgentId } = usePredefinedAgent();
+  const { selectedAgent, selectedAgentId } = usePredefinedAgent(
+    workspace.pinnedAgentId
+  );
 
   const setChatHistory = useCallback(
     (updater: Parameters<typeof updateConversationHistory>[1]) =>
@@ -561,7 +563,7 @@ export default function ChatContainer({
                           centered={true}
                           examplePrompts={selectedAgent?.examplePrompts}
                         />
-                        <AgentShowcase />
+                        {!workspace.pinnedAgentId && <AgentShowcase />}
                       </>
                     )}
                   </div>

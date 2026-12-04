@@ -14,6 +14,9 @@ import {
   sweepMarket,
 } from "../../services/toolApps/index.ts";
 
+import { openPersonalToolStudio } from "../../services/toolApps/studio.ts";
+import { resolveAgent } from "../../resources/agents.ts";
+
 let database: Awaited<ReturnType<typeof createPgliteTestDb>>;
 vi.mock("../../utils/prisma/index.ts", () => ({
   default: new Proxy(
@@ -21,6 +24,60 @@ vi.mock("../../utils/prisma/index.ts", () => ({
     { get: (_target, key) => Reflect.get(database.prisma, key) }
   ),
 }));
+it("opens one private studio per account with its own membership, independent of names and other accounts", async () => {
+  const db = database.prisma;
+  const [a, b] = await Promise.all(
+    ["studio-a", "studio-b"].map((username) =>
+      db.users.create({ data: { username, password: "test" } })
+    )
+  );
+  const normal = await db.workspaces.create({
+    data: { name: "个人工具创作", slug: "same-name" },
+  });
+  const builder = await db.predefined_agents.create({
+    data: { name: "工具应用构建助手", systemPrompt: "builder" },
+  });
+  const [first, again, other] = await Promise.all([
+    openPersonalToolStudio(a.id),
+    openPersonalToolStudio(a.id),
+    openPersonalToolStudio(b.id),
+  ]);
+  expect(first).toEqual(again);
+  expect(first).toMatchObject({
+    name: "个人工具创作",
+    accessMode: "private",
+    pinnedAgentId: builder.id,
+  });
+  expect(new Set([normal.id, first.id, other.id]).size).toBe(3);
+  expect(
+    await db.workspace_users.findMany({
+      where: { workspace_id: first.id },
+      select: { user_id: true },
+    })
+  ).toEqual([{ user_id: a.id }]);
+  await db.workspaces.update({
+    where: { id: first.id },
+    data: { name: "重命名" },
+  });
+  expect((await openPersonalToolStudio(a.id)).id).toBe(first.id);
+  const single = await openPersonalToolStudio(null);
+  expect(single.id).not.toBe(first.id);
+  expect(await openPersonalToolStudio(null)).toEqual(single);
+  await db.predefined_agents.create({
+    data: { name: "另一助手", systemPrompt: "other", isBuiltinDefault: true },
+  });
+  await db.predefined_agents.update({
+    where: { id: builder.id },
+    data: { enabled: false },
+  });
+  await expect(openPersonalToolStudio(a.id)).rejects.toMatchObject({
+    status: 503,
+  });
+  expect(await resolveAgent(builder.id, true)).toBeNull();
+  expect(
+    await db.workspaces.count({ where: { toolStudioOwnerKey: { not: null } } })
+  ).toBe(3);
+}, 30000);
 let root: string;
 beforeAll(async () => {
   database = await createPgliteTestDb();
