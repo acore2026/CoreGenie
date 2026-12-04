@@ -80,39 +80,61 @@ export default function ToolCatalog() {
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-theme-bg-chat text-theme-text-primary">
       {isMobile ? <SidebarMobileHeader /> : <Sidebar />}
-      <main className="min-w-0 flex-1 overflow-y-auto px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-24 md:px-8 md:pt-8">
+      <main className="min-w-0 flex-1 overflow-y-auto px-4 pb-12 pt-24 md:px-8 md:pt-8">
         <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-semibold">{t("local_tools.nav")}</h1>
             <LanguageToggle />
           </div>
-          <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-10 flex flex-col items-end gap-2 md:bottom-6 md:right-6">
-            {error && (
-              <p
-                role="alert"
-                className="max-w-64 rounded-lg border border-theme-sidebar-border bg-theme-bg-chat px-3 py-2 text-sm text-theme-text-primary"
-              >
-                {error}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={opening}
-              aria-busy={opening}
-              onClick={openStudio}
-              className="flex h-16 w-16 flex-col items-center justify-center gap-1 rounded-2xl bg-primary-button text-xs font-semibold leading-tight text-slate-950 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-button focus-visible:ring-offset-2 disabled:opacity-70"
-            >
-              <MagicWand size={22} weight="bold" aria-hidden="true" />
-              {t(
-                opening
-                  ? "local_tools.studio_opening"
-                  : "local_tools.studio_create"
-              )}
-            </button>
-          </div>
           <p className="mt-2 text-sm leading-6 text-theme-text-secondary">
             {t("local_tools.catalog_description")}
           </p>
+          <button
+            type="button"
+            onClick={openStudio}
+            disabled={opening}
+            aria-busy={opening}
+            aria-labelledby="studio-title studio-action"
+            aria-describedby="studio-description"
+            className="group mt-6 grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 rounded-xl bg-primary-button p-5 text-left text-slate-950 hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-button disabled:cursor-wait disabled:opacity-75 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:px-7 lg:py-6"
+          >
+            <span
+              className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-950/10 lg:h-16 lg:w-16"
+              aria-hidden="true"
+            >
+              <MagicWand size={32} weight="duotone" />
+            </span>
+            <span className="min-w-0">
+              <span
+                id="studio-title"
+                className="block text-xl font-bold leading-tight sm:text-2xl"
+              >
+                {t("local_tools.studio_create")}
+              </span>
+              <span
+                id="studio-description"
+                className="mt-1.5 block text-sm leading-5"
+              >
+                {t("local_tools.studio_description")}
+              </span>
+            </span>
+            <span
+              id="studio-action"
+              className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-slate-950 px-5 text-base font-semibold text-slate-50 lg:col-span-1"
+            >
+              {t(
+                opening
+                  ? "local_tools.studio_opening"
+                  : "local_tools.studio_enter"
+              )}
+              <ArrowRight size={20} weight="bold" aria-hidden="true" />
+            </span>
+          </button>
+          {error && (
+            <p role="alert" className="mt-2 text-sm text-theme-text-primary">
+              {error}
+            </p>
+          )}
           <section className="mt-8" aria-labelledby="standard-tools-title">
             <h2 id="standard-tools-title" className="text-lg font-semibold">
               {t("local_tools.catalog.standards")}

@@ -7,7 +7,9 @@ const TRANSLATIONS = {
     en: "EN",
   },
   local_tools: {
-    studio_create: "Build a tool",
+    studio_create: "Build a tool with AI",
+    studio_description: "Tell the assistant which task you want to simplify. It will build and test your tool in your private workspace.",
+    studio_enter: "Open studio",
     studio_opening: "Opening…",
     studio_error: "Could not open your tool studio. Please try again.",
     docAssistant,

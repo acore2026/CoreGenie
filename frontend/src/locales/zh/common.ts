@@ -78,7 +78,9 @@ const TRANSLATIONS = {
     load_skill_error: "无法加载 Skill，请关闭后重试。",
   },
   local_tools: {
-    studio_create: "AI 做工具",
+    studio_create: "用 AI 做个工具",
+    studio_description: "说说你想简化哪项工作，助手会在你的私有工作区制作并测试工具。",
+    studio_enter: "进入创作区",
     studio_opening: "打开中…",
     studio_error: "暂时无法打开创作区，请重试。",
     docAssistant,
