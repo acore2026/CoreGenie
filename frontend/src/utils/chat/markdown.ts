@@ -57,12 +57,29 @@ const markdown = markdownIt({
   },
 });
 
+// Only tool-app routes from this installation use workbench navigation.
+export function toolAppPath(href: string) {
+  try {
+    const url = new URL(href, window.location.href);
+    if (
+      url.origin === window.location.origin &&
+      /^\/tools\/apps\/[^/]+\/?$/.test(url.pathname)
+    )
+      return url.pathname + url.search + url.hash;
+  } catch {
+    // Other Markdown links keep the normal link behavior.
+  }
+  return null;
+}
+
 // Add custom renderer for strong tags to handle theme colors
 markdown.renderer.rules.strong_open = () => '<strong class="text-white">';
 markdown.renderer.rules.strong_close = () => "</strong>";
 markdown.renderer.rules.link_open = (tokens, idx) => {
   const token = tokens[idx];
   const href = token.attrGet("href") ?? "";
+  const appPath = toolAppPath(href);
+  if (appPath) return `<a href="${HTMLEncode(appPath)}">`;
   return `<a href="${HTMLEncode(href)}" target="_blank" rel="noopener noreferrer">`;
 };
 
