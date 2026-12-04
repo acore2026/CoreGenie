@@ -1,6 +1,13 @@
 import docAssistant from "./docAssistant.ts";
 
 const TRANSLATIONS = {
+  tool_studio_guide: {
+    title: "Tool studio guide",
+    request: "Describe your tool",
+    preview: "Try the preview",
+    publish: "Select “Publish to market”",
+    manage: "Ask for edits here. To update or unlist, go to <tools>3GPP Tools</tools> → My previews.",
+  },
   language_toggle: {
     aria_label: "Switch interface language",
     zh: "中文",

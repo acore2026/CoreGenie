@@ -260,7 +260,7 @@ export default forwardRef<ChatScrollHandle, HistoryProps>(function ChatHistory(
     <MessageActionsProvider>
       <ThoughtExpansionProvider>
         <div
-          className={`markdown text-white/80 light:text-theme-text-primary font-light ${textSizeClass} mt-16 h-[calc(100%-4rem)] md:h-[calc(83%-4rem)] pb-[100px] md:pb-20 md:mx-0 overflow-y-scroll flex flex-col items-center justify-start ${showScrollbar ? "show-scrollbar" : "no-scroll"}`}
+          className={`markdown text-white/80 light:text-theme-text-primary font-light ${textSizeClass} ${workspace.toolStudioOwnerKey ? "mt-2 min-h-0 flex-1" : "mt-16 h-[calc(100%-4rem)] md:h-[calc(83%-4rem)]"} pb-[100px] md:pb-20 md:mx-0 overflow-y-scroll flex flex-col items-center justify-start ${showScrollbar ? "show-scrollbar" : "no-scroll"}`}
           id="chat-history"
           ref={chatHistoryRef}
           onScroll={handleScroll}

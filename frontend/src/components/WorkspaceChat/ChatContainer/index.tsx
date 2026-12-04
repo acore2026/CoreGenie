@@ -11,6 +11,7 @@ import type { WorkspaceRecord } from "@coregenie/contracts";
 import type { ChatMessage, ChatCommand } from "@/utils/chat/messages";
 import type { createAgentSSETransport } from "@/utils/chat/agent";
 import ChatHistory from "./ChatHistory";
+import ToolStudioGuide from "./ToolStudioGuide";
 import { CLEAR_ATTACHMENTS_EVENT, useDndUploader } from "./DnDWrapper";
 import PromptInput, {
   PROMPT_INPUT_EVENT,
@@ -525,6 +526,8 @@ export default function ChatContainer({
     };
   }, [runtimeKey, setLoadingResponse]);
 
+  const studioGuide = workspace.toolStudioOwnerKey ? <ToolStudioGuide /> : null;
+
   if (isEmpty) {
     return (
       <ChatSidebarProvider>
@@ -538,8 +541,13 @@ export default function ChatContainer({
             <div className="relative bg-theme-bg-chat w-full h-full overflow-hidden">
               {isMobile && <SidebarMobileHeader />}
               <DnDFileUploaderWrapper disabled={readOnly}>
-                <div className="flex flex-col h-full w-full items-center justify-center">
-                  <div className="flex flex-col items-center w-full max-w-[920px]">
+                {studioGuide}
+                <div
+                  className={`flex w-full flex-col items-center ${studioGuide ? "min-h-0 flex-1 justify-start overflow-y-auto py-4" : "h-full justify-center"}`}
+                >
+                  <div
+                    className={`flex flex-col items-center w-full max-w-[920px] ${studioGuide ? "my-auto" : ""}`}
+                  >
                     {readOnly ? (
                       <ReadOnlyThreadNotice
                         thread={thread}
@@ -599,7 +607,10 @@ export default function ChatContainer({
           <div className="relative bg-theme-bg-chat text-theme-text-primary h-full overflow-hidden">
             {isMobile && <SidebarMobileHeader />}
             <DnDFileUploaderWrapper disabled={readOnly}>
-              <div className="flex flex-col h-full w-full pb-20 md:pb-0">
+              {studioGuide}
+              <div
+                className={`flex flex-col w-full pb-20 md:pb-0 ${studioGuide ? "min-h-0 flex-1" : "h-full"}`}
+              >
                 <div className="contents">
                   <MetricsProvider>
                     <ChatHistory

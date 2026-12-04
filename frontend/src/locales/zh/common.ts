@@ -1,5 +1,12 @@
 import docAssistant from "./docAssistant.ts";
 const TRANSLATIONS = {
+  tool_studio_guide: {
+    title: "工具创作指南",
+    request: "跟助手说需求",
+    preview: "打开预览试用",
+    publish: "发布到市场",
+    manage: "改功能回这里聊。更新或下架去<tools>日常工具</tools> → 我的预览。",
+  },
   language_toggle: {
     aria_label: "切换界面语言",
     zh: "中文",
