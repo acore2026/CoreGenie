@@ -50,23 +50,27 @@ export default function ToolStudioGuide() {
           />
         </summary>
         <div className="max-h-[38dvh] overflow-y-auto px-4 pb-3">
-          <ol className="grid gap-3 md:grid-cols-3 md:gap-5">
-            {steps.map(({ label, Icon, color }) => (
-              <li key={label} className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${color}`}
-                  >
-                    <Icon size={18} weight="bold" />
-                  </span>
-                  <strong className="text-sm font-semibold">
+          <ol className="divide-y divide-theme-sidebar-border">
+            {steps.map(({ label, Icon, color }, index) => (
+              <li
+                key={label}
+                className="flex items-start gap-3 py-2 first:pt-0 last:pb-0"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-base font-bold tabular-nums ${color}`}
+                >
+                  {index + 1}
+                  <Icon size={16} weight="bold" />
+                </span>
+                <div className="min-w-0">
+                  <strong className="block text-sm font-semibold leading-7">
                     {t(`tool_studio_guide.${label}`)}
                   </strong>
+                  <p className="text-sm leading-5 text-stone-300 light:text-stone-700">
+                    {t(`tool_studio_guide.${label}_detail`)}
+                  </p>
                 </div>
-                <p className="mt-1 pl-9 text-sm leading-5 text-stone-300 light:text-stone-700 md:mt-2 md:pl-0">
-                  {t(`tool_studio_guide.${label}_detail`)}
-                </p>
               </li>
             ))}
           </ol>
