@@ -1,12 +1,8 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { isMobile } from "react-device-detect";
-import { ArrowLeft } from "@phosphor-icons/react";
-import Sidebar, { SidebarMobileHeader } from "@/components/Sidebar";
-import LanguageToggle from "@/components/LanguageToggle";
-import paths from "@/utils/paths";
-import { control } from "../proposalControls";
+import ToolPage, { control, primaryButton } from "../ToolPage";
+import ToolLogo from "../ToolLogo";
 import { api, ApiError } from "@/utils/api";
 import "./toolApp.css";
 import sdk from "./sdk.js?raw";
@@ -109,7 +105,7 @@ function ToolFrame({
     <iframe
       ref={frame}
       sandbox="allow-scripts allow-forms allow-downloads"
-      className="min-h-96 w-full flex-1 rounded-xl border border-theme-sidebar-border bg-white"
+      className="tool-app-frame block h-[68dvh] min-h-96 w-full rounded-lg border border-theme-sidebar-border bg-white"
       title={view.listing.title[lang]}
       srcDoc={doc}
     />
@@ -117,7 +113,7 @@ function ToolFrame({
 }
 
 function OpenApp({ id, preview }: { id: string; preview: boolean }) {
-  const { i18n, t } = useTranslation();
+  const { i18n } = useTranslation();
   const lang = i18n.language.startsWith("en") ? "en" : "zh";
   const en = lang === "en";
   const [view, setView] = useState<View | null>(null);
@@ -153,98 +149,77 @@ function OpenApp({ id, preview }: { id: string; preview: boolean }) {
     }
   }
   return (
-    <div className="tool-app-host flex w-full overflow-hidden bg-theme-bg-chat text-theme-text-primary">
-      {isMobile ? <SidebarMobileHeader /> : <Sidebar />}
-      <main
-        className={`flex min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-4 md:px-8 ${isMobile ? "pt-20" : "pt-6"}`}
-      >
-        <header className="mb-4 flex shrink-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Link
-              className={`${control} inline-flex items-center gap-2 text-theme-text-secondary`}
-              to={paths.tools()}
-            >
-              <ArrowLeft size={16} />
-              {t("local_tools.back_to_tools")}
+    <ToolPage
+      heading={
+        view
+          ? {
+              icon: <ToolLogo src={view.listing.icon} />,
+              title: view.listing.title[lang],
+              description: view.listing.summary[lang],
+              author: view.listing.author,
+            }
+          : undefined
+      }
+    >
+      {preview && view && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span>{en ? "Author preview" : "作者预览"}</span>
+          {view.published && (
+            <Link className={control} to={"/tools/apps/" + id}>
+              {en ? "Open published tool" : "打开市场版"}
             </Link>
-            <LanguageToggle />
-          </div>
-          {view && (
-            <div className="flex min-w-0 items-start gap-3">
-              <img
-                alt=""
-                width="40"
-                height="40"
-                className="shrink-0 rounded-lg"
-                src={view.listing.icon}
-              />
-              <div className="min-w-0 break-words">
-                <h1 className="text-2xl font-semibold">
-                  {view.listing.title[lang]}
-                </h1>
-                <p className="mt-1 text-sm text-theme-text-secondary">
-                  {view.listing.summary[lang]}
-                </p>
-              </div>
-            </div>
           )}
-          {preview && view && (
-            <div className="flex flex-wrap items-center gap-3">
-              <span>{en ? "Author preview" : "作者预览"}</span>
-              {view.published && (
-                <Link className="underline" to={"/tools/apps/" + id}>
-                  {en ? "Open published tool" : "打开市场版"}
-                </Link>
-              )}
-              {view.published !== view.build && (
-                <button
-                  className="rounded-md bg-primary-button px-3 py-2 text-white"
-                  disabled={busy}
-                  onClick={() => change("publish")}
-                >
-                  {view.published
-                    ? en
-                      ? "Publish update"
-                      : "更新市场工具"
-                    : en
-                      ? "Publish to market"
-                      : "发布到市场"}
-                </button>
-              )}
-              {view.published && (
-                <button disabled={busy} onClick={() => change("withdraw")}>
-                  {en ? "Unlist" : "下架"}
-                </button>
-              )}
-            </div>
+          {view.published !== view.build && (
+            <button
+              className={primaryButton}
+              disabled={busy}
+              onClick={() => change("publish")}
+            >
+              {view.published
+                ? en
+                  ? "Publish update"
+                  : "更新市场工具"
+                : en
+                  ? "Publish to market"
+                  : "发布到市场"}
+            </button>
           )}
-        </header>
-        {view?.acceptsFiles && (
-          <p className="mb-2 text-sm text-theme-text-secondary">
-            {en
-              ? "Files used by an operation are processed in the server sandbox."
-              : "提交操作时，所选文件会送到服务器沙箱处理。"}
-          </p>
-        )}
-        {error && (
-          <p className="p-3" role="alert">
-            {error}
-          </p>
-        )}
-        {!error && !view && (
-          <p className="p-3" role="status">
-            {en ? "Loading tool…" : "正在加载工具…"}
-          </p>
-        )}
-        {view && (
-          <ToolFrame
-            view={view}
-            endpoint={base + "/invoke" + query}
-            lang={lang}
-          />
-        )}
-      </main>
-    </div>
+          {view.published && (
+            <button
+              className={control}
+              disabled={busy}
+              onClick={() => change("withdraw")}
+            >
+              {en ? "Unlist" : "下架"}
+            </button>
+          )}
+        </div>
+      )}
+      {view?.acceptsFiles && (
+        <p className="mb-2 text-sm text-theme-text-secondary">
+          {en
+            ? "Files used by an operation are processed in the server sandbox."
+            : "提交操作时，所选文件会送到服务器沙箱处理。"}
+        </p>
+      )}
+      {error && (
+        <p className="p-3" role="alert">
+          {error}
+        </p>
+      )}
+      {!error && !view && (
+        <p className="p-3" role="status">
+          {en ? "Loading tool…" : "正在加载工具…"}
+        </p>
+      )}
+      {view && (
+        <ToolFrame
+          view={view}
+          endpoint={base + "/invoke" + query}
+          lang={lang}
+        />
+      )}
+    </ToolPage>
   );
 }
 export default function ToolApp() {

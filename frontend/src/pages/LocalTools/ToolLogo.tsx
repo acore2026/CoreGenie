@@ -1,10 +1,9 @@
 export type LocalToolId =
   "protocol-finder" | "api-cr-generator" | "tdoc-allocation" | "proposal-fill";
 
-interface ToolLogoProps {
-  tool: LocalToolId;
-  size?: "sm" | "md";
-}
+type ToolLogoProps = { size?: "sm" | "md" } & (
+  { tool: LocalToolId; src?: never } | { src: string; tool?: never }
+);
 
 function ProtocolFinderSvg() {
   return (
@@ -255,16 +254,20 @@ const ICONS: Record<LocalToolId, () => JSX.Element> = {
   "proposal-fill": ProposalFillSvg,
 };
 
-export default function ToolLogo({ tool, size = "md" }: ToolLogoProps) {
+export default function ToolLogo({ tool, src, size = "md" }: ToolLogoProps) {
   const box =
     size === "sm" ? "h-11 w-11 p-1.5 rounded-xl" : "h-12 w-12 p-1.5 rounded-xl";
-  const Icon = ICONS[tool];
+  const Icon = tool ? ICONS[tool] : null;
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center border ${box} ${STYLES[tool]}`}
+      className={`inline-flex shrink-0 items-center justify-center border ${box} ${STYLES[tool ?? "protocol-finder"]}`}
     >
-      <Icon />
+      {Icon ? (
+        <Icon />
+      ) : (
+        <img src={src} alt="" className="h-full w-full object-contain" />
+      )}
     </span>
   );
 }
