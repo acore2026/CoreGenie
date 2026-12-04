@@ -96,10 +96,10 @@ export default function ToolCatalog() {
             aria-busy={opening}
             aria-labelledby="studio-title studio-action"
             aria-describedby="studio-description"
-            className="group mt-6 grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 rounded-xl bg-primary-button p-5 text-left text-slate-950 hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-button disabled:cursor-wait disabled:opacity-75 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:px-7 lg:py-6"
+            className="group mt-6 grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 rounded-xl border border-[#504651] bg-[#302c32] p-5 text-left text-theme-text-primary light:border-[#dfd5e0] light:bg-[#f6f2f5] enabled:hover:border-[#c2a1cb] light:enabled:hover:border-[#87658f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d9bde0] light:focus-visible:outline-[#694675] disabled:cursor-wait lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:px-7 lg:py-6"
           >
             <span
-              className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-950/10 lg:h-16 lg:w-16"
+              className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#493d4d] text-[#e2c7e7] light:bg-[#e9dfea] light:text-[#694675] lg:h-16 lg:w-16"
               aria-hidden="true"
             >
               <MagicWand size={32} weight="duotone" />
@@ -113,14 +113,14 @@ export default function ToolCatalog() {
               </span>
               <span
                 id="studio-description"
-                className="mt-1.5 block text-sm leading-5"
+                className="mt-1.5 block text-base leading-6 text-stone-300 light:text-stone-600"
               >
                 {t("local_tools.studio_description")}
               </span>
             </span>
             <span
               id="studio-action"
-              className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-slate-950 px-5 text-base font-semibold text-slate-50 lg:col-span-1"
+              className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#d9bde0] px-5 text-base font-semibold text-[#38283e] light:bg-[#694675] light:text-stone-50 lg:col-span-1"
             >
               {t(
                 opening
