@@ -7,8 +7,8 @@ const TRANSLATIONS = {
     en: "EN",
   },
   local_tools: {
-    studio_create: "Build a tool with AI",
-    studio_opening: "Opening your studio…",
+    studio_create: "Build a tool",
+    studio_opening: "Opening…",
     studio_error: "Could not open your tool studio. Please try again.",
     docAssistant,
     protocol: {
