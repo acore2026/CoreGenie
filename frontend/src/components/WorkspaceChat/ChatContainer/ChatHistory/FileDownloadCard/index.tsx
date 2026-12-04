@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import { saveAs } from "file-saver";
 import { DownloadSimple, CircleNotch } from "@phosphor-icons/react";
+import { resultFileTitle } from "@/utils/resultFileTitle";
 import { humanFileSize } from "@/utils/numbers";
 import StorageFiles from "@/models/files";
 import Workspace from "@/models/workspace";
@@ -17,9 +18,6 @@ function FileDownloadCard({
   const { t } = useTranslation();
   const content = isRecord(props.content) ? props.content : {};
   const filename = typeof content.filename === "string" ? content.filename : "";
-  const description =
-    (typeof content.description === "string" && content.description.trim()) ||
-    t("chat_window.file_download.unlabelled");
   const storageFilename =
     typeof content.storageFilename === "string" ? content.storageFilename : "";
   const fileSize =
@@ -27,6 +25,12 @@ function FileDownloadCard({
   const workspaceSlug =
     typeof content.workspaceSlug === "string" ? content.workspaceSlug : "";
   const workspacePath = typeof content.path === "string" ? content.path : "";
+  const displayName =
+    filename ||
+    workspacePath.split("/").filter(Boolean).pop() ||
+    storageFilename ||
+    t("chat_window.file_download.unknown");
+  const title = resultFileTitle(content.description, displayName);
   const archive = content.archive === true;
   const { badge, badgeBg, badgeText, fileType } = getFileDisplayInfo(
     filename,
@@ -68,14 +72,13 @@ function FileDownloadCard({
             </div>
             <div className="flex flex-col min-w-0">
               <p
-                title={description}
+                title={title}
                 className="text-theme-text-primary text-sm font-medium break-words leading-snug"
               >
-                {description}
+                {title}
               </p>
               <p className="text-theme-text-secondary text-xs leading-snug mt-1 break-all">
-                {filename || t("chat_window.file_download.unknown")}
-                {" · "}
+                {title !== displayName && `${displayName} · `}
                 {archive
                   ? t("chat_window.file_download.folder_hint")
                   : [
@@ -96,7 +99,7 @@ function FileDownloadCard({
               (!storageFilename && !(workspaceSlug && workspacePath))
             }
             aria-label={t("chat_window.file_download.download_named", {
-              name: filename,
+              name: displayName,
             })}
             className="flex min-h-10 items-center gap-x-2 px-3 py-2 rounded-lg border border-theme-sidebar-border hover:bg-theme-sidebar-item-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-button transition-colors text-theme-text-primary text-sm font-medium flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >

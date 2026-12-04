@@ -2794,7 +2794,6 @@ const TRANSLATIONS = {
       no_files: "当前对话没有已解析文件",
     },
     file_download: {
-      unlabelled: "历史附件（未填写说明）",
       results: "结果文件",
       folder_hint: "打包下载，包含目录内的文件和图片",
       download_named: "下载 {{name}}",

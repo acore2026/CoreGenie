@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { CircleNotch, DownloadSimple } from "@phosphor-icons/react";
 import StorageFiles from "@/models/files";
 import showToast from "@/utils/toast";
+import { resultFileTitle } from "@/utils/resultFileTitle";
 import { humanFileSize } from "@/utils/numbers";
 
 // File extension → display badge/colors. Lifted out of RunDetailPage with
@@ -86,6 +87,10 @@ export default function GeneratedFileCard({ file }: { file: GeneratedFile }) {
   const [downloading, setDownloading] = useState(false);
   const { badge, bg, text, type } = getFileDisplayInfo(file.filename, t);
 
+  const displayName =
+    file.filename || file.storageFilename || t("scheduledJobs.file.unknown");
+  const title = resultFileTitle(file.description, displayName);
+
   const handleDownload = async () => {
     if (downloading || !file.storageFilename) return;
     setDownloading(true);
@@ -111,12 +116,10 @@ export default function GeneratedFileCard({ file }: { file: GeneratedFile }) {
         </div>
         <div className="flex flex-col min-w-0">
           <p className="text-sm text-white light:text-slate-950 break-words">
-            {file.description?.trim() ||
-              t("chat_window.file_download.unlabelled")}
+            {title}
           </p>
           <p className="text-sm text-zinc-400 light:text-slate-600 break-all">
-            {file.filename || t("scheduledJobs.file.unknown")}
-            {" · "}
+            {title !== displayName && `${displayName} · `}
             {humanFileSize(file.fileSize, true, 1)}
             {file.fileSize && type ? " · " : ""}
             {type}
