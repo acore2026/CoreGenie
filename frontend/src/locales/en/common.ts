@@ -3,10 +3,14 @@ import docAssistant from "./docAssistant.ts";
 const TRANSLATIONS = {
   tool_studio_guide: {
     title: "Tool studio guide",
-    request: "Describe your tool",
-    preview: "Try the preview",
-    publish: "Select “Publish to market”",
-    manage: "Ask for edits here. To update or unlist, go to <tools>3GPP Tools</tools> → My previews.",
+    request: "Describe the input and result",
+    request_detail: "For example, “Compare last week’s and this week’s rosters. List who joined and who left.” Attach a sample if you have one.",
+    preview: "Try a familiar example",
+    preview_detail: "The assistant builds and tests your tool, then sends a preview. Try it with your data. If a result looks wrong, tell the assistant what you expected.",
+    publish: "Share with colleagues",
+    publish_detail: "When you’re ready, select “Publish to market” in the preview. Colleagues can then find and use your tool in 3GPP Tools.",
+    after_publish: "Manage your tool",
+    manage: "Ask for changes here. Go to <tools>3GPP Tools</tools> → My previews and select your tool to publish an update or unlist it. Updates keep the same market link.",
   },
   language_toggle: {
     aria_label: "Switch interface language",

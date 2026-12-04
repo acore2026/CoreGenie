@@ -2,10 +2,14 @@ import docAssistant from "./docAssistant.ts";
 const TRANSLATIONS = {
   tool_studio_guide: {
     title: "工具创作指南",
-    request: "跟助手说需求",
-    preview: "打开预览试用",
-    publish: "发布到市场",
-    manage: "改功能回这里聊。更新或下架去<tools>日常工具</tools> → 我的预览。",
+    request: "说清输入和结果",
+    request_detail: "比如：“粘贴上周和本周的名单，分别列出新增和移除的人。” 有样例可以一起发给助手。",
+    preview: "用自己的样例试一遍",
+    preview_detail: "助手做好并测试后会发预览链接。打开试用，结果不对就告诉助手哪一项应该是什么。",
+    publish: "发布给同事使用",
+    publish_detail: "满意后，在预览页点「发布到市场」。同事就能从「日常工具」找到并使用它。",
+    after_publish: "发布后怎么管",
+    manage: "改功能回这里找助手。到<tools>日常工具</tools> → 我的预览，选中工具可更新或下架。发布更新后，原链接仍然有效。",
   },
   language_toggle: {
     aria_label: "切换界面语言",

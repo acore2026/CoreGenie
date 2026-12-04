@@ -1,5 +1,5 @@
 import {
-  ArrowRight,
+  CaretDown,
   ChatCircleDots,
   PlayCircle,
   SlidersHorizontal,
@@ -19,7 +19,8 @@ const steps = [
   {
     label: "preview",
     Icon: PlayCircle,
-    color: "bg-emerald-400/20 text-emerald-300 light:bg-emerald-100 light:text-emerald-800",
+    color:
+      "bg-emerald-400/20 text-emerald-300 light:bg-emerald-100 light:text-emerald-800",
   },
   {
     label: "publish",
@@ -36,51 +37,64 @@ export default function ToolStudioGuide() {
       aria-label={t("tool_studio_guide.title")}
       className="mx-auto mt-8 w-full max-w-[920px] shrink-0 px-3 md:mt-16 md:px-6"
     >
-      <div className="rounded-xl border border-theme-sidebar-border bg-theme-bg-chat-input px-3 py-3 sm:px-5">
-        <ol className="grid grid-cols-3 items-stretch gap-1">
-          {steps.map(({ label, Icon, color }, i) => (
-            <li
-              key={label}
-              className="relative flex flex-col items-center justify-center gap-1.5 pr-2 text-center text-sm font-semibold text-theme-text-primary md:flex-row md:gap-2"
-            >
-              <span
-                aria-hidden="true"
-                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${color}`}
-              >
-                <Icon size={18} weight="bold" />
-              </span>
-              <span>{t(`tool_studio_guide.${label}`)}</span>
-              {i < steps.length - 1 && (
-                <ArrowRight
-                  size={14}
-                  aria-hidden="true"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 text-theme-text-secondary"
-                />
-              )}
-            </li>
-          ))}
-        </ol>
-        <p className="mt-2.5 flex items-baseline justify-center gap-1.5 border-t border-theme-sidebar-border pt-2 text-sm leading-5 text-theme-text-primary">
-          <SlidersHorizontal
-            size={15}
+      <details
+        open
+        className="group rounded-xl border border-theme-sidebar-border bg-theme-bg-chat-input text-theme-text-primary"
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+          {t("tool_studio_guide.title")}
+          <CaretDown
+            size={16}
             aria-hidden="true"
-            className="shrink-0 self-start mt-0.5 text-theme-text-secondary"
+            className="-rotate-90 group-open:rotate-0"
           />
-          <span>
-            <Trans
-              i18nKey="tool_studio_guide.manage"
-              components={{
-                tools: (
-                  <Link
-                    to={paths.tools()}
-                    className="rounded-sm font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2"
-                  />
-                ),
-              }}
+        </summary>
+        <div className="max-h-[38dvh] overflow-y-auto px-4 pb-3">
+          <ol className="grid gap-3 md:grid-cols-3 md:gap-5">
+            {steps.map(({ label, Icon, color }) => (
+              <li key={label} className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${color}`}
+                  >
+                    <Icon size={18} weight="bold" />
+                  </span>
+                  <strong className="text-sm font-semibold">
+                    {t(`tool_studio_guide.${label}`)}
+                  </strong>
+                </div>
+                <p className="mt-1 pl-9 text-sm leading-5 text-stone-300 light:text-stone-700 md:mt-2 md:pl-0">
+                  {t(`tool_studio_guide.${label}_detail`)}
+                </p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-3 flex items-start gap-2 border-t border-theme-sidebar-border pt-2 text-sm leading-5">
+            <SlidersHorizontal
+              size={18}
+              aria-hidden="true"
+              className="mt-0.5 shrink-0 text-theme-text-secondary"
             />
-          </span>
-        </p>
-      </div>
+            <p>
+              <strong className="mr-2 font-semibold">
+                {t("tool_studio_guide.after_publish")}
+              </strong>
+              <Trans
+                i18nKey="tool_studio_guide.manage"
+                components={{
+                  tools: (
+                    <Link
+                      to={paths.tools()}
+                      className="rounded-sm font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2"
+                    />
+                  ),
+                }}
+              />
+            </p>
+          </div>
+        </div>
+      </details>
     </aside>
   );
 }
