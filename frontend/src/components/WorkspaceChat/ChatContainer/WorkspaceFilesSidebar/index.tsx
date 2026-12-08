@@ -573,12 +573,14 @@ interface WorkspaceFilesSidebarProps {
   workspace?: WorkspaceSummary | null;
   history?: import("@/utils/taskPlan").PlanMessage[];
   showFiles?: boolean;
+  showStudioGuide?: boolean;
 }
 
 function WorkspaceFilesSidebar({
   workspace,
   history = [],
   showFiles = true,
+  showStudioGuide = false,
 }: WorkspaceFilesSidebarProps) {
   const { sidebarOpen, closeSidebar } = useWorkspaceFilesSidebar();
   const [isPermanent, setIsPermanent] = useState(
@@ -596,7 +598,7 @@ function WorkspaceFilesSidebar({
   if (isPermanent)
     return (
       <aside className="flex h-full w-[280px] shrink-0 flex-col border-l border-theme-sidebar-border xl:w-[330px] 2xl:w-[380px]">
-        <TaskPlanPanel history={history} />
+        <TaskPlanPanel history={history} showStudioGuide={showStudioGuide} />
         {showFiles && (
           <div className="min-h-0 flex-1">
             <WorkspaceFilesPanel workspace={workspace} />
@@ -620,7 +622,11 @@ function WorkspaceFilesSidebar({
         <Dialog.Title className="sr-only">
           <PanelTitle />
         </Dialog.Title>
-        <TaskPlanPanel history={history} onClose={closeSidebar} />
+        <TaskPlanPanel
+          history={history}
+          onClose={closeSidebar}
+          showStudioGuide={showStudioGuide}
+        />
         {showFiles && (
           <div className="min-h-0 flex-1">
             <WorkspaceFilesPanel workspace={workspace} />

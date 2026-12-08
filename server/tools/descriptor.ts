@@ -208,22 +208,18 @@ export async function executeRegisteredTool(
     return typeof existing.result === "string"
       ? existing.result
       : JSON.stringify(existing.result);
-  return context.runOperation(opKey, async () => {
+  const consecutive = context.recordConsecutiveOperation(opKey);
+  const response = await context.runOperation(opKey, async (queued) => {
     context.consumeToolCall();
     const attempt = context.recordOperation(opKey);
-    const durableExecutions = await AgentToolExecution.findOperation(
-      context.run.id,
-      context.taskId,
-      opKey
-    );
-    const previousExecution =
-      context.operationResult(opKey) || durableExecutions.at(-1) || null;
+    // Share a successful in-flight read. A later call must see current state.
+    const previousExecution = queued ? context.operationResult(opKey) : null;
     if (
       descriptor.effect === "read" &&
       descriptor.idempotency === "safe" &&
       reusableExecution(previousExecution)
     ) {
-      return skipWithoutProgress({
+      return recordSkippedExecution({
         descriptor,
         context,
         callId,
@@ -231,34 +227,6 @@ export async function executeRegisteredTool(
         args,
         attempt,
         result: reusableResult(previousExecution),
-      });
-    }
-    if (
-      descriptor.effect === "read" &&
-      previousExecution &&
-      // An interrupt leaves the call running so replay can consume the
-      // user's answer. Only terminal executions can be failed retries.
-      ["completed", "failed", "skipped", "cancelled"].includes(
-        previousExecution.status
-      ) &&
-      !reusableExecution(previousExecution) &&
-      previousExecution.retryable !== true
-    ) {
-      const blocked = {
-        ok: false,
-        code: "NO_PROGRESS",
-        summary:
-          "这一步之前已经失败，并且该错误不能通过原样重试解决。请换一种方式或根据现有资料完成任务。",
-        retryable: false,
-      };
-      return skipWithoutProgress({
-        descriptor,
-        context,
-        callId,
-        opKey,
-        args,
-        attempt,
-        result: blocked,
       });
     }
     const family =
@@ -295,24 +263,6 @@ export async function executeRegisteredTool(
         summary:
           family.blockedSummary ||
           "Related operations have already failed repeatedly. Use the documented recovery operation or finish with the available evidence.",
-        retryable: false,
-      };
-      return skipWithoutProgress({
-        descriptor,
-        context,
-        callId,
-        opKey,
-        args,
-        attempt,
-        result: blocked,
-      });
-    }
-    if (attempt > 2) {
-      const blocked = {
-        ok: false,
-        code: "NO_PROGRESS",
-        summary:
-          "This exact operation has already been attempted twice. Change the approach or finish with the available evidence.",
         retryable: false,
       };
       return skipWithoutProgress({
@@ -479,6 +429,12 @@ export async function executeRegisteredTool(
       });
       return JSON.stringify(failure);
     }
+  });
+  if (consecutive !== 10) return response;
+  return JSON.stringify({
+    ...JSON.parse(response),
+    repeatCallNotice:
+      "你已连续 10 次使用相同参数调用此工具。请检查这些调用是否仍在推进任务。重复调用没有冷却时间，无需等待。",
   });
 }
 function toLangChainTool(

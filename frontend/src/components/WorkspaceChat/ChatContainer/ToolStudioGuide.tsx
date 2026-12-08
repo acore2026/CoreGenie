@@ -30,12 +30,20 @@ const steps = [
   },
 ] as const;
 
-export default function ToolStudioGuide() {
+export default function ToolStudioGuide({
+  inSidebar = false,
+}: {
+  inSidebar?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <aside
       aria-label={t("tool_studio_guide.title")}
-      className="mx-auto mt-8 w-full max-w-[920px] shrink-0 px-3 md:mt-16 md:px-6"
+      className={
+        inSidebar
+          ? "shrink-0 px-3 pt-3"
+          : "mx-auto mt-8 w-full max-w-[920px] shrink-0 px-3 md:mt-16 md:px-6"
+      }
     >
       <details
         open
@@ -49,7 +57,9 @@ export default function ToolStudioGuide() {
             className="-rotate-90 group-open:rotate-0"
           />
         </summary>
-        <div className="max-h-[38dvh] overflow-y-auto px-4 pb-3">
+        <div
+          className={`overflow-y-auto px-4 pb-3 ${inSidebar ? "max-h-[25dvh]" : "max-h-[38dvh]"}`}
+        >
           <ol className="divide-y divide-theme-sidebar-border">
             {steps.map(({ label, Icon, color }, index) => (
               <li

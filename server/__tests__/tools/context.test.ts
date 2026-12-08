@@ -64,5 +64,11 @@ describe("AgentToolContext budgets", () => {
     expect(firstTask.recordOperation("same-operation")).toBe(1);
     expect(firstTask.recordOperation("same-operation")).toBe(2);
     expect(secondTask.recordOperation("same-operation")).toBe(1);
+
+    expect(firstTask.recordConsecutiveOperation("preview")).toBe(1);
+    expect(secondTask.recordConsecutiveOperation("edit")).toBe(1);
+    expect(firstTask.recordConsecutiveOperation("preview")).toBe(2);
+    expect(firstTask.recordConsecutiveOperation("edit")).toBe(1);
+    expect(firstTask.recordConsecutiveOperation("preview")).toBe(1);
   });
 });

@@ -607,10 +607,7 @@ export default function ChatContainer({
           <div className="relative bg-theme-bg-chat text-theme-text-primary h-full overflow-hidden">
             {isMobile && <SidebarMobileHeader />}
             <DnDFileUploaderWrapper disabled={readOnly}>
-              {studioGuide}
-              <div
-                className={`flex flex-col w-full pb-20 md:pb-0 ${studioGuide ? "min-h-0 flex-1" : "h-full"}`}
-              >
+              <div className="flex h-full w-full flex-col pb-20 md:pb-0">
                 <div className="contents">
                   <MetricsProvider>
                     <ChatHistory
@@ -654,6 +651,7 @@ export default function ChatContainer({
           key={runtimeKey}
           workspace={workspace}
           history={chatHistory}
+          showStudioGuide={Boolean(workspace.toolStudioOwnerKey)}
           showFiles={!workspaceReadOnly}
         />
       </div>

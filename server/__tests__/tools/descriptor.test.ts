@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../models/agentToolExecution.ts", () => ({
   AgentToolExecution: {
     get: vi.fn().mockResolvedValue(null),
-    findOperation: vi.fn().mockResolvedValue([]),
     begin: vi.fn().mockResolvedValue({}),
     finish: vi.fn().mockResolvedValue({}),
   },
@@ -107,67 +106,73 @@ describe("governed tool execution policy", () => {
     expect(JSON.parse(await invoke("after")).ok).toBe(true);
   });
 
-  it("reuses a successful read and stops after repeated calls add no new result", async () => {
-    const emit = vi.fn().mockResolvedValue(undefined);
-    const execute = vi.fn().mockResolvedValue("usable result");
-    const wrapped = toLangChainTool(
+  it.each([true, false])(
+    "returns fresh results and only advises on the tenth consecutive call (action=%s)",
+    async (action) => {
+      let version = 0;
+      const wrapped = toLangChainTool(
+        defineTool({
+          id: "repeat.test",
+          description: "Return the current version",
+          schema: z.object({ value: z.string() }),
+          execute: () => ++version,
+          action,
+        }),
+        context()
+      );
+
+      const invoke = async (value: string) =>
+        JSON.parse(await wrapped.invoke({ value }));
+      for (let i = 1; i <= 9; i++) {
+        expect((await invoke("same")).repeatCallNotice).toBeUndefined();
+      }
+      await invoke("different");
+      for (let i = 1; i <= 11; i++) {
+        const result = await invoke("same");
+        expect(result).toMatchObject({ code: "OK", data: 10 + i });
+        if (i === 10) expect(result.repeatCallNotice).toContain("无需等待");
+        else expect(result.repeatCallNotice).toBeUndefined();
+      }
+    }
+  );
+
+  it("rebuilds a preview of the same directory after editing the package", async () => {
+    const { preview } = await import("../../tools/toolApps.ts");
+    const ctx = context();
+    let valid = false;
+    const build = vi.fn(() => {
+      if (!valid) throw new Error("Invalid test assertion");
+      return { ok: true, code: "PREVIEW_READY", summary: "Preview is ready" };
+    });
+    const previewTool = toLangChainTool({ ...preview, execute: build }, ctx);
+    const editTool = toLangChainTool(
       defineTool({
-        id: "read.test",
-        description: "Read a test value",
-        schema: z.object({ value: z.string() }),
-        execute,
-        action: false,
+        id: "edit",
+        description: "Fix the workspace test assertion",
+        schema: z.object({}),
+        execute: () => {
+          valid = true;
+        },
       }),
-      context(emit)
+      ctx
     );
-
-    await wrapped.func({ value: "same" }, undefined, {
-      toolCall: { id: "call-1" },
-    });
-    const second = JSON.parse(
-      await wrapped.func({ value: "same" }, undefined, {
-        toolCall: { id: "call-2" },
-      })
-    );
-    for (const callId of [
-      "call-3",
-      "call-4",
-      "call-5",
-      "call-6",
-      "call-7",
-      "call-8",
-    ])
-      await wrapped.func({ value: "same" }, undefined, {
-        toolCall: { id: callId },
+    const args = { directory: "tool-apps/example" };
+    for (let i = 1; i <= 10; i++) {
+      const result = JSON.parse(await previewTool.invoke(args));
+      expect(result).toMatchObject({
+        code: "TOOL_ERROR",
+        summary: "Invalid test assertion",
       });
-
-    await expect(
-      wrapped.func({ value: "same" }, undefined, {
-        toolCall: { id: "call-9" },
-      })
-    ).rejects.toMatchObject({ code: "TASK_NO_PROGRESS", retryable: false });
-
-    expect(execute).toHaveBeenCalledTimes(1);
-    expect(second).toMatchObject({
-      ok: true,
-      code: "RESULT_REUSED",
-      reused: true,
-    });
-    expect(AgentToolExecution.finish).toHaveBeenLastCalledWith(
-      "run-1",
-      "call-9",
-      expect.objectContaining({
-        status: "skipped",
-        outcomeCode: "RESULT_REUSED",
-      })
-    );
-    expect(emit).toHaveBeenCalledWith(
-      "tool.skipped",
-      expect.objectContaining({ callId: "call-9", code: "RESULT_REUSED" })
-    );
+      if (i === 10) expect(result.repeatCallNotice).toContain("无需等待");
+    }
+    await editTool.invoke({});
+    const result = JSON.parse(await previewTool.invoke(args));
+    expect(build).toHaveBeenCalledTimes(11);
+    expect(result).toMatchObject({ code: "PREVIEW_READY" });
+    expect(result.repeatCallNotice).toBeUndefined();
   });
 
-  it("retries an identical read only after a retryable failure", async () => {
+  it("retries an identical read after a retryable failure", async () => {
     const execute = vi
       .fn()
       .mockResolvedValueOnce({
@@ -239,63 +244,52 @@ describe("governed tool execution policy", () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  it("does not retry an identical read after a non-retryable failure", async () => {
-    const execute = vi.fn().mockResolvedValue({
-      ok: false,
-      code: "NOT_FOUND",
-      summary: "Missing",
-      retryable: false,
-    });
+  it("checks again on a new read after a non-retryable result", async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "NOT_FOUND",
+        summary: "Missing",
+        retryable: false,
+      })
+      .mockResolvedValueOnce("now exists");
     const wrapped = toLangChainTool(
       defineTool({
         id: "read.missing",
-        description: "Read a missing value",
-        schema: z.object({ value: z.string() }),
+        description: "Read a file",
+        schema: z.object({}),
         execute,
         action: false,
       }),
       context()
     );
-
-    await wrapped.func({ value: "same" }, undefined, {
-      toolCall: { id: "call-1" },
-    });
-    const second = JSON.parse(
-      await wrapped.func({ value: "same" }, undefined, {
-        toolCall: { id: "call-2" },
-      })
-    );
-
-    expect(execute).toHaveBeenCalledTimes(1);
-    expect(second).toMatchObject({ ok: false, code: "NO_PROGRESS" });
+    expect(JSON.parse(await wrapped.invoke({})).code).toBe("NOT_FOUND");
+    expect(JSON.parse(await wrapped.invoke({})).data).toBe("now exists");
   });
 
-  it.each(["failed", "skipped", "cancelled", "completed"])(
-    "still blocks a persisted non-retryable %s read without a usable result",
-    async (status) => {
-      const execute = vi.fn().mockResolvedValue("unexpected retry");
-      AgentToolExecution.findOperation.mockResolvedValueOnce([
-        { status, result: null, retryable: false },
-      ]);
-      const wrapped = toLangChainTool(
-        defineTool({
-          id: "read.persisted-failure",
-          description: "Read a previously failed value",
-          schema: z.object({}),
-          execute,
-          action: false,
-        }),
-        context()
-      );
-
-      const result = JSON.parse(
-        await wrapped.func({}, undefined, { toolCall: { id: "new-call" } })
-      );
-
-      expect(result).toMatchObject({ ok: false, code: "NO_PROGRESS" });
-      expect(execute).not.toHaveBeenCalled();
-    }
-  );
+  it("replays a completed call ID without repeating the action", async () => {
+    const execute = vi.fn();
+    const result = { ok: true, code: "SAVED", summary: "Already saved" };
+    AgentToolExecution.get.mockResolvedValueOnce({
+      status: "completed",
+      result,
+    });
+    const wrapped = toLangChainTool(
+      defineTool({
+        id: "write.replay",
+        description: "Save a file",
+        schema: z.object({}),
+        execute,
+      }),
+      context()
+    );
+    const response = await wrapped.func({}, undefined, {
+      toolCall: { id: "saved" },
+    });
+    expect(JSON.parse(response)).toEqual(result);
+    expect(execute).not.toHaveBeenCalled();
+  });
 
   it("blocks a failed capability without executing more variants", async () => {
     const emit = vi.fn().mockResolvedValue(undefined);

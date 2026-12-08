@@ -28,6 +28,7 @@ export interface Budget {
   subagentCalls: number;
   actionTail: Promise<void>;
   operationCounts: Map<string, number>;
+  operationStreaks: Map<string, { key: string; count: number }>;
   operationResults: Map<string, OperationExecution>;
   operationTails: Map<string, Promise<void>>;
   failureFamilyCounts: Map<string, number>;
@@ -67,6 +68,7 @@ function initializeBudget(input: SharedBudget): Budget {
   return Object.assign(input, {
     actionTail: input.actionTail ?? Promise.resolve(),
     operationCounts: input.operationCounts ?? new Map<string, number>(),
+    operationStreaks: input.operationStreaks ?? new Map(),
     operationResults:
       input.operationResults ?? new Map<string, OperationExecution>(),
     operationTails: input.operationTails ?? new Map<string, Promise<void>>(),
@@ -177,6 +179,14 @@ class AgentToolContext {
     return count;
   }
 
+  recordConsecutiveOperation(key: string) {
+    const scope = this.taskId || "run";
+    const previous = this.budget.operationStreaks.get(scope);
+    const count = previous?.key === key ? previous.count + 1 : 1;
+    this.budget.operationStreaks.set(scope, { key, count });
+    return count;
+  }
+
   operationBudgetKey(operationKey: string) {
     return `${this.taskId || "run"}:${operationKey}`;
   }
@@ -195,10 +205,12 @@ class AgentToolContext {
     );
   }
 
-  async runOperation<T>(operationKey: string, operation: () => Promise<T>) {
+  async runOperation<T>(
+    operationKey: string,
+    operation: (queued: boolean) => Promise<T>
+  ) {
     const budgetKey = this.operationBudgetKey(operationKey);
-    const previous =
-      this.budget.operationTails.get(budgetKey) || Promise.resolve();
+    const previous = this.budget.operationTails.get(budgetKey);
     let release!: () => void;
     const current = new Promise<void>((resolve) => {
       release = resolve;
@@ -206,11 +218,13 @@ class AgentToolContext {
     this.budget.operationTails.set(budgetKey, current);
     await previous;
     try {
-      return await operation();
+      return await operation(previous !== undefined);
     } finally {
       release();
-      if (this.budget.operationTails.get(budgetKey) === current)
+      if (this.budget.operationTails.get(budgetKey) === current) {
         this.budget.operationTails.delete(budgetKey);
+        this.budget.operationResults.delete(budgetKey);
+      }
     }
   }
 

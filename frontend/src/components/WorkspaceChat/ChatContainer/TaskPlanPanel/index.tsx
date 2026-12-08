@@ -7,6 +7,7 @@ import type { PlanMessage } from "@/utils/taskPlan";
 import { cleanHeaders } from "@/utils/apiClient";
 import { baseHeaders } from "@/utils/request";
 import { conversationPlanRuns, planTasks } from "@/utils/taskPlan.ts";
+import ToolStudioGuide from "../ToolStudioGuide";
 import TaskPlanCard from "../ChatHistory/TaskPlanCard";
 
 const TERMINAL = new Set(["completed", "partial", "failed", "cancelled"]);
@@ -19,9 +20,11 @@ interface PlanSnapshot {
 export default function TaskPlanPanel({
   history = [],
   onClose,
+  showStudioGuide = false,
 }: {
   history?: PlanMessage[];
   onClose?: () => void;
+  showStudioGuide?: boolean;
 }) {
   const { t } = useTranslation();
   const selectId = useId();
@@ -86,6 +89,7 @@ export default function TaskPlanPanel({
           </button>
         </div>
       )}
+      {showStudioGuide && <ToolStudioGuide inSidebar />}
       {runs.length > 1 && (
         <div className="px-4 pt-3">
           <label htmlFor={selectId} className="sr-only">
