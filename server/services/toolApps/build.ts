@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { build, type Loader } from "esbuild";
+import { build, type BuildOptions, type Loader } from "esbuild";
 import sharp from "sharp";
 import { serverRoot } from "../../utils/paths.mts";
 import { workspaceFilesystemRoot } from "../../utils/workspaceAgentInstructions.ts";
@@ -148,18 +148,12 @@ export async function prepareBuild(
         : JSON.stringify(input);
     return schema?.includes("coregenie://FileRef");
   });
-  const bundled = await build({
-    stdin: {
-      contents:
-        'import React from "react"; import {createRoot} from "react-dom/client"; import App from "./ENTRY"; createRoot(document.getElementById("root")).render(React.createElement(App,{sdk:window.toolSDK}));',
-      sourcefile: "boot.js",
-    },
+  const bundleOptions = {
     write: false,
     bundle: true,
     minify: true,
     jsx: "automatic",
     platform: "browser",
-    outfile: "app.js",
     tsconfigRaw: {},
     logLevel: "silent",
     define: { "process.env.NODE_ENV": '"production"' },
@@ -206,10 +200,42 @@ export async function prepareBuild(
         },
       },
     ],
+  } satisfies BuildOptions;
+  const bundled = await build({
+    ...bundleOptions,
+    outfile: "app.js",
+    stdin: {
+      contents:
+        'import React from "react"; import {createRoot} from "react-dom/client"; import App from "./ENTRY"; createRoot(document.getElementById("root")).render(React.createElement(App,{sdk:window.toolSDK}));',
+      sourcefile: "boot.js",
+    },
   });
   const js = bundled.outputFiles.find((f) => f.path.endsWith(".js"))!.text;
-  const css =
-    bundled.outputFiles.find((f) => f.path.endsWith(".css"))?.text || "";
+  let stylesheet = bundled.outputFiles.find((file) =>
+    file.path.endsWith(".css")
+  );
+  let styleNotice: string | undefined;
+  if (!stylesheet) {
+    const ui = path.posix.parse(manifest.ui);
+    const companion = path.posix.join(ui.dir, ui.name + ".css");
+    if (source.has(companion)) {
+      // Older tools sometimes shipped the entry's stylesheet without importing it.
+      const styles = await build({
+        ...bundleOptions,
+        entryPoints: ["./" + companion],
+        outfile: "app.css",
+      });
+      stylesheet = styles.outputFiles[0];
+      styleNotice = `已为预览加载 ${companion}。请在 ${manifest.ui} 中添加 import ${JSON.stringify("./" + ui.name + ".css")}，再生成预览。`;
+    } else {
+      const adjacent = [...source.keys()].find(
+        (file) => file.endsWith(".css") && path.posix.parse(file).dir === ui.dir
+      );
+      if (adjacent)
+        styleNotice = `界面没有导入样式表。请确认是否需要 ${adjacent}，如需使用，请从界面代码导入并重新预览。`;
+    }
+  }
+  const css = stylesheet?.text ?? "";
   const color = "#" + id.replaceAll("-", "").slice(0, 6);
   let icon = Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="18" fill="' +
@@ -261,5 +287,5 @@ export async function prepareBuild(
     await fs.writeFile(dest, data, { mode: 0o644 });
   }
   await fs.chmod(stage, 0o755);
-  return { digest: hash.digest("hex"), listing };
+  return { digest: hash.digest("hex"), listing, styleNotice };
 }

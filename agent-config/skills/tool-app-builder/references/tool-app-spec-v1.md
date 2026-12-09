@@ -15,7 +15,7 @@
 
 所有路径相对包根目录。交付源码目录，传输需要单文件时可打成 ZIP，让 `tool.json` 位于 ZIP 根目录。工作台按工作区和源码目录分配稳定的工具 ID。工具改名时修改清单标题，继续使用同一个源码目录。新增工具请提供静态 SVG、PNG 或 WebP 图标，例如在清单中写 `"icon":"assets/icon.svg"`。平台生成 96 像素缩略图，省略时使用固定默认图标。
 
-## 2. 四个文件组成的完整示例
+## 2. 名单对比工具示例
 
 这个工具比较两份名单。每行一个名称，去除首尾空白、忽略空行和重复项，按名称排序。返回新增和移除的名称。两份名单都为空时，给出可纠正的输入错误。
 
@@ -73,6 +73,7 @@ def compare(data, ctx):
 
 ```tsx
 import { useState, type FormEvent } from "react";
+import "./App.css";
 import type { ToolProps, OutputOf } from "@coregenie/tool-app";
 
 export default function App({ sdk }: ToolProps) {
@@ -98,7 +99,7 @@ export default function App({ sdk }: ToolProps) {
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className="compare-lists" onSubmit={submit}>
       <fieldset disabled={busy}>
         <label>{en ? "Before" : "原名单"}
           <textarea value={before} onChange={e => setBefore(e.target.value)} />
@@ -119,6 +120,16 @@ export default function App({ sdk }: ToolProps) {
 ```
 
 `@coregenie/tool-app` 由作者 SDK 提供。构建器从当前包的 schemas 生成 `InputOf<操作名>` 和 `OutputOf<操作名>`。React 由 profile 提供。可拆分组件、引入本地 CSS 和静态资源。额外依赖从工作台随规范提供的 profile 清单中选择；需要清单以外的库时，在交付说明里点明依赖及用途。
+
+### `ui/App.css`
+
+```css
+.compare-lists fieldset,
+.compare-lists label {
+  display: grid;
+  gap: 0.5rem;
+}
+```
 
 ### `tests/cases.json`
 

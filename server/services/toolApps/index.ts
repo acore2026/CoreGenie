@@ -123,7 +123,7 @@ export async function previewTool(
     await fs.mkdir(root, { recursive: true });
     const stage = await fs.mkdtemp(path.join(root, "stage-"));
     try {
-      const { digest, listing } = await prepareBuild(
+      const { digest, listing, styleNotice } = await prepareBuild(
         workspaceId,
         directory,
         row.id,
@@ -152,6 +152,7 @@ export async function previewTool(
         toolId: row.id,
         build: digest,
         passed: test.passed,
+        ...(styleNotice && { styleNotice }),
         url: url(row.id) + "?preview=1",
       };
     } finally {

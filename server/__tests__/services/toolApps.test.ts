@@ -166,3 +166,69 @@ it("keeps one listing and only referenced builds across failed tests, stale publ
   await sweepMarket();
   expect(await fs.readdir(marketRoot())).toEqual([]);
 }, 30000);
+
+it("delivers a companion stylesheet for legacy tools and preserves explicit CSS imports", async () => {
+  const workspace = await database.prisma.workspaces.create({
+    data: { name: "Stylesheet test", slug: "stylesheet-test" },
+  });
+  const directory = "tool-apps/calculator";
+  const draft = path.join(
+    root,
+    "anythingllm-fs",
+    "workspaces",
+    "workspace-" + workspace.id,
+    directory
+  );
+  const ui = path.join(draft, "ui");
+  await fs.mkdir(ui, { recursive: true });
+  await fs.writeFile(
+    path.join(draft, "tool.json"),
+    JSON.stringify({
+      formatVersion: 1,
+      title: { zh: "计算器", en: "Calculator" },
+      summary: { zh: "样式测试", en: "Style test" },
+      ui: "ui/Calculator.tsx",
+      operations: { calculate: { runtime: "server-job" } },
+    })
+  );
+  const component =
+    'export default function App(){return <div className="keys"/>}';
+  const entry = path.join(ui, "Calculator.tsx");
+  await fs.writeFile(entry, component);
+  vi.spyOn(sandbox, "run").mockResolvedValue({
+    ok: true,
+    exitCode: 0,
+    stdout: '{"passed":1}',
+  });
+  const preview = () => previewTool(workspace.id, directory, null);
+  const plain = await preview();
+  expect(plain.styleNotice).toBeUndefined();
+  expect((await openTool(plain.toolId, true, null)).css).toBe("");
+
+  await fs.writeFile(path.join(ui, "layout.css"), ".keys { display: grid; }");
+  const orphan = await preview();
+  expect(orphan.styleNotice).toContain("ui/layout.css");
+  await fs.writeFile(
+    path.join(ui, "Calculator.css"),
+    '@import "./layout.css";'
+  );
+  const legacy = await preview();
+  expect(legacy.styleNotice).toContain('import "./Calculator.css"');
+  expect((await openTool(legacy.toolId, true, null)).css).toContain(
+    "display:grid"
+  );
+  expect(await fs.readFile(entry, "utf8")).toBe(component);
+  await publishTool(legacy.toolId, legacy.build, null);
+  expect((await openTool(legacy.toolId, false, null)).css).toContain(
+    "display:grid"
+  );
+
+  await fs.writeFile(path.join(ui, "theme.ts"), 'import "./active.css";');
+  await fs.writeFile(path.join(ui, "active.css"), ".keys { display: flex; }");
+  await fs.writeFile(entry, 'import "./theme";\n' + component);
+  const explicit = await preview();
+  expect(explicit.styleNotice).toBeUndefined();
+  const { css } = await openTool(explicit.toolId, true, null);
+  expect(css).toContain("display:flex");
+  expect(css).not.toContain("display:grid");
+});
