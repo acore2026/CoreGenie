@@ -1070,3 +1070,39 @@ test("English support via ?lang=en and 中文/EN toggle across Tools, Sidebar, a
 
   assert.deepEqual(errors, [], `Unexpected page errors: ${errors.join("; ")}`);
 });
+
+test("login language toggle keeps the selected label legible and keyboard focus visible", async () => {
+  await page.route("**/api/auth/config", (route) =>
+    route.fulfill({ status: 200, json: { provider: "idaas" } })
+  );
+  try {
+    await page.goto(`${baseURL}/login?lang=zh`);
+    const group = page.getByRole("group").filter({
+      has: page.getByRole("button", { name: "EN", exact: true }),
+    });
+    const english = group.getByRole("button", { name: "EN", exact: true });
+    await english.waitFor();
+    for (const [theme, width] of [["light", 1440], ["dark", 390]] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+      }, theme);
+      for (const language of ["EN", "中文"]) {
+        const button = group.getByRole("button", { name: language, exact: true });
+        await button.click();
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+        const color = await button.evaluate(async (element) => {
+          await Promise.all(element.getAnimations().map((animation) => animation.finished));
+          return getComputedStyle(element).color;
+        });
+        assert.equal(color, "rgb(255, 255, 255)", `${theme} / ${language}`);
+      }
+      await page.keyboard.press("Tab");
+      assert.ok(await english.evaluate((button) =>
+        button.matches(":focus-visible") && getComputedStyle(button).boxShadow !== "none"
+      ));
+    }
+  } finally {
+    await page.unroute("**/api/auth/config");
+  }
+});

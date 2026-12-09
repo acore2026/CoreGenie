@@ -21,7 +21,7 @@ export default function LanguageToggle({
     isPublic
       ? `rounded-md px-2 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
           active
-            ? "bg-slate-900 text-white"
+            ? "bg-slate-900 text-[#FFFFFF]"
             : "text-slate-600 hover:bg-black/5 hover:text-slate-900"
         }`
       : `rounded-md px-2 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-button ${

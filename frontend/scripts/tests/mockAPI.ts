@@ -22,6 +22,8 @@ export async function mockAPI(context: BrowserContext) {
       body = { success: true, user: null };
     else if (pathname.endsWith("/ping")) body = { online: true };
     else if (pathname.endsWith("/workspaces")) body = { workspaces: [] };
+    else if (pathname.endsWith("/tool-apps") || pathname.endsWith("/tool-apps/mine"))
+      body = [];
     else if (pathname.endsWith("/announcements")) body = { announcements: [] };
     else if (pathname.endsWith("/user/sidebar-preferences"))
       body = {
