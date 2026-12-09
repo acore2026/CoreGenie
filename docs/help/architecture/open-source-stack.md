@@ -83,4 +83,4 @@ CoreGenie 基于开源项目 **AnythingLLM（MIT，上游 `v1.15.0`）** 深度�
 
 ---
 
-**上一篇**：[← 部署拓扑、认证与网络边界](deployment-and-boundaries.md) ｜ **回到起点**：[架构总览](../architecture.md)
+**上一篇**：[← 部署拓扑、认证与网络边界](deployment-and-boundaries.md) ｜ **下一篇**：[用 AI 做工具：个人创作工坊与工具市场 →](ai-tool-studio.md)

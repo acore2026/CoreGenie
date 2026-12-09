@@ -3,13 +3,17 @@ const TRANSLATIONS = {
   tool_studio_guide: {
     title: "工具创作指南",
     request: "说清输入和结果",
-    request_detail: "比如：“粘贴上周和本周的名单，分别列出新增和移除的人。” 有样例可以一起发给助手。",
+    request_detail:
+      "比如：“粘贴上周和本周的名单，分别列出新增和移除的人。” 有样例可以一起发给助手。",
     preview: "用自己的样例试一遍",
-    preview_detail: "助手做好并测试后会发预览链接。打开试用，结果不对就告诉助手哪一项应该是什么。",
+    preview_detail:
+      "助手做好并测试后会发预览链接。打开试用，结果不对就告诉助手哪一项应该是什么。",
     publish: "发布给同事使用",
-    publish_detail: "满意后，在预览页点「发布到市场」。同事就能从「日常工具」找到并使用它。",
+    publish_detail:
+      "满意后，在预览页点「发布到市场」。同事就能从「日常工具」找到并使用它。",
     after_publish: "发布后怎么管",
-    manage: "改功能回这里找助手。到<tools>日常工具</tools> → 我的预览，选中工具可更新或下架。发布更新后，原链接仍然有效。",
+    manage:
+      "改功能回这里找助手。到<tools>日常工具</tools> → 我的预览，选中工具可更新或下架。发布更新后，原链接仍然有效。",
   },
   language_toggle: {
     aria_label: "切换界面语言",
@@ -90,7 +94,8 @@ const TRANSLATIONS = {
   },
   local_tools: {
     studio_create: "用 AI 做个工具",
-    studio_description: "说说你想简化哪项工作，助手会在你的私有工作区制作并测试工具。",
+    studio_description:
+      "说说你想简化哪项工作，助手会在你的私有工作区制作并测试工具。",
     studio_enter: "进入创作区",
     studio_opening: "打开中…",
     studio_error: "暂时无法打开创作区，请重试。",
@@ -1332,7 +1337,7 @@ const TRANSLATIONS = {
       guide: "使用指南",
       updates: "更新记录",
       architecture: "系统架构",
-      new_badge: "11 月更新",
+      new_badge: "12 月更新",
     },
     architecture: {
       nav_label: "架构文档目录",
@@ -1342,7 +1347,104 @@ const TRANSLATIONS = {
       diagram_preview: "架构图放大查看",
       close_preview: "关闭大图",
     },
+    december_release: {
+      badge: "12 月更新",
+      title: "黄绿区互通访问、用 AI 做工具上线，工具箱再添新能力",
+      description:
+        "12 月重点打通了黄区安全 PC 访问，上线“用 AI 做工具”和两项 3GPP 提案工具，并将无线部门的工具能力接入了“3GPP 文档速查”。",
+      access_title: "黄区也能用了，与绿区数据完全互通",
+      access_points: [
+        {
+          title: "黄区入口",
+          text: "在黄区安全 PC 上访问 aicore-y.tool.huawei.com，请求会经由黄区中转服务器转发到绿区主服务。",
+        },
+        {
+          title: "绿区入口",
+          text: "绿区办公便携继续通过 aicore.tool.huawei.com 访问。",
+        },
+        {
+          title: "同一套数据",
+          text: "两个域名背后连的是同一个平台，只是入口域名不同；w3 登录身份、工作区、对话记录、个人 Skill 和已发布工具完全互通。",
+        },
+      ],
+      studio_title: "用 AI 做工具：把重复小事做成固定工具",
+      studio_intro:
+        "平时每周都要重复的小任务，现在可以在专属私有工坊里让 AI 帮你做成带界面的小工具，确认顺手后直接发布到工具市场，之后不用每次再消耗大模型。",
+      studio_steps: [
+        {
+          title: "1. 进入个人工坊",
+          text: "在「日常工具」顶部一键打开自己的私有「个人工具创作」工作区，由专用构建助手帮你写界面、Python 逻辑和测试用例。",
+        },
+        {
+          title: "2. 跑通测试并预览",
+          text: "系统会先在隔离沙箱里跑通测试用例，再生成仅作者可见的预览页面，方便你直接试用并继续调整。",
+        },
+        {
+          title: "3. 发布与双层隔离",
+          text: "确认没问题后一键发布到工具市场；同事使用时，页面运行在受限 iframe 中，后端计算在断网沙箱内执行。",
+        },
+      ],
+      studio_open: "前往日常工具体验",
+      studio_arch: "查看实现架构",
+      tools_title: "3GPP 工具升级与新增",
+      tools_open: "打开工具",
+      tools: [
+        {
+          id: "protocol-finder",
+          badge: "升级",
+          title: "3GPP 文档速查",
+          contributor: "刘佳明 / 景昊（集成无线部门工具能力）",
+          description:
+            "在原“规范查询”基础上集成了来自无线部门的工具能力。现在支持直接输提案号（如 S2-2500105）、规范号、RFC 或 IETF Draft 查看原文（支持 Rel-20 Word 在线转 PDF 及 KI 分册筛选），还可以按会议查议程、主席纪要和报告，查 CR，或通过粘贴编号、目录链接和 Excel 批量打包下载。",
+        },
+        {
+          id: "api-cr-generator",
+          badge: "新增",
+          title: "API 版本更新 CR 生成",
+          contributor: "张雪飞",
+          description:
+            "读取会后整理的 API_impacts 表格，支持一键从 3GPP 官网拉取基线规范或上传本地基线，按规范和 Release 自动计算 API 版本号，并基于官方 CR-Form-v13.0.1 模板批量生成带修订标记的 CR Word，全过程在浏览器本地完成。",
+        },
+        {
+          id: "tdoc-allocation",
+          badge: "新增",
+          title: "文稿号申请表导出",
+          contributor: "张雪飞",
+          description:
+            "批量选择待提交的 Word 提案（CR、pCR、普通技术提案或 LS），自动提取封面中的标题、来源、Release、规范号与版本等字段，补全议题号后直接导出标准 21 列 Template_Bulk_TDoc_Allocation.xlsx，衔接下一步的「提案编号回填工具」。",
+        },
+      ],
+      credit: "贡献人：{{name}}",
+      more_title: "更多体验与平台改进",
+      more_items: [
+        {
+          title: "工具箱与登录页支持中 / 英双语",
+          description:
+            "工具箱（/tools 及 4 个 3GPP 工具）、登录页和左侧导航栏右上角新增「中文 / EN」切换，也支持带 ?lang=en 直达英文界面，方便外籍 3GPP 同事使用。",
+        },
+        {
+          title: "帮助中心上线「系统架构」栏目",
+          description:
+            "按总览与 6 个专题说明 Agent 运行时、配置与沙箱、文档解析、部署边界、开源成分和「用 AI 做工具」实现，方便开发者查阅。",
+        },
+        {
+          title: "结果文件附带说明与代码库升级",
+          description:
+            "助手保存到工作区的结果文件现在会标注用途说明；同时前后端与文档解析包完成了 TypeScript 迁移，并修复了桌面缩放高度与登录页语言切换对比度等问题。",
+        },
+      ],
+      sketch: {
+        aria: "黄绿区互通访问示意图：黄区安全 PC 通过 aicore-y.tool.huawei.com 经由黄区中转服务器转发至绿区 CoreGenie 主服务；绿区办公便携通过 aicore.tool.huawei.com 直连同一主服务，两侧数据完全互通。",
+        yellowZone: "黄区 · 安全 PC",
+        relay: "黄区中转服务器",
+        relaySub: "转发请求至绿区",
+        greenZone: "绿区 · 办公便携",
+        server: "绿区 CoreGenie 主服务",
+        sharedData: "同一套账号与工作区数据",
+      },
+    },
     november_release: {
+      badge: "11 月更新",
       title: "绿区工作台上线，新增两项 3GPP 工具",
       access: "绿区部署与访问",
       access_points: [

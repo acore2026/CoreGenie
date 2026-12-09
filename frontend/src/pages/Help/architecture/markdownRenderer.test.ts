@@ -13,11 +13,12 @@ import {
 } from "./markdownRenderer";
 
 describe("architecture documentation renderer", () => {
-  it("loads all 6 tiered docs with non-empty markdown and headings", () => {
-    expect(ARCHITECTURE_DOCS).toHaveLength(6);
+  it("loads all 7 tiered docs with non-empty markdown and headings", () => {
+    expect(ARCHITECTURE_DOCS).toHaveLength(7);
     expect(findArchitectureDoc(null).id).toBe("overview");
     expect(findArchitectureDoc("unknown").id).toBe("overview");
     expect(findArchitectureDoc("agent-runtime").layer).toBe("L2");
+    expect(findArchitectureDoc("ai-tool-studio").layer).toBe("L2");
 
     for (const doc of ARCHITECTURE_DOCS) {
       const rendered = renderArchitectureMarkdown(doc);
@@ -88,7 +89,13 @@ describe("architecture documentation renderer", () => {
   });
 
   it("maps every diagram SVG asset cleanly", () => {
-    expect(Object.keys(DIAGRAM_ASSETS)).toHaveLength(7);
+    expect(Object.keys(DIAGRAM_ASSETS)).toHaveLength(8);
+    expect(
+      resolveDiagramAsset(
+        "docs/help/architecture/ai-tool-studio.md",
+        "../diagrams/ai-tool-studio.svg"
+      )
+    ).toBe(DIAGRAM_ASSETS["docs/help/diagrams/ai-tool-studio.svg"]);
     expect(
       resolveDiagramAsset(
         "docs/help/architecture/open-source-stack.md",

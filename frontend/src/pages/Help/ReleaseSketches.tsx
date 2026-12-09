@@ -10,11 +10,13 @@ const MONO_FONT =
 
 function Paper({
   name,
+  ariaLabel,
   viewBox = "0 0 560 270",
   className = "block h-auto w-full rounded-xl border border-black/10 bg-[#fdfcf8]",
   children,
 }: React.PropsWithChildren<{
   name: string;
+  ariaLabel?: string;
   viewBox?: string;
   className?: string;
 }>) {
@@ -23,7 +25,7 @@ function Paper({
   return (
     <svg
       role="img"
-      aria-label={t(`help.november_release.sketch.${name}`)}
+      aria-label={ariaLabel || t(`help.november_release.sketch.${name}`)}
       viewBox={viewBox}
       className={className}
       fill="none"
@@ -1155,6 +1157,168 @@ export function IdeasSketch() {
           {t("welcomeIdea")}
         </Label>
       </g>
+    </Paper>
+  );
+}
+
+export function YellowGreenAccessSketch() {
+  const { t } = useTranslation("common", {
+    keyPrefix: "help.december_release.sketch",
+  });
+  return (
+    <Paper name="yellow-green" ariaLabel={t("aria")} viewBox="0 0 560 250">
+      {/* Top-Left: Yellow Zone Safe PC */}
+      <SketchRect
+        x={18}
+        y={18}
+        w={160}
+        h={96}
+        r={12}
+        fill="url(#sk-yellow-green-hatch-amber)"
+        stroke="#d97706"
+        strokeWidth={2}
+      />
+      <Label x={98} y={50} size={14} fill="#92400e" weight={700}>
+        {t("yellowZone")}
+      </Label>
+      <Pill
+        x={98}
+        y={84}
+        w={146}
+        h={24}
+        fill="#ffffff"
+        stroke="#f59e0b"
+        text="aicore-y.tool.huawei.com"
+        textColor="#92400e"
+        size={9}
+        mono
+      />
+
+      {/* Top-Middle: Yellow Zone Relay Server */}
+      <path d="M180 66 L208 66" stroke="#d97706" strokeWidth="2.2" />
+      <path d="M200 60 L210 66 L200 72" stroke="#d97706" strokeWidth="2.2" />
+
+      <SketchRect
+        x={212}
+        y={28}
+        w={136}
+        h={76}
+        r={11}
+        fill="#fef3c7"
+        stroke="#b45309"
+        strokeWidth={2}
+      />
+      <Label x={280} y={59} size={13.5} fill="#92400e" weight={700}>
+        {t("relay")}
+      </Label>
+      <Label x={280} y={82} size={11.5} fill="#b45309" weight={500}>
+        {t("relaySub")}
+      </Label>
+
+      {/* Arrow: Relay -> Green Main Server */}
+      <path d="M350 66 Q368 66 382 96" stroke="#d97706" strokeWidth="2.2" />
+      <path d="M373 91 L383 98 L384 86" stroke="#d97706" strokeWidth="2.2" />
+
+      {/* Bottom-Left: Green Zone Laptop */}
+      <SketchRect
+        x={18}
+        y={136}
+        w={160}
+        h={96}
+        r={12}
+        fill="url(#sk-yellow-green-hatch-green)"
+        stroke="#15803d"
+        strokeWidth={2}
+      />
+      <Label x={98} y={168} size={14} fill="#166534" weight={700}>
+        {t("greenZone")}
+      </Label>
+      <Pill
+        x={98}
+        y={202}
+        w={146}
+        h={24}
+        fill="#ffffff"
+        stroke="#4ade80"
+        text="aicore.tool.huawei.com"
+        textColor="#166534"
+        size={9}
+        mono
+      />
+
+      {/* Arrow: Green Laptop -> Green Main Server */}
+      <path d="M180 184 Q286 184 382 156" stroke="#15803d" strokeWidth="2.2" />
+      <path d="M372 152 L384 155 L376 164" stroke="#15803d" strokeWidth="2.2" />
+
+      {/* Right: Green Zone CoreGenie Main Server */}
+      <SketchRect
+        x={386}
+        y={34}
+        w={156}
+        h={182}
+        r={14}
+        fill="url(#sk-yellow-green-hatch-cyan)"
+        stroke="#0e7490"
+        strokeWidth={2.2}
+      />
+      {/* Mini Server Rack */}
+      <g transform="translate(422, 50)">
+        <SketchRect
+          x={0}
+          y={0}
+          w={84}
+          h={22}
+          r={6}
+          fill="#ffffff"
+          stroke={INK}
+          strokeWidth={1.8}
+        />
+        <SketchRect
+          x={0}
+          y={27}
+          w={84}
+          h={22}
+          r={6}
+          fill="#d1fae5"
+          stroke={INK}
+          strokeWidth={1.8}
+        />
+        <path
+          d="M10 11 L40 11 M10 38 L40 38"
+          stroke="#475569"
+          strokeWidth="2"
+        />
+        <circle
+          cx={64}
+          cy={11}
+          r="2.6"
+          fill="#22c55e"
+          stroke={INK}
+          strokeWidth="1.1"
+        />
+        <circle
+          cx={64}
+          cy={38}
+          r="2.6"
+          fill="#06b6d4"
+          stroke={INK}
+          strokeWidth="1.1"
+        />
+      </g>
+      <Label x={464} y={128} size={13.5} fill="#0f172a" weight={700}>
+        {t("server")}
+      </Label>
+      <Pill
+        x={464}
+        y={174}
+        w={140}
+        h={26}
+        fill="#ffffff"
+        stroke="#0891b2"
+        text={t("sharedData")}
+        textColor="#0e7490"
+        size={10.5}
+      />
     </Paper>
   );
 }

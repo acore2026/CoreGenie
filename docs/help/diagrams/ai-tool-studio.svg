@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 448" role="img" aria-labelledby="title">
+  <title id="title">CoreGenie 用 AI 做工具：创作发布与双层隔离架构</title>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="4" r=".85" fill="#d7d0bd"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#475569"/>
+    </marker>
+    <style>
+      .t { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif; fill: #1e293b; }
+      .m { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; fill: #475569; }
+      .h { font-size: 13.5px; font-weight: 700; }
+      .s { font-size: 11.5px; fill: #334155; }
+      .dim { font-size: 10.5px; fill: #64748b; }
+      .badge { font-size: 10.5px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect width="100%" height="100%" rx="16" fill="#fdfcf8"/>
+  <rect width="100%" height="100%" rx="16" fill="url(#dots)"/>
+
+  <!-- Top Row: 1. Authoring -> 2. Build & Test -> 3. Preview & Market -->
+  <!-- Stage 1 -->
+  <g transform="translate(24 20)">
+    <rect width="252" height="148" rx="12" fill="#ffffff" fill-opacity="0.92" stroke="#37444a" stroke-width="1.8"/>
+    <path d="M 12 0 H 240 Q 252 0 252 12 V 38 H 0 V 12 Q 0 0 12 0 Z" fill="#dbeefa" stroke="#37444a" stroke-width="1.8"/>
+    <rect x="10" y="9" width="22" height="20" rx="5" fill="#0369a1"/>
+    <text x="21" y="23" text-anchor="middle" class="t badge" style="fill: #ffffff">1</text>
+    <text x="40" y="24" class="t h">个人创作工坊</text>
+
+    <text x="14" y="62" class="t s">• 从 /tools 一键打开私有工坊</text>
+    <text x="14" y="86" class="t s">• 一人一间，锁定专用构建助手</text>
+    <text x="14" y="110" class="t s">• AI 生成界面、Python 与用例</text>
+    <text x="14" y="135" class="dim">草稿保存在 /workspace/tool-apps/</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="277" y1="94" x2="319" y2="94" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="298" y="82" text-anchor="middle" class="t" font-size="10.5" font-weight="600" fill="#475569">构建</text>
+  <text x="298" y="110" text-anchor="middle" class="m" font-size="9">preview</text>
+
+  <!-- Stage 2 -->
+  <g transform="translate(322 20)">
+    <rect width="256" height="148" rx="12" fill="#ffffff" fill-opacity="0.92" stroke="#37444a" stroke-width="1.8"/>
+    <path d="M 12 0 H 244 Q 256 0 256 12 V 38 H 0 V 12 Q 0 0 12 0 Z" fill="#faeaba" stroke="#37444a" stroke-width="1.8"/>
+    <rect x="10" y="9" width="22" height="20" rx="5" fill="#b45309"/>
+    <text x="21" y="23" text-anchor="middle" class="t badge" style="fill: #ffffff">2</text>
+    <text x="40" y="24" class="t h">打包与测试门禁</text>
+
+    <text x="14" y="62" class="t s">• esbuild 打包（仅 React + 本地代码）</text>
+    <text x="14" y="86" class="t s">• 按内容哈希落盘，版本不可修改</text>
+    <text x="14" y="110" class="t s">• 沙箱跑通测试用例才开放预览</text>
+    <text x="14" y="135" class="dim">产出写入 .tool-market/&lt;id&gt;/&lt;sha256&gt;/</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="579" y1="94" x2="621" y2="94" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="600" y="82" text-anchor="middle" class="t" font-size="10.5" font-weight="600" fill="#475569">发布</text>
+  <text x="600" y="110" text-anchor="middle" class="m" font-size="9">publish</text>
+
+  <!-- Stage 3 -->
+  <g transform="translate(624 20)">
+    <rect width="252" height="148" rx="12" fill="#ffffff" fill-opacity="0.92" stroke="#37444a" stroke-width="1.8"/>
+    <path d="M 12 0 H 240 Q 252 0 252 12 V 38 H 0 V 12 Q 0 0 12 0 Z" fill="#e1efdb" stroke="#37444a" stroke-width="1.8"/>
+    <rect x="10" y="9" width="22" height="20" rx="5" fill="#15803d"/>
+    <text x="21" y="23" text-anchor="middle" class="t badge" style="fill: #ffffff">3</text>
+    <text x="40" y="24" class="t h">预览与工具市场</text>
+
+    <text x="14" y="62" class="t s">• 作者先在预览页试用并调整</text>
+    <text x="14" y="86" class="t s">• 确认后原子切到正式版指针</text>
+    <text x="14" y="110" class="t s">• 固定市场地址 /tools/apps/&lt;id&gt;</text>
+    <text x="14" y="135" class="dim">旧版本等运行结束后定时清理</text>
+  </g>
+
+  <!-- Bottom Section: Dual-Layer Runtime Isolation -->
+  <g transform="translate(24 196)">
+    <rect width="852" height="232" rx="14" fill="#ffffff" fill-opacity="0.72" stroke="#0e7490" stroke-width="1.8" stroke-dasharray="6 4"/>
+    <rect x="16" y="-11" width="286" height="22" rx="6" fill="#0e7490"/>
+    <text x="159" y="4" text-anchor="middle" class="t badge" style="fill: #ffffff">运行期双层安全隔离（用户打开并使用工具）</text>
+
+    <!-- Box A: Frontend iframe -->
+    <g transform="translate(16 26)">
+      <rect width="246" height="186" rx="11" fill="#f7f4fd" stroke="#37444a" stroke-width="1.6"/>
+      <path d="M 11 0 H 235 Q 246 0 246 11 V 34 H 0 V 11 Q 0 0 11 0 Z" fill="#eae4f8" stroke="#37444a" stroke-width="1.6"/>
+      <text x="123" y="22" text-anchor="middle" class="t h">前端隔离 · 受限 iframe</text>
+
+      <text x="14" y="60" class="t s">• 独立来源，无法读主站登录态</text>
+      <text x="14" y="86" class="t s">• 严苛 CSP，禁止页面直连网络</text>
+      <text x="14" y="112" class="t s">• 通过 window.toolSDK 读写文件</text>
+      <text x="14" y="138" class="t s">• 经 postMessage 转交宿主调用</text>
+      <text x="14" y="168" class="dim">页面只负责交互，不持有凭证</text>
+    </g>
+
+    <!-- Arrow A <-> B -->
+    <line x1="264" y1="118" x2="300" y2="118" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+    <text x="282" y="102" text-anchor="middle" class="m" font-size="9">post</text>
+    <text x="282" y="112" text-anchor="middle" class="m" font-size="9">Msg</text>
+
+    <!-- Box B: Host + Node Server -->
+    <g transform="translate(302 26)">
+      <rect width="246" height="186" rx="11" fill="#f3f9fd" stroke="#37444a" stroke-width="1.6"/>
+      <path d="M 11 0 H 235 Q 246 0 246 11 V 34 H 0 V 11 Q 0 0 11 0 Z" fill="#dbeefa" stroke="#37444a" stroke-width="1.6"/>
+      <text x="123" y="22" text-anchor="middle" class="t h">宿主页面 + Node 主服务</text>
+
+      <text x="14" y="60" class="t s">• 校验消息来源与当前构建版本</text>
+      <text x="14" y="86" class="t s">• 代发鉴权请求 /tool-apps/:id/invoke</text>
+      <text x="14" y="112" class="t s">• 版本更新时返回 409 提示刷新</text>
+      <text x="14" y="138" class="t s">• 经 Unix Socket 调度后端沙箱</text>
+      <text x="14" y="168" class="dim">PG 锁保护运行中的构建目录</text>
+    </g>
+
+    <!-- Arrow B <-> C -->
+    <line x1="550" y1="118" x2="586" y2="118" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+    <text x="568" y="102" text-anchor="middle" class="m" font-size="9">Unix</text>
+    <text x="568" y="112" text-anchor="middle" class="m" font-size="9">Sock</text>
+
+    <!-- Box C: Backend tool-app Sandbox -->
+    <g transform="translate(588 26)">
+      <rect width="248" height="186" rx="11" fill="#fef6f0" stroke="#37444a" stroke-width="1.6"/>
+      <path d="M 11 0 H 237 Q 248 0 248 11 V 34 H 0 V 11 Q 0 0 11 0 Z" fill="#f9e0d1" stroke="#37444a" stroke-width="1.6"/>
+      <text x="124" y="22" text-anchor="middle" class="t h">后端隔离 · tool-app 沙箱</text>
+
+      <text x="14" y="60" class="t s">• 强制 --network none 完全断网</text>
+      <text x="14" y="86" class="t s">• 不挂工作区，仅只读挂载 /tool</text>
+      <text x="14" y="112" class="t s">• 在私有 /tmp 内运行 Python 函数</text>
+      <text x="14" y="138" class="t s">• 受体积与 60s 超时限制，用完销毁</text>
+      <text x="14" y="168" class="dim">隔离级别严于普通 Agent 沙箱</text>
+    </g>
+  </g>
+</svg>

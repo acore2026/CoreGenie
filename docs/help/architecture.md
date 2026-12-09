@@ -1,6 +1,6 @@
 # CoreGenie 软件架构总览
 
-> **文档定位（L1 总览层）**：面向有开发经验的工程师，用 5 分钟说明 CoreGenie 的系统边界、运行进程、核心链路与配置分层。各子系统的实现细节按视角拆分为四篇专题文档，可按需深入。
+> **文档定位（L1 总览层）**：面向有开发经验的工程师，用 5 分钟说明 CoreGenie 的系统边界、运行进程、核心链路与配置分层。各子系统的实现细节按视角拆分为多篇专题文档，可按需深入。
 
 CoreGenie 基于 AnythingLLM 深度改造，定位是支持 3GPP 提案处理与通用知识工作的中文 Agent 工作台。工程上采用 **pnpm workspace** 管理多包（`frontend`、`server`、`collector`、`packages/contracts`），外加独立 Python 沙箱目录 `sandbox/`（由 `uv` 管理）。它的核心复杂度来自三件事：**可中断与可恢复的长耗时 Agent 任务**、**与主服务隔离的代码执行沙箱**，以及**以 Git 仓库为唯一来源的配置/Skill 体系**。
 
@@ -46,7 +46,7 @@ Agent 定义（PredefinedAgent） ── 指定 runtimeKey、允许的工具集�
 
 ## 4. 按视角深入阅读（L2 专题文档）
 
-总览之外，架构实现按四个互补视角拆分。根据你当前的开发或排障目标直接进入对应文档：
+总览之外，架构实现按六个互补视角拆分。根据你当前的开发或排障目标直接进入对应文档：
 
 | 专题文档 | 对应视角 | 核心解答的问题 |
 | --- | --- | --- |
@@ -55,6 +55,7 @@ Agent 定义（PredefinedAgent） ── 指定 runtimeKey、允许的工具集�
 | [文档解析、产物与数据存储](architecture/data-and-documents.md) | 数据与文档流视图 | 进程内 `@coregenie/collector` 与沙箱转换的分界在哪？以「3GPP 提案转 Markdown」为例，附件如何进入沙箱、产出如何登记为可下载产物？PostgreSQL、检查点、文件卷与向量库各存什么？ |
 | [部署拓扑、认证与网络边界](architecture/deployment-and-boundaries.md) | 部署与运行视图 | 容器如何编排？本地账号与华为 IDaaS OAuth 如何隔离？企业代理、私有 CA 和离线部署为什么要求服务端与沙箱分别配置？ |
 | [开源成分与技术栈清单](architecture/open-source-stack.md) | 成分与依赖视图 | CoreGenie 从 AnythingLLM 继承和裁剪了什么？前后端、Agent 编排、文档解析、沙箱与评测各层分别使用了哪些开源软件？ |
+| [用 AI 做工具：个人创作工坊与工具市场](architecture/ai-tool-studio.md) | 工具创作与市场视图 | 用户如何从 `/tools` 进入私有工坊让 AI 构建工具？服务端如何安全打包与强制测试？运行期如何用不透明源 `iframe` 和断网 `tool-app` 沙箱做双层隔离？ |
 
 ## 5. 工程参考与延伸资料（L3）
 
@@ -62,5 +63,6 @@ Agent 定义（PredefinedAgent） ── 指定 runtimeKey、允许的工具集�
 
 - **配置与同步**：[agent-config/README.md](../../agent-config/README.md) · [仓库配置同步说明](../agent-config-sync.md) · [任务向导配置](../agent-wizard.md)
 - **沙箱与执行限制**：[sandbox/README.md](../../sandbox/README.md) · [执行上限与并发配置](../execution-limits.md)
+- **用 AI 做工具设计**：[工具市场设计](../design/tool-market.md) · [Tool Package v1 规范](../design/tool-package-v1.md)
 - **部署与迁移**：[本地与远端部署隔离](../deployment-profiles.md) · [历史 SQLite 到 PostgreSQL 迁移参考](../postgresql-migration.md) · [离线部署说明](../offline-deployment.md) · [前端轻量镜像](../frontend-images.md)
 - **回归评测**：[Agent 评测套件说明](../../evals/agent/README.md)
