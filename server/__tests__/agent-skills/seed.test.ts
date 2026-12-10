@@ -58,7 +58,7 @@ describe("single-source repository seeds", () => {
   });
 
   it("seeds exactly the canonical prompts, settings, bindings and complete packages", async () => {
-    expect(SEED_SETTING).toBe("agent_config_seed_v24");
+    expect(SEED_SETTING).toBe("agent_config_seed_v25");
     await seedRepositoryConfig();
     expect(await mockPrisma.predefined_agents.count()).toBe(11);
     expect(await mockPrisma.predefined_agent_skills.count()).toBe(10);
@@ -82,6 +82,7 @@ describe("single-source repository seeds", () => {
       where: { name: "tool-app-builder" },
     });
     expect(builder).toMatchObject({ enabled: true, showInRoster: true, runtimeKey: "default-react" });
+    expect(builder.systemPrompt).toContain("把导引放在用户需要的位置");
     expect(JSON.parse(builder.skillIds)).toEqual([builderSkill.id]);
     expect(JSON.parse(builder.tools)).toEqual(expect.arrayContaining([
       "bash", "filesystem.write", "skill.activate", "skill.read_resource", "tool_app.preview", "tool_app.publish",
@@ -306,6 +307,7 @@ describe("single-source repository seeds", () => {
     "agent_config_seed_v2",
     "agent_config_seed_v14",
     "agent_config_seed_v20",
+    "agent_config_seed_v24",
   ])(
     "upgrades %s and binds every shared Skill dependency",
     async (previousVersion) => {
