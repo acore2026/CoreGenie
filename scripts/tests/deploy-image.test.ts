@@ -165,13 +165,24 @@ if (outIndex >= 0) fs.writeFileSync(a[outIndex + 1], '// downloaded helper\\n');
     BROKER_IMAGE: "",
   };
   try {
+    let runScript = script;
+    if (options.staleLocalHelper) {
+      const localScriptsDir = path.join(dir, "scripts");
+      fs.mkdirSync(localScriptsDir, { recursive: true });
+      runScript = path.join(localScriptsDir, "deploy-image.sh");
+      fs.copyFileSync(script, runScript);
+      fs.writeFileSync(
+        path.join(localScriptsDir, "deploy-existing-container.cjs"),
+        '// CoreGenie deployment helper version: 1.15.5\nrequire("/app/server/utils/prisma");\n'
+      );
+    }
     const run = options.piped
       ? spawnSync("bash", ["-s", "--", ...args], {
           env,
           input: fs.readFileSync(script, "utf8"),
           encoding: "utf8",
         })
-      : spawnSync("bash", [script, ...args], { env, encoding: "utf8" });
+      : spawnSync("bash", [runScript, ...args], { env, encoding: "utf8" });
     const readJsonLines = (file) =>
       fs.existsSync(file)
         ? fs
@@ -256,4 +267,20 @@ test("rejects invalid image tags before touching containers", () => {
   const r = runUpdate(["update-all", "bad/tag"]);
   assert.equal(r.status, 2);
   assert.equal(r.nodeCalls.length, 0);
+});
+
+test("bypasses stale local helper missing dist/ prisma support and downloads latest helper", () => {
+  const r = runUpdate(["update-all", "latest"], {
+    staleLocalHelper: true,
+    runningContainers: "anythingllm\n",
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.curlCalls.length, 1);
+  assert.ok(
+    r.curlCalls[0].includes(
+      "https://raw.githubusercontent.com/acore2026/CoreGenie/master/scripts/deploy-existing-container.cjs"
+    )
+  );
+  assert.match(r.stdout, /outdated/i);
+  assert.equal(r.nodeCalls.length, 1);
 });

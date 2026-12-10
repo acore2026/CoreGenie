@@ -87,9 +87,12 @@ if [[ "$mode" != install ]]; then
       helper_url="https://github.com/acore2026/CoreGenie/releases/download/v${TAG}/deploy-existing-container.cjs"
     fi
   else
-    if [[ -n "$local_helper" ]]; then
+    if [[ -n "$local_helper" ]] && grep -Fq "/app/server/dist/utils/prisma/index.js" "$local_helper"; then
       helper="$local_helper"
     else
+      if [[ -n "$local_helper" ]]; then
+        log "Local deployment helper ($local_helper) is outdated (missing dist/ prisma support); downloading the latest helper..."
+      fi
       helper_ref="master"
       if [[ "$TAG" =~ ^sha-([0-9a-f]{7,40})$ ]]; then
         helper_ref="${BASH_REMATCH[1]}"
