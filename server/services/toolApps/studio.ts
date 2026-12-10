@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import prisma from "../../utils/prisma/index.ts";
 import { seedBuiltinSkills } from "../../agent-skills/seed.ts";
+import { workspaceOwnerName } from "../../models/workspace/personal.ts";
 import { MarketError } from "./index.ts";
 
 const builderName = "工具应用构建助手";
+const studioName = "个人工具创作";
 
 export async function openPersonalToolStudio(userId: number | null) {
   await seedBuiltinSkills();
@@ -21,6 +23,17 @@ export async function openPersonalToolStudio(userId: number | null) {
       where: { toolStudioOwnerKey },
       select: fields,
     });
+    const user =
+      userId === null
+        ? null
+        : await tx.users.findFirst({
+            where: { id: userId, suspended: 0 },
+            select: { id: true, username: true, displayName: true },
+          });
+    if (userId !== null && !user) throw new MarketError(403, "账号不可用。");
+    const name = user
+      ? `${workspaceOwnerName(user)}的${studioName}`
+      : studioName;
     const builders = await tx.predefined_agents.findMany({
       where: {
         ...(existing?.pinnedAgentId
@@ -44,11 +57,17 @@ export async function openPersonalToolStudio(userId: number | null) {
           data: { workspace_id: existing.id, user_id: userId },
         });
       }
+      if (existing.name === studioName && existing.name !== name)
+        return tx.workspaces.update({
+          where: { id: existing.id },
+          data: { name },
+          select: fields,
+        });
       return existing;
     }
     const workspace = await tx.workspaces.create({
       data: {
-        name: "个人工具创作",
+        name,
         slug: "tool-studio-" + randomUUID(),
         accessMode: "private",
         chatMode: "automatic",

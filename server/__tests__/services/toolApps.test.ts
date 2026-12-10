@@ -29,7 +29,7 @@ it("opens one private studio per account with its own membership, independent of
   const db = database.prisma;
   const [a, b] = await Promise.all(
     ["studio-a", "studio-b"].map((username) =>
-      db.users.create({ data: { username, password: "test" } })
+      db.users.create({ data: { username, password: "test", displayName: "同名用户" } })
     )
   );
   const normal = await db.workspaces.create({
@@ -45,7 +45,7 @@ it("opens one private studio per account with its own membership, independent of
   ]);
   expect(first).toEqual(again);
   expect(first).toMatchObject({
-    name: "个人工具创作",
+    name: "同名用户的个人工具创作",
     accessMode: "private",
     pinnedAgentId: builder.id,
   });
@@ -56,6 +56,11 @@ it("opens one private studio per account with its own membership, independent of
       select: { user_id: true },
     })
   ).toEqual([{ user_id: a.id }]);
+  await db.workspaces.update({
+    where: { id: first.id },
+    data: { name: "个人工具创作" },
+  });
+  expect(await openPersonalToolStudio(a.id)).toEqual(first);
   await db.workspaces.update({
     where: { id: first.id },
     data: { name: "重命名" },

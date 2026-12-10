@@ -1,3 +1,4 @@
+import { ensurePersonalWorkspace } from "../../models/workspace/personal.ts";
 import { withWorkspaceListRelation } from "../../models/workspaceListRelation.ts";
 import type { Request, Response, Router } from "express";
 import { z } from "zod";
@@ -282,6 +283,13 @@ function registerWorkspaceCrudEndpoints(app: Router): void {
     async (request: Request, response: Response) => {
       try {
         const user = await userFromSession(request, response);
+        if (multiUserMode(response) && user?.id)
+          await ensurePersonalWorkspace(user.id).catch((error) =>
+            console.error(
+              "[Personal workspace]",
+              error instanceof Error ? error.message : error
+            )
+          );
         const workspaces = multiUserMode(response)
           ? user
             ? await Workspace.whereAccessibleWithUser(user)

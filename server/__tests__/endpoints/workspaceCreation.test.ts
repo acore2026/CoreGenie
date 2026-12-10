@@ -14,7 +14,12 @@ vi.mock("../../models/workspace.ts", () => ({
   Workspace: {
     VALID_ACCESS_MODES: ["private", "public_readonly", "public_collaborative"],
     new: vi.fn(),
+    where: vi.fn().mockResolvedValue([]),
+    whereAccessibleWithUser: vi.fn().mockResolvedValue([]),
   },
+}));
+vi.mock("../../models/workspace/personal.ts", () => ({
+  ensurePersonalWorkspace: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../../models/workspaceCreation.ts", () => ({
   creationMembers: vi.fn(),
@@ -38,6 +43,7 @@ vi.mock("../../utils/middleware/validatedRequest.ts", () => ({
   validatedRequest: vi.fn(),
 }));
 const { Workspace } = await import("../../models/workspace.ts");
+const { ensurePersonalWorkspace } = await import("../../models/workspace/personal.ts");
 const { creationMembers } = await import("../../models/workspaceCreation.ts");
 const { workspaceEndpoints } =
   await import("../../endpoints/workspaces/index.ts");
@@ -171,4 +177,21 @@ it("does not expose the directory in single-user mode", async () => {
   await routes["get:/workspace/new/members"].handler({}, res);
   expect(creationMembers).not.toHaveBeenCalled();
   expect(res.json).toHaveBeenCalledWith({ users: [] });
+});
+
+
+it("provisions only the signed-in user's personal workspace before listing", async () => {
+  const list = routes["get:/workspaces"];
+  const signedIn = response({ id: 7, role: "default" });
+  await list.handler({ query: { userId: 999 } }, signedIn);
+  expect(ensurePersonalWorkspace).toHaveBeenCalledOnce();
+  expect(ensurePersonalWorkspace).toHaveBeenCalledWith(7);
+  expect(Workspace.whereAccessibleWithUser).toHaveBeenCalledWith({
+    id: 7,
+    role: "default",
+  });
+
+  await list.handler({}, response(null));
+  await list.handler({}, response(null, false));
+  expect(ensurePersonalWorkspace).toHaveBeenCalledOnce();
 });

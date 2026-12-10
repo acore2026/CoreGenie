@@ -102,6 +102,7 @@ model system_settings {
 }
 
 model users {
+  personalWorkspace            workspaces?                    @relation("PersonalWorkspaceOwner")
   personalAgentSkills          personal_agent_skills[]
   personalSkillSubscriptions   personal_skill_subscriptions[]
   id                           Int                            @id @default(autoincrement())
@@ -174,6 +175,8 @@ model document_vectors {
 }
 
 model workspaces {
+  personalWorkspaceOwnerId     Int?                           @unique
+  personalWorkspaceOwner       users?                         @relation("PersonalWorkspaceOwner", fields: [personalWorkspaceOwnerId], references: [id], onDelete: SetNull)
   toolApps tool_apps[]
   toolStudioOwnerKey String? @unique
   pinnedAgentId Int?
