@@ -1,7 +1,8 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ArrowRight, Storefront } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
-import ToolPage, { control, primaryButton } from "../ToolPage";
+import ToolPage, { control } from "../ToolPage";
 import ToolLogo from "../ToolLogo";
 import { api, ApiError } from "@/utils/api";
 import "./toolApp.css";
@@ -113,11 +114,11 @@ function ToolFrame({
 }
 
 function OpenApp({ id, preview }: { id: string; preview: boolean }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith("en") ? "en" : "zh";
   const en = lang === "en";
   const [view, setView] = useState<View | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"publish" | "withdraw" | null>(null);
   const [error, setError] = useState("");
   const base = "/tool-apps/" + encodeURIComponent(id);
   const query = preview ? "?preview=1" : "";
@@ -134,8 +135,8 @@ function OpenApp({ id, preview }: { id: string; preview: boolean }) {
     return () => controller.abort();
   }, [base, query]);
   async function change(action: "publish" | "withdraw") {
-    if (!view) return;
-    setBusy(true);
+    if (!view || pending) return;
+    setPending(action);
     setError("");
     try {
       await api.post(base + "/" + action, {
@@ -145,9 +146,10 @@ function OpenApp({ id, preview }: { id: string; preview: boolean }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
+  const isPublished = Boolean(view?.published && view.published === view.build);
   return (
     <ToolPage
       heading={
@@ -162,38 +164,84 @@ function OpenApp({ id, preview }: { id: string; preview: boolean }) {
       }
     >
       {preview && view && (
-        <div className="flex flex-wrap items-center gap-3">
-          <span>{en ? "Author preview" : "作者预览"}</span>
-          {view.published && (
-            <Link className={control} to={"/tools/apps/" + id}>
-              {en ? "Open published tool" : "打开市场版"}
-            </Link>
-          )}
-          {view.published !== view.build && (
-            <button
-              className={primaryButton}
-              disabled={busy}
-              onClick={() => change("publish")}
+        <section
+          aria-labelledby="tool-preview-publish-title"
+          className="mb-4 rounded-xl border border-[#504651] bg-[#302c32] p-4 light:border-[#dfd5e0] light:bg-[#f6f2f5] sm:p-5"
+        >
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <span
+              aria-hidden="true"
+              className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#493d4d] text-[#e2c7e7] light:bg-[#e9dfea] light:text-[#694675]"
             >
-              {view.published
-                ? en
-                  ? "Publish update"
-                  : "更新市场工具"
-                : en
-                  ? "Publish to market"
-                  : "发布到市场"}
-            </button>
-          )}
+              <Storefront size={26} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <span className="text-xs font-semibold text-[#e2c7e7] light:text-[#694675]">
+                {t("tool_market.author_preview")}
+              </span>
+              <h2
+                id="tool-preview-publish-title"
+                className="text-lg font-bold leading-tight"
+              >
+                {t(
+                  isPublished
+                    ? "tool_market.banner_published"
+                    : view.published
+                      ? "tool_market.banner_update"
+                      : "tool_market.banner_publish"
+                )}
+              </h2>
+              <p className="mt-1 text-sm leading-5 text-theme-text-secondary">
+                {t(
+                  isPublished
+                    ? "tool_market.banner_published_detail"
+                    : view.published
+                      ? "tool_market.banner_update_detail"
+                      : "tool_market.banner_publish_detail"
+                )}
+              </p>
+            </div>
+            {!isPublished && (
+              <button
+                type="button"
+                disabled={pending !== null}
+                onClick={() => void change("publish")}
+                className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#d9bde0] px-4 text-sm font-semibold text-[#38283e] hover:bg-[#e7d1ec] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:opacity-60 light:bg-[#694675] light:text-white light:hover:bg-[#573660] lg:col-span-1"
+              >
+                {t(
+                  pending === "publish"
+                    ? "tool_market.publishing"
+                    : view.published
+                      ? "tool_market.publish_update"
+                      : "tool_market.publish"
+                )}
+                <ArrowRight size={16} weight="bold" aria-hidden="true" />
+              </button>
+            )}
+          </div>
           {view.published && (
-            <button
-              className={control}
-              disabled={busy}
-              onClick={() => change("withdraw")}
-            >
-              {en ? "Unlist" : "下架"}
-            </button>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Link
+                className={control}
+                to={"/tools/apps/" + encodeURIComponent(id)}
+              >
+                {t("tool_market.open_published")}
+              </Link>
+              <button
+                type="button"
+                className={control}
+                disabled={pending !== null}
+                onClick={() => void change("withdraw")}
+              >
+                {t(
+                  pending === "withdraw"
+                    ? "tool_market.withdrawing"
+                    : "tool_market.unlist"
+                )}
+              </button>
+            </div>
           )}
-        </div>
+        </section>
       )}
       {view?.acceptsFiles && (
         <p className="mb-2 text-sm text-theme-text-secondary">

@@ -11,6 +11,7 @@ import {
   withdrawTool,
   openTool,
   marketList,
+  myTools,
   sweepMarket,
 } from "../../services/toolApps/index.ts";
 
@@ -141,6 +142,9 @@ it("keeps one listing and only referenced builds across failed tests, stale publ
   expect((await openTool(first.toolId, false, null)).build).toBe(first.build);
   const next = await previewTool(workspace.id, directory, null);
   expect(next.toolId).toBe(first.toolId);
+  expect(await myTools(null)).toMatchObject([
+    { id: next.toolId, preview: next.build, published: first.build },
+  ]);
   await expect(publishTool(first.toolId, first.build, null)).rejects.toThrow(
     "预览已更新"
   );

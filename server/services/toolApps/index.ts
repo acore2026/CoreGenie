@@ -271,7 +271,7 @@ export function myTools(user: Viewer) {
       : undefined;
   return prisma.tool_apps.findMany({
     where: { ownerId: user?.id ?? null, preview: { not: null }, workspace },
-    select: { id: true, draftListing: true, published: true },
+    select: { id: true, draftListing: true, preview: true, published: true },
     orderBy: { updatedAt: "desc" },
   });
 }

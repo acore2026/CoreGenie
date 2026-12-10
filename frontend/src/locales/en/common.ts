@@ -8,9 +8,37 @@ const TRANSLATIONS = {
     preview: "Try a familiar example",
     preview_detail: "The assistant builds and tests your tool, then sends a preview. Try it with your data. If a result looks wrong, tell the assistant what you expected.",
     publish: "Share with colleagues",
-    publish_detail: "When you’re ready, select “Publish to market” in the preview. Colleagues can then find and use your tool in 3GPP Tools.",
+    publish_detail:
+      "When you’re ready, select “Publish to market” in the preview or on its card in My previews. Colleagues can then find your tool in 3GPP Tools.",
     after_publish: "Manage your tool",
     manage: "Ask for changes here. Go to <tools>3GPP Tools</tools> → My previews and select your tool to publish an update or unlist it. Updates keep the same market link.",
+  },
+  tool_market: {
+    author_preview: "Author preview",
+    banner_publish: "Share this tool with everyone",
+    banner_publish_detail:
+      "Happy with the preview? Publish it so others can find and use it in 3GPP Tools.",
+    banner_update: "An update is ready to publish",
+    banner_update_detail:
+      "When you’re ready, publish this version. The existing market link will open the updated tool.",
+    banner_published: "Congratulations, your tool is live!",
+    banner_published_detail:
+      "Everyone can now find and use this version in 3GPP Tools.",
+    unlist: "Unlist",
+    withdrawing: "Unlisting…",
+    my_previews: "My previews",
+    unpublished: "Unpublished",
+    update_ready: "Update ready",
+    current: "Published",
+    open_preview: "Open preview",
+    open_published: "Open published tool",
+    publish: "Publish to market",
+    publish_update: "Publish update",
+    publishing: "Publishing…",
+    published: "Published to the tool market.",
+    publish_failed: "Could not publish. Try again.",
+    preview_changed:
+      "The preview has changed. Review the latest preview before publishing.",
   },
   language_toggle: {
     aria_label: "Switch interface language",
