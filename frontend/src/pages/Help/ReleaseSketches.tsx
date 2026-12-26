@@ -1354,21 +1354,33 @@ export function AppsSketch() {
         <circle cx="214" cy="35" r="3.5" fill="#fde68a" />
         <circle cx="227" cy="35" r="3.5" fill="#86efac" />
       </g>
-      <Label x={280} y={74} size={16}>
-        {t("timer")}
+      <Label x={280} y={70} size={16}>
+        {t("game")}
       </Label>
-      <circle
-        cx="280"
-        cy="124"
-        r="36"
-        fill="url(#sk-apps-hatch-cyan)"
-        stroke="#a5f3fc"
-        strokeWidth="5"
-      />
-      <path d="M280 88 A36 36 0 1 1 244 124" stroke="#0891b2" strokeWidth="5" />
-      <Label x={280} y={130} size={18} fill="#155e75" mono>
-        05:00
-      </Label>
+      <g transform="translate(210 80)" strokeWidth="1.5">
+        <path d="M-2 0 V86 H142 V0" stroke="#94a3b8" />
+        <path d="M63 33 V49 M57 43 L63 49 L69 43" stroke="#7c3aed" />
+        {[
+          { fill: "#ddd6fe", stroke: "#7c3aed", cells: [3, 4, 5, 14] },
+          { fill: "#fde68a", stroke: "#b45309", cells: [30, 40, 50, 51] },
+          { fill: "#a5f3fc", stroke: "#0e7490", cells: [41, 42, 52, 53] },
+          { fill: "#bbf7d0", stroke: "#15803d", cells: [47, 48, 56, 57] },
+          { fill: "#bfdbfe", stroke: "#1d4ed8", cells: [29, 39, 49, 59] },
+        ].map(({ fill, stroke, cells }) => (
+          <g key={fill} fill={fill} stroke={stroke}>
+            {cells.map((cell) => (
+              <rect
+                key={cell}
+                x={(cell % 10) * 14}
+                y={Math.floor(cell / 10) * 14}
+                width="13"
+                height="13"
+                rx="2"
+              />
+            ))}
+          </g>
+        ))}
+      </g>
       <path d="M383 100 Q402 106 422 99 M411 94 L423 99 L414 108" />
 
       <g stroke="#15803d">
