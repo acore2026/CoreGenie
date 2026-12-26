@@ -94,8 +94,9 @@ class SandboxClient {
     return new Promise<SandboxResult>((resolve, reject) => {
       const socket = net.createConnection({ path: this.socketPath() });
       const chunks: string[] = [];
-      const limit =
-        language === "tool-app" ? 24 * 1024 * 1024 : MAX_RESPONSE_BYTES;
+      const limit = ["tool-app", "hosted-app"].includes(language)
+        ? 24 * 1024 * 1024
+        : MAX_RESPONSE_BYTES;
       let settled = false;
       const clientTimeoutMs = ((Number(timeoutSeconds) || 900) + 150) * 1_000;
 

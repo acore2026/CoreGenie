@@ -51,6 +51,24 @@ const router = createBrowserRouter([
         },
       },
       {
+        path: "/apps",
+        lazy: async () => {
+          const { default: Apps } = await import("@/pages/Apps");
+          return { element: <PrivateRoute Component={Apps} /> };
+        },
+      },
+      {
+        path: "/apps/open/:slug",
+        lazy: async () => {
+          const { OpenApp, AppLogin } = await import("@/pages/Apps");
+          return {
+            element: (
+              <PrivateRoute Component={OpenApp} GuestComponent={AppLogin} />
+            ),
+          };
+        },
+      },
+      {
         path: "/tools",
         lazy: async () => {
           const { default: ToolCatalog } =

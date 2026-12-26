@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一句话改写</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+  <h1>一句话改写</h1>
+  <p>用平台模型把句子改得简短、易读。</p>
+  <form>
+    <label>原文<input required maxlength="1000" value="请各位同事于明天下午三点之前完成资料的提交工作。"></label>
+    <button>改写句子</button>
+  </form>
+  <p role="status"></p>
+  <small></small>
+</main>
+<script>
+const button = document.querySelector('button');
+const result = document.querySelector('[role=status]');
+const source = document.querySelector('small');
+document.querySelector('form').onsubmit = async event => {
+  event.preventDefault();
+  button.disabled = true;
+  result.textContent = '正在改写…';
+  source.textContent = '';
+  try {
+    const response = await fetch('/api/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text: document.querySelector('input').value})
+    });
+    const data = await response.json();
+    result.textContent = data.error || data.text;
+    if (data.model) source.textContent = '平台模型 · ' + data.model;
+  } catch {
+    result.textContent = '改写失败，请稍后再试。';
+  } finally {
+    button.disabled = false;
+  }
+};
+</script>
+</html>

@@ -1,3 +1,5 @@
+import { appsEndpoints } from "./endpoints/apps.ts";
+import { mountRuntime } from "./services/apps/runtime.ts";
 import { serverRoot } from "./utils/paths.mts";
 import { errorMessage } from "./utils/errors/message.ts";
 import { sidebarPreferenceEndpoints } from "./endpoints/sidebarPreferences.ts";
@@ -43,6 +45,7 @@ import { MetaGenerator } from "./utils/boot/MetaGenerator.ts";
 
 export function createApp() {
   const app = express();
+  mountRuntime(app);
   const apiRouter = express.Router();
   const FILE_LIMIT = "3GB";
 
@@ -108,6 +111,7 @@ export function createApp() {
   agentFeedbackEndpoints(apiRouter);
   configSyncEndpoints(apiRouter);
   toolAppEndpoints(apiRouter);
+  appsEndpoints(apiRouter);
 
   if (process.env.NODE_ENV !== "development") {
     const IndexPage = new MetaGenerator();

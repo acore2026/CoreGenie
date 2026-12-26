@@ -27,7 +27,9 @@ export async function copyTextToClipboard(text: string) {
   textarea.style.position = "fixed";
   textarea.style.opacity = "0";
   textarea.style.pointerEvents = "none";
-  document.body.appendChild(textarea);
+  (document.querySelector("dialog[open]") ?? document.body).appendChild(
+    textarea
+  );
   textarea.focus();
   textarea.select();
 

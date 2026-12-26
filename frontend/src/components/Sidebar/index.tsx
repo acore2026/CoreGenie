@@ -14,6 +14,7 @@ import { Tooltip } from "react-tooltip";
 import { createPortal } from "react-dom";
 import HelpShortcut from "./HelpShortcut";
 import SkillsLink from "./SkillsLink";
+import AppsLink from "./AppsLink";
 import LocalToolsLink from "./LocalToolsLink";
 import { CLOSE_MOBILE_SIDEBAR_EVENT } from "./events";
 import { useTranslation } from "react-i18next";
@@ -89,6 +90,7 @@ export default function Sidebar() {
             <div className="px-3 pb-4">
               <div className="mb-3 grid gap-1">
                 <SkillsLink />
+                <AppsLink />
                 <LocalToolsLink />
               </div>
               <div className="flex items-center gap-1">
@@ -121,6 +123,7 @@ export default function Sidebar() {
         {!expanded && (
           <div className="flex flex-1 flex-col items-center gap-2 pb-3">
             <SkillsLink iconOnly />
+            <AppsLink iconOnly />
             <LocalToolsLink iconOnly />
             <CreateMenuButton showNewWsModal={showNewWsModal} />
             <button
@@ -228,6 +231,7 @@ export function SidebarMobileHeader() {
             <div className="px-3 pb-4">
               <div className="mb-3 grid gap-1">
                 <SkillsLink />
+                <AppsLink />
                 <LocalToolsLink />
               </div>
               <div className="flex items-center gap-1">

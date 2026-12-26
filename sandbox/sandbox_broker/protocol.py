@@ -19,7 +19,7 @@ from .config import (
     SKILL_REVISION_PATTERN,
 )
 
-Language = Literal["bash", "python", "tool-app"]
+Language = Literal["bash", "python", "tool-app", "hosted-app"]
 SkillScope = Literal["global", "workspace", "personal"]
 
 
@@ -123,7 +123,9 @@ def _validate_language(value: object) -> Language:
         return "python"
     if value == "tool-app":
         return "tool-app"
-    raise BrokerError("unsupported language (expected bash or python or tool-app)")
+    if value == "hosted-app":
+        return "hosted-app"
+    raise BrokerError("unsupported language (expected bash or python or tool-app or hosted-app)")
 
 
 def _validate_code(value: object, limit: int) -> str:
@@ -190,7 +192,7 @@ def validate_request(payload: object, expected_token: str) -> ExecutionRequest:
     raw = cast(dict[str, object], payload)
     _validate_token(raw.get("token"), expected_token)
     language = _validate_language(raw.get("language"))
-    code = _validate_code(raw.get("code"), MAX_TOOL_JSON_BYTES if language == "tool-app" else MAX_CODE_BYTES)
+    code = _validate_code(raw.get("code"), MAX_TOOL_JSON_BYTES if language in ("tool-app", "hosted-app") else MAX_CODE_BYTES)
     workspace_id = parse_positive_int(raw.get("workspaceId"), "workspaceId")
     invocation_id = _validate_invocation_id(raw.get("invocationId"), workspace_id)
 
@@ -211,13 +213,14 @@ def validate_request(payload: object, expected_token: str) -> ExecutionRequest:
     skill = _validate_skill(raw.get("skill"))
 
     build_path = None
-    if language == "tool-app":
+    if language in ("tool-app", "hosted-app"):
         tool_id, digest = raw.get("toolId"), raw.get("build")
         if not isinstance(tool_id, str) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", tool_id):
             raise BrokerError("invalid tool ID")
         if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
             raise BrokerError("invalid build digest")
-        build_path = f".tool-market/{tool_id}/{digest}"
+        root = ".hosted-apps" if language == "hosted-app" else ".tool-market"
+        build_path = f"{root}/{tool_id}/{digest}"
 
     return {
         "build_path": build_path,

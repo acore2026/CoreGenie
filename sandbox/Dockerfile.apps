@@ -1,0 +1,7 @@
+ARG BASE_IMAGE=anythingllm-sandbox:local
+FROM ${BASE_IMAGE}
+USER root
+COPY apps-requirements.txt /opt/coregenie/
+RUN uv pip install --system --no-cache --requirement /opt/coregenie/apps-requirements.txt
+COPY apps_runner.py /opt/coregenie/apps_runner.py
+USER sandbox:sandbox

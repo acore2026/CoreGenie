@@ -95,7 +95,7 @@ describe("configuration sync with an isolated database", () => {
     const first = await sync.reconcile();
     expect(first.items.filter((item) => item.status === "error")).toEqual([]);
     expect(await mockPrisma.predefined_agents.count()).toBe(11);
-    expect(await mockPrisma.predefined_agent_skills.count()).toBe(10);
+    expect(await mockPrisma.predefined_agent_skills.count()).toBe(12);
     const second = await sync.reconcile();
     expect(
       second.items.filter(

@@ -30,6 +30,7 @@ export default {
   help: (tab?: string) =>
     tab ? `/help?tab=${encodeURIComponent(tab)}` : "/help",
   protocolFinder: () => "/tools/protocol-finder",
+  apps: () => "/apps",
   tools: () => "/tools",
   apiCrGenerator: () => "/tools/api-cr-generator",
   tdocAllocation: () => "/tools/tdoc-allocation",

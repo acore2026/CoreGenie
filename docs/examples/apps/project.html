@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1" />
+  <title>6G 核心网价值论证 · 示例</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f6fa;
+      color: #162e47;
+      font: 15px/1.65 system-ui;
+    }
+    main {
+      max-width: 850px;
+      margin: 5vh auto;
+      padding: 20px;
+    }
+    header {
+      padding: 24px;
+      background: #163a55;
+      color: white;
+      border-radius: 16px;
+    }
+    h1 {
+      margin: 8px 0 14px;
+      font-size: clamp(22px, 4vw, 32px);
+    }
+    small {
+      color: #87e4d6;
+      letter-spacing: 1px;
+    }
+    section {
+      margin-top: 16px;
+      background: white;
+      border: 1px solid #dbe4ee;
+      padding: 20px;
+      border-radius: 12px;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 0 0 16px;
+    }
+    form,
+    article {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    article {
+      padding: 16px 0;
+      border-bottom: 1px solid #e6ebf0;
+    }
+    article:last-child {
+      border: 0;
+    }
+    input,
+    button {
+      font: inherit;
+      padding: 8px 12px;
+      border: 1px solid #cad7e1;
+      background: white;
+      border-radius: 8px;
+      max-width: 100%;
+      min-width: 0;
+    }
+    button {
+      color: white;
+      background: #08695f;
+      border: 0;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #08504a;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    a {
+      color: #12675b;
+      overflow-wrap: anywhere;
+    }
+    strong,
+    #title {
+      flex: 1;
+      min-width: 150px;
+      overflow-wrap: anywhere;
+    }
+    progress {
+      accent-color: #118778;
+      width: 120px;
+    }
+    #error {
+      color: #9f4216;
+    }
+  </style>
+  <main>
+    <header>
+      <small>项目工作台　/　演示数据</small>
+      <h1>6G 核心网价值论证</h1>
+      <div id="summary">正在加载…</div>
+    </header>
+    <p id="error" role="alert"></p>
+    <section>
+      <h2>课题进度</h2>
+      <form id="add">
+        <input
+          id="title"
+          placeholder="输入新课题"
+          required
+          maxlength="80" /><button>添加课题</button>
+      </form>
+      <div id="rows"></div>
+    </section>
+    <section>
+      <h2>项目资料</h2>
+      <form id="upload">
+        <input type="file" required /><button>上传附件</button>
+      </form>
+      <div id="files"></div>
+    </section>
+  </main>
+  <script src="/_cg/sdk.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const el = (tag, text) =>
+      Object.assign(document.createElement(tag), { textContent: text });
+    const safe = async (fn) => {
+      try {
+        $("error").textContent = "";
+        await fn();
+      } catch (e) {
+        $("error").textContent = e.message;
+      }
+    };
+    let edit = false;
+    async function refresh() {
+      const rows = await cg.data.list("topics");
+      $("summary").textContent =
+        rows.length +
+        " 个课题　·　已完成 " +
+        rows.filter((x) => x.progress === 100).length +
+        " 个";
+      $("rows").replaceChildren();
+      for (const row of rows) {
+        const box = el("article", "");
+        const bar = Object.assign(el("progress", ""), {
+          max: 100,
+          value: row.progress,
+        });
+        box.append(
+          el("strong", row.title),
+          bar,
+          el("span", row.progress + "%")
+        );
+        if (edit) {
+          const btn = el("button", "修改进度");
+          btn.onclick = () =>
+            safe(async () => {
+              const value = prompt("当前进度（0–100）", row.progress);
+              if (value === null) return;
+              if (
+                !value.trim() ||
+                !(Number(value) >= 0 && Number(value) <= 100)
+              )
+                throw Error("请输入 0 到 100 之间的数字。");
+              await cg.data.update(
+                "topics",
+                row.id,
+                { progress: Number(value) },
+                row.version
+              );
+              await refresh();
+            });
+          box.append(btn);
+        }
+        $("rows").append(box);
+      }
+      const files = await cg.files.list();
+      $("files").replaceChildren();
+      for (const file of files) {
+        const box = el("article", "");
+        box.append(
+          Object.assign(el("a", file.name), {
+            href: file.url,
+            target: "_blank",
+          })
+        );
+        $("files").append(box);
+      }
+    }
+    $("add").onsubmit = (e) => {
+      e.preventDefault();
+      safe(async () => {
+        await cg.data.add("topics", { title: $("title").value, progress: 0 });
+        $("add").reset();
+        await refresh();
+      });
+    };
+    $("upload").onsubmit = (e) => {
+      e.preventDefault();
+      safe(async () => {
+        await cg.files.upload($("upload").elements[0].files[0]);
+        $("upload").reset();
+        await refresh();
+      });
+    };
+    safe(async () => {
+      edit = (await cg.user()).role !== "viewer";
+      if (!edit) {
+        $("add").remove();
+        $("upload").remove();
+      }
+      cg.watch("topics", refresh);
+    });
+  </script>
+</html>

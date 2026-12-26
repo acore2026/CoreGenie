@@ -27,7 +27,7 @@ class RequestHandler(socketserver.StreamRequestHandler):
         result: BrokerResponse
         try:
             payload: object = json.loads(raw.decode("utf-8"))
-            if len(raw) > MAX_REQUEST_BYTES and not (isinstance(payload, dict) and payload.get("language") == "tool-app"):
+            if len(raw) > MAX_REQUEST_BYTES and not (isinstance(payload, dict) and payload.get("language") in ("tool-app", "hosted-app")):
                 raise BrokerError("request is too large")
             result = broker_server.broker.execute(payload)
         except (json.JSONDecodeError, UnicodeDecodeError):

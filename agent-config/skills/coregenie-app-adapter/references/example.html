@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生成演示文稿</title><link rel="stylesheet" href="/static/style.css">
+<main><h1>生成演示文稿</h1><p>输入封面标题，下载可继续编辑的 PowerPoint 文件。</p>
+<form><label>封面标题<input required maxlength="120" value="我的项目"></label><button>生成并下载 PPT</button></form><p role="status"></p></main>
+<script>
+const btn=document.querySelector('button'),statusLine=document.querySelector('[role=status]');
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();btn.disabled=true;statusLine.textContent="正在生成…";
+ try{
+ const result=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:document.querySelector('input').value})});
+ if(!result.ok)throw Error((await result.json()).error || "生成失败，请检查标题。");
+ const link=document.createElement('a');link.href=URL.createObjectURL(await result.blob());link.download='report.pptx';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),15000);
+ statusLine.textContent="文件已生成。";
+ }catch(err){statusLine.textContent=err.message}finally{btn.disabled=false}
+};
+</script></html>

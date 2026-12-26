@@ -1043,6 +1043,7 @@ const TRANSLATIONS = {
     deleted: "对话已删除",
   },
   workbench_nav: {
+    apps: "应用中心",
     label: "工作区导航",
     home: "返回首页",
     new_chat: "新对话",

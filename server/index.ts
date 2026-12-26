@@ -27,6 +27,10 @@ async function startServer() {
       console.warn("Tool build cleanup:", error)
     );
   collectTools();
+  const { maintainApps } = await import("./services/apps/data.ts");
+  const backupApps = () => void maintainApps().catch(console.error);
+  backupApps();
+  setInterval(backupApps, 3600_000).unref();
   setInterval(collectTools, 6 * 60 * 60 * 1000).unref();
   startConfigSync();
   startAgentFeedbackSync();

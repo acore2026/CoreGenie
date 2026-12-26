@@ -816,3 +816,63 @@ model tool_apps {
   @@unique([workspaceId, directory])
   @@index([published])
 }
+
+model apps {
+  slug        String         @id
+  title       String
+  description String
+  visibility  String
+  ownerId     Int
+  current     Int
+  visits      Int            @default(0)
+  revision    Int            @default(0)
+  deployHash  String?
+  members     app_members[]
+  releases    app_releases[]
+  records     app_data[]
+  files       app_files[]
+}
+
+model app_members {
+  slug   String
+  userId Int
+  role   String
+  app    apps   @relation(fields: [slug], references: [slug], onDelete: Cascade)
+
+  @@id([slug, userId])
+}
+
+model app_releases {
+  slug      String
+  version   Int
+  build     String
+  filename  String
+  createdAt DateTime @default(now())
+  app       apps     @relation(fields: [slug], references: [slug], onDelete: Cascade)
+
+  @@id([slug, version])
+}
+
+model app_data {
+  slug       String
+  collection String
+  key        String
+  value      Json
+  version    Int
+  updatedBy  Int
+  updatedAt  DateTime @updatedAt
+  app        apps     @relation(fields: [slug], references: [slug], onDelete: Cascade)
+
+  @@id([slug, collection, key])
+}
+
+model app_files {
+  id        String   @id @default(uuid())
+  slug      String
+  name      String
+  size      Int
+  createdAt DateTime @default(now())
+  app       apps     @relation(fields: [slug], references: [slug], onDelete: Cascade)
+
+  @@index([slug])
+}

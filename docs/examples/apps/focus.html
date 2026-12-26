@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1" />
+  <title>专注时钟</title>
+  <style>
+    body {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      color: #ecf5eb;
+      background: #102f2d;
+      font: 16px system-ui;
+      text-align: center;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 500;
+    }
+    output {
+      display: grid;
+      place-items: center;
+      border: 5px solid #a2edd0;
+      border-radius: 100%;
+      font: clamp(48px, 12vw, 80px) monospace;
+      width: min(72vw, 360px);
+      aspect-ratio: 1;
+      margin: 30px auto;
+    }
+    button {
+      border: 1px solid #69a699;
+      border-radius: 24px;
+      font: inherit;
+      padding: 12px 22px;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+      margin: 4px;
+    }
+    button:hover,
+    button:focus-visible,
+    #toggle {
+      background: #a2edd0;
+      color: #102f2d;
+    }
+  </style>
+  <main>
+    <h1>专注时钟</h1>
+    <button onclick="reset(15)">15 分钟</button
+    ><button onclick="reset(25)">25 分钟</button
+    ><button onclick="reset(45)">45 分钟</button><output>25:00</output
+    ><button id="toggle">开始专注</button
+    ><button onclick="reset(duration)">重置</button>
+  </main>
+  <script>
+    let duration = 25,
+      left = 1500,
+      end = 0;
+    const button = document.querySelector("#toggle");
+    function reset(minutes) {
+      duration = minutes;
+      left = minutes * 60;
+      end = 0;
+      draw();
+    }
+    function draw() {
+      if (end) left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (!left) end = 0;
+      document.querySelector("output").textContent = [
+        Math.floor(left / 60),
+        left % 60,
+      ]
+        .map((v) => String(v).padStart(2, "0"))
+        .join(":");
+      button.textContent = end
+        ? "暂停"
+        : left === 0
+          ? "再来一次"
+          : left === duration * 60
+            ? "开始专注"
+            : "继续";
+    }
+    button.onclick = () => {
+      if (!left) reset(duration);
+      end = end ? 0 : Date.now() + 1000 * left;
+      draw();
+    };
+    setInterval(draw, 250);
+  </script>
+</html>

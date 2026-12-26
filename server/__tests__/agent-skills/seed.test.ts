@@ -58,10 +58,10 @@ describe("single-source repository seeds", () => {
   });
 
   it("seeds exactly the canonical prompts, settings, bindings and complete packages", async () => {
-    expect(SEED_SETTING).toBe("agent_config_seed_v25");
+    expect(SEED_SETTING).toBe("agent_config_seed_v31");
     await seedRepositoryConfig();
     expect(await mockPrisma.predefined_agents.count()).toBe(11);
-    expect(await mockPrisma.predefined_agent_skills.count()).toBe(10);
+    expect(await mockPrisma.predefined_agent_skills.count()).toBe(12);
     const disk = await new ConfigFiles(CONFIG_ROOT).list();
     expect(disk["agents/3gpp-general"].value.runtimeConfig.visionModel).toBe(
       "qwen3.7-plus"
@@ -164,7 +164,7 @@ describe("single-source repository seeds", () => {
       await mockPrisma.system_settings.create({ data });
     await seedRepositoryConfig();
     expect(await mockPrisma.predefined_agents.count()).toBe(11);
-    expect(await mockPrisma.predefined_agent_skills.count()).toBe(10);
+    expect(await mockPrisma.predefined_agent_skills.count()).toBe(12);
     expect(
       (
         await mockPrisma.predefined_agent_skills.findUnique({
@@ -224,7 +224,7 @@ describe("single-source repository seeds", () => {
         })
       ).systemPrompt
     ).toBe("Web edit");
-    expect(await mockPrisma.agent_skill_revisions.count()).toBe(10);
+    expect(await mockPrisma.agent_skill_revisions.count()).toBe(12);
   });
 
   it("reads cache-bearing historical revisions without changing pinned identities or accepting tampering", async () => {
@@ -308,6 +308,7 @@ describe("single-source repository seeds", () => {
     "agent_config_seed_v14",
     "agent_config_seed_v20",
     "agent_config_seed_v24",
+    "agent_config_seed_v25",
   ])(
     "upgrades %s and binds every shared Skill dependency",
     async (previousVersion) => {

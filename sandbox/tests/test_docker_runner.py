@@ -40,6 +40,27 @@ class DockerRunnerTests(unittest.TestCase):
             self.assertNotIn("/workspace", " ".join(command))
             self.assertNotIn("example.invalid", " ".join(command))
 
+    def test_hosted_app_has_its_own_image_and_no_workspace_or_network(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"APPS_RUNNER_IMAGE": "test-python"}):
+            root = Path(tmp)
+            broker = make_broker(root, proxy_url="http://example.invalid")
+            request = validate_request(make_payload(language="hosted-app", extra={
+                "toolId": "04132962-2b30-47a4-bc94-66734cd37a19", "build": "a" * 64
+            }), TEST_TOKEN)
+            directory = request["build_path"]
+            assert directory and directory.startswith(".hosted-apps/")
+            (root / directory).mkdir(parents=True)
+            command, _ = tool_app_command(broker.config, directory)
+            self.assertEqual(command.count("--mount"), 1)
+            self.assertIn(f"type=bind,src={root / directory},dst=/tool,readonly", command)
+            self.assertIn("test-python", command)
+            self.assertEqual(command[-1], "/opt/coregenie/apps_runner.py")
+            self.assertEqual(command[command.index("--network") + 1], "none")
+            for option in ["--memory", "--cpus", "--read-only", "--pids-limit", "--cap-drop"]:
+                self.assertIn(option, command)
+            self.assertNotIn("example.invalid", " ".join(command))
+            self.assertNotIn("/workspace", " ".join(command))
+
     def test_runner_uses_configured_network_and_proxy(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             broker = make_broker(

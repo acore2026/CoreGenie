@@ -1,0 +1,74 @@
+.cg-apps {
+  @apply text-sm leading-6;
+}
+dialog.cg-apps {
+  display: none;
+  @apply m-auto w-[min(540px,94vw)] max-h-[90dvh] overflow-auto px-5 py-0;
+  scroll-padding-block: 4.5rem;
+  overflow-anchor: none;
+}
+dialog.cg-apps[open] {
+  display: block;
+}
+dialog.cg-apps > fieldset {
+  @apply pb-4;
+}
+dialog.cg-apps::backdrop {
+  background: rgb(4 13 25 / 0.54);
+}
+.cg-apps :is(button, .btn) {
+  @apply inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 font-medium hover:bg-theme-sidebar-item-hover disabled:cursor-not-allowed disabled:opacity-50;
+}
+.cg-apps :is(button, .btn).primary {
+  @apply bg-cyan-300 text-slate-950 hover:bg-cyan-200 light:bg-cyan-800 light:text-white light:hover:bg-cyan-700;
+}
+.cg-apps :is(input, select):not([type="file"]) {
+  @apply min-h-10 min-w-0 rounded-lg border border-theme-sidebar-border bg-theme-bg-chat px-3 text-theme-text-primary;
+}
+.cg-apps :is(button, a, summary, select, input):focus-visible,
+.cg-apps .drop:focus-within {
+  @apply outline-none ring-2 ring-inset ring-cyan-500;
+}
+.cg-apps nav {
+  @apply flex flex-wrap gap-0.5;
+}
+.cg-apps nav button[aria-pressed="true"] {
+  @apply bg-cyan-400/10 text-cyan-300 light:text-cyan-800;
+}
+dialog.cg-apps label {
+  @apply my-3 grid gap-1;
+}
+dialog.cg-apps label input:not([type="file"]) {
+  @apply w-full;
+}
+dialog.cg-apps label.drop {
+  @apply cursor-pointer justify-items-center rounded-xl border border-dashed border-cyan-600 bg-cyan-500/5 p-5 text-center hover:bg-cyan-500/10;
+  overflow-wrap: anywhere;
+}
+dialog.cg-apps small {
+  @apply my-2 block text-xs leading-5 text-theme-text-secondary;
+}
+dialog.cg-apps footer {
+  @apply mt-4 flex flex-wrap justify-end gap-2;
+}
+dialog.cg-apps .line {
+  @apply mt-2 flex items-center justify-between gap-3 border-t border-theme-sidebar-border pt-2;
+  overflow-wrap: anywhere;
+}
+.cg-apps summary {
+  @apply cursor-pointer py-2;
+  overflow-wrap: anywhere;
+}
+.cg-apps pre {
+  @apply whitespace-pre-wrap break-all rounded-md bg-theme-sidebar-item-hover p-2 text-xs;
+}
+.cg-apps h3 {
+  @apply mt-4 font-semibold;
+}
+dialog.cg-apps label.ai-check {
+  @apply flex cursor-pointer items-center gap-2;
+}
+dialog.cg-apps label.ai-check input[type="checkbox"] {
+  width: 16px;
+  min-height: 16px;
+}
