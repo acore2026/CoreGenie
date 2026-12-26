@@ -4,7 +4,17 @@
 
 CoreGenie 基于 AnythingLLM 深度改造，定位是支持 3GPP 提案处理与通用知识工作的中文 Agent 工作台。工程上采用 **pnpm workspace** 管理多包（`frontend`、`server`、`collector`、`packages/contracts`），外加独立 Python 沙箱目录 `sandbox/`（由 `uv` 管理）。它的核心复杂度来自三件事：**可中断与可恢复的长耗时 Agent 任务**、**与主服务隔离的代码执行沙箱**，以及**以 Git 仓库为唯一来源的配置/Skill 体系**。
 
-## 1. 系统由哪些运行单元组成
+## 1. 公司网络与部署环境
+
+**蓝区属于公司外网**。开发环境部署在一台公有云服务器上，可通过公网 IP 访问。日常开发和验证都在蓝区完成。新版本发布后，在绿区服务器上更新生产环境。
+
+**黄区和绿区属于公司内网**。黄区用户只能直接访问黄区服务器。黄区和绿区的服务器可以互通，所以黄区用户通过以下路径访问生产环境。
+
+**黄区用户 → 黄区服务器（端口转发）→ 绿区服务器（生产环境）**
+
+[查看各区服务器的用途和发布步骤](architecture/deployment-and-boundaries.md)
+
+## 2. 系统由哪些运行单元组成
 
 ![CoreGenie 系统上下文与进程拓扑：浏览器前端连接单进程 Node.js 主服务（内置 @coregenie/collector），主服务协调 PostgreSQL、文件卷与向量库、沙箱 Broker 与一次性 Runner 容器，以及外部模型和 3GPP 官方站点。](diagrams/workbench.svg)
 
@@ -17,7 +27,7 @@ CoreGenie 基于 AnythingLLM 深度改造，定位是支持 3GPP 提案处理与
 | **代码执行沙箱（Broker + Runner）** | **CoreGenie 自研**（基于 Docker 的三层权限隔离执行层，由 `uv` 管理依赖） | 纯标准库 Python Broker + 一次性 Docker Runner，[sandbox/](../../sandbox/README.md) | 隔离执行 `bash`、`python` 和专用转换脚本（如 3GPP DOCX→Markdown、PPT 渲染） | 主服务经 **Unix Socket + Token** 调用 Broker；**仅 Broker 持有 Docker Socket**，每次调用拉起独立受限容器 |
 | **持久化与外部依赖** | **收敛与扩展**（收敛为单一 PostgreSQL Schema、PG 检查点、LanceDB/pgvector 向量库与 OpenAI/兼容模型网关；单测用嵌入式 PGlite） | PostgreSQL、`STORAGE_DIR` 文件卷、LanceDB / pgvector、OpenAI 兼容 LLM、3GPP 官网 | 业务数据、Agent 运行事件与图检查点、工作区文件与向量索引 | Prisma 管理单一 PostgreSQL；Checkpointer 写入独立 PG Schema；代理与 CA 在服务端与沙箱侧分别配置 |
 
-## 2. 核心业务链路与真实路由
+## 3. 核心业务链路与真实路由
 
 系统按**调用方、执行时长与文档保真度**区分以下主链路：
 
@@ -29,7 +39,7 @@ CoreGenie 基于 AnythingLLM 深度改造，定位是支持 3GPP 提案处理与
 
 > **排障第一原则**：排查工作台聊天问题直接顺着 `agent-runs` 和 `agent_run_events` 查，不要误改对外同步 RAG 路径；看到“文档解析丢图或丢修订”先确认走的是 `@coregenie/collector` 通用解析还是沙箱专用脚本。
 
-## 3. 配置与能力四层模型
+## 4. 配置与能力四层模型
 
 为了避免提示词、工具权限和领域方法散落在数据库与代码里，CoreGenie 将 Agent 能力分为四层，且**全局配置以 [agent-config/](../../agent-config/README.md) 为唯一维护来源**：
 
@@ -44,7 +54,7 @@ Agent 定义（PredefinedAgent） ── 指定 runtimeKey、允许的工具集�
    └─► Tool（原子执行能力） ── 统一描述副作用、幂等性、重试与输出上限；脚本类工具进沙箱执行
 ```
 
-## 4. 按视角深入阅读（L2 专题文档）
+## 5. 按视角深入阅读（L2 专题文档）
 
 总览之外，架构实现按六个互补视角拆分。根据你当前的开发或排障目标直接进入对应文档：
 
@@ -57,7 +67,7 @@ Agent 定义（PredefinedAgent） ── 指定 runtimeKey、允许的工具集�
 | [开源成分与技术栈清单](architecture/open-source-stack.md) | 成分与依赖视图 | CoreGenie 从 AnythingLLM 继承和裁剪了什么？前后端、Agent 编排、文档解析、沙箱与评测各层分别使用了哪些开源软件？ |
 | [用 AI 做工具：个人创作工坊与工具市场](architecture/ai-tool-studio.md) | 工具创作与市场视图 | 用户如何从 `/tools` 进入私有工坊让 AI 构建工具？服务端如何安全打包与强制测试？运行期如何用不透明源 `iframe` 和断网 `tool-app` 沙箱做双层隔离？ |
 
-## 5. 工程参考与延伸资料（L3）
+## 6. 工程参考与延伸资料（L3）
 
 涉及具体参数表、迁移命令或运维步骤时，直接查阅仓库内的专项文档：
 
