@@ -1,0 +1,41 @@
+id: device-service-insights
+title: 按场景生成洞察报告
+description: 选择发布日期和使用场景，汇总新产品、新业务及其对网络的影响。
+version: 1
+instructions: 请按下列条件调研新终端与新业务。检查机器之心、飞象网以及 human five、量子位、雷科技三个公众号，补充国内新闻网站、官方资料和海外媒体。打开原文，按场景过滤、按事件合并，区分已证实的变化和待验证的假设。生成中文 Markdown 报告并附来源链接和检索缺口。
+fields:
+  - id: period
+    type: single
+    label: 发布日期
+    required: true
+    options:
+      - { value: week, label: 最近 7 天（含今天） }
+      - { value: month, label: 最近 30 天（含今天） }
+      - { value: previous, label: 上一个自然月 }
+      - { value: custom, label: 自定义日期 }
+  - id: dates
+    type: text
+    label: 起止日期（含首尾两天）
+    required: true
+    placeholder: YYYY-MM-DD 至 YYYY-MM-DD
+    when:
+      - { field: period, values: [custom] }
+  - id: scenes
+    type: multi
+    label: 使用场景
+    hint: 可多选，留空时覆盖全部场景。
+    options:
+      - { value: glasses, label: AI 眼镜与空间交互 }
+      - { value: robots, label: 具身智能与机器人接管 }
+      - { value: wearables, label: 独立联网手表与健康穿戴 }
+      - { value: agents, label: AI 手机、智能体与随身助手 }
+      - { value: cars, label: 智能座舱与车联网 }
+      - { value: calls, label: 通话翻译与智能通信 }
+      - { value: media, label: 直播上行保障与云渲染 }
+      - { value: drones, label: 无人机巡检与低空物流 }
+      - { value: satellite, label: 手机直连卫星与应急通信 }
+      - { value: home, label: 家庭终端与陪伴服务 }
+  - id: focus
+    type: textarea
+    label: 其他场景、地区、企业或要验证的问题
+    placeholder: 例如，只看中国已开放订购的服务，比较资费、限制和用户反馈。

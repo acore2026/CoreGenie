@@ -7,6 +7,29 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model insight_notes {
+  id        Int      @id @default(autoincrement())
+  url       String
+  userId    Int?
+  section   String
+  text      String
+  createdAt DateTime @default(now())
+  user      users?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([url, createdAt])
+}
+
+model insight_subscriptions {
+  owner     String   @id
+  userId    Int?     @unique
+  enabled   Boolean
+  category  String
+  period    String
+  role      String
+  updatedAt DateTime @updatedAt
+  user      users?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 model announcements {
   id        Int                  @id @default(autoincrement())
   title     String
@@ -102,6 +125,8 @@ model system_settings {
 }
 
 model users {
+  insightNotes                 insight_notes[]
+  insightSubscription          insight_subscriptions?
   personalWorkspace            workspaces?                    @relation("PersonalWorkspaceOwner")
   personalAgentSkills          personal_agent_skills[]
   personalSkillSubscriptions   personal_skill_subscriptions[]

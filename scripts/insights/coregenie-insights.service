@@ -1,0 +1,20 @@
+[Unit]
+Description=CoreGenie blue zone daily insights
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=2h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=1000
+WorkingDirectory=/root/CoreGenie/server
+Environment=INSIGHTS_MODE=blue STORAGE_DIR=/root/anythingllm
+ExecStart=/usr/bin/node --conditions=development --env-file=/root/anythingllm/.env services/insights/daily.ts
+TimeoutStartSec=12min
+Restart=on-failure
+RestartSec=15min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/root/anythingllm/insights

@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh CoreGenie insights daily at 07:30 Beijing time
+[Timer]
+OnCalendar=*-*-* 07:30:00 Asia/Shanghai
+Persistent=true
+Unit=coregenie-insights.service
+[Install]
+WantedBy=timers.target

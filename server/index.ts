@@ -33,6 +33,8 @@ async function startServer() {
   setInterval(backupApps, 3600_000).unref();
   setInterval(collectTools, 6 * 60 * 60 * 1000).unref();
   startConfigSync();
+  const { startInsightsSync } = await import("./services/insights/store.ts");
+  startInsightsSync();
   startAgentFeedbackSync();
   void agentRunSupervisor
     .start()

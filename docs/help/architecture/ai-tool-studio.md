@@ -44,4 +44,4 @@
 
 ---
 
-**上一篇**：[← 开源成分与技术栈清单](open-source-stack.md) ｜ **回到起点**：[架构总览](../architecture.md)
+**上一篇**：[← 开源成分与技术栈清单](open-source-stack.md) ｜ **下一篇**：[端侧生态洞察 →](device-service-insights.md)

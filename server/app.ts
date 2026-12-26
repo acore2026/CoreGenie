@@ -4,6 +4,7 @@ import { serverRoot } from "./utils/paths.mts";
 import { errorMessage } from "./utils/errors/message.ts";
 import { sidebarPreferenceEndpoints } from "./endpoints/sidebarPreferences.ts";
 import { announcementEndpoints } from "./endpoints/announcements.ts";
+import { insightEndpoints } from "./endpoints/insights.ts";
 import { threeGppCatalogEndpoints } from "./endpoints/threeGppCatalog.ts";
 import { personalSkillEndpoints } from "./endpoints/personalSkills.ts";
 import { configSyncEndpoints } from "./endpoints/configSync.ts";
@@ -84,6 +85,7 @@ export function createApp() {
   systemEndpoints(apiRouter);
   sidebarPreferenceEndpoints(apiRouter);
   announcementEndpoints(apiRouter);
+  insightEndpoints(apiRouter);
   extensionEndpoints(apiRouter);
   workspaceEndpoints(apiRouter);
   workspaceThreadEndpoints(apiRouter);

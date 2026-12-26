@@ -58,10 +58,10 @@ describe("single-source repository seeds", () => {
   });
 
   it("seeds exactly the canonical prompts, settings, bindings and complete packages", async () => {
-    expect(SEED_SETTING).toBe("agent_config_seed_v33");
+    expect(SEED_SETTING).toBe("agent_config_seed_v34");
     await seedRepositoryConfig();
-    expect(await mockPrisma.predefined_agents.count()).toBe(12);
-    expect(await mockPrisma.predefined_agent_skills.count()).toBe(12);
+    expect(await mockPrisma.predefined_agents.count()).toBe(13);
+    expect(await mockPrisma.predefined_agent_skills.count()).toBe(13);
     const disk = await new ConfigFiles(CONFIG_ROOT).list();
     expect(disk["agents/3gpp-general"].value.runtimeConfig.visionModel).toBe(
       "qwen3.7-plus"
@@ -74,6 +74,35 @@ describe("single-source repository seeds", () => {
     for (const key of Object.keys(disk)) {
       expect(disk[key].error).toBeUndefined();
       expect(hash(database[key].value)).toBe(hash(disk[key].value));
+    }
+    const insights = database["agents/device-service-insights"].value;
+    expect(insights).toMatchObject({
+      name: "新终端与新业务洞察",
+      enabled: true,
+      skills: ["device-service-insights"],
+      quickTasks: ["device-service-insights"],
+      tools: expect.arrayContaining([
+        "skill.activate", "skill.read_resource", "python", "web.search", "web.fetch",
+        "filesystem.list", "filesystem.write", "filesystem.read",
+      ]),
+    });
+    const directory = await fs.readFile(
+      path.join(CONFIG_ROOT, "skills/device-service-insights/references/sources.md"),
+      "utf8"
+    );
+    for (const source of [
+      "www.lightreading.com", "www.c114.com.cn", "newsletter.semianalysis.com",
+      "www.jiqizhixin.com", "www.cctime.com", "human five", "量子位", "雷科技",
+      "weixin.sogou.com", "www.news.cn", "finance.people.com.cn", "news.cctv.com",
+    ]) expect(directory).toContain(source);
+    const skillRoot = path.join(CONFIG_ROOT, "skills/device-service-insights");
+    const prompt = await fs.readFile(path.join(skillRoot, "references/core-network.md"), "utf8");
+    for (const term of ["算网协同", "意图NAS", "ACN", "AONR", "Token", "业务增长点"])
+      expect(prompt).toContain(term);
+    for (const file of ["SKILL.md", "references/report.md"]) {
+      expect(await fs.readFile(path.join(skillRoot, file), "utf8")).toContain(
+        "references/core-network.md"
+      );
     }
     const debuggerAgent = await mockPrisma.predefined_agents.findFirstOrThrow({
       where: { name: "应用调试助手" },
@@ -169,8 +198,8 @@ describe("single-source repository seeds", () => {
     ])
       await mockPrisma.system_settings.create({ data });
     await seedRepositoryConfig();
-    expect(await mockPrisma.predefined_agents.count()).toBe(12);
-    expect(await mockPrisma.predefined_agent_skills.count()).toBe(12);
+    expect(await mockPrisma.predefined_agents.count()).toBe(13);
+    expect(await mockPrisma.predefined_agent_skills.count()).toBe(13);
     expect(
       (
         await mockPrisma.predefined_agent_skills.findUnique({
@@ -230,7 +259,7 @@ describe("single-source repository seeds", () => {
         })
       ).systemPrompt
     ).toBe("Web edit");
-    expect(await mockPrisma.agent_skill_revisions.count()).toBe(12);
+    expect(await mockPrisma.agent_skill_revisions.count()).toBe(13);
   });
 
   it("reads cache-bearing historical revisions without changing pinned identities or accepting tampering", async () => {
@@ -315,6 +344,8 @@ describe("single-source repository seeds", () => {
     "agent_config_seed_v20",
     "agent_config_seed_v24",
     "agent_config_seed_v25",
+    "agent_config_seed_v26",
+    "agent_config_seed_v27",
   ])(
     "upgrades %s and binds every shared Skill dependency",
     async (previousVersion) => {

@@ -20,6 +20,7 @@
 - 修改范围要小。不要顺手重构无关代码，也不要覆盖工作区里已有的未提交修改。
 - 不要编辑 `node_modules/`、`frontend/dist/`、数据库文件或临时测试产物。
 - 搜索文件和文本优先使用 `rg`、`rg --files`。
+- 修改端侧生态洞察（`/insights`、`device-service-insights`）的入口、新闻来源、调研流程、分析方法或报告行为时，在同一次改动中同步更新 `docs/help/architecture/device-service-insights.md`。流程变化时同步修改 `docs/help/diagrams/device-service-insights.svg`，并检查帮助页的实际显示。
 - 修改种子 Agent 的名称、描述、提示词或绑定关系时，更新种子版本，并同步修改对应测试。
 - 提示词和 Skill 内容只改 `agent-config/`。不要在服务端代码中另存副本；未启用同步的安装使用 `server/agent-skills/seed.ts` 中的统一种子版本。
 

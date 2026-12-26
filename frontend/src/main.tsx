@@ -43,6 +43,13 @@ const router = createBrowserRouter([
         },
       },
       {
+        path: "/insights",
+        lazy: async () => {
+          const { default: Insights } = await import("@/pages/Insights");
+          return { element: <PrivateRoute Component={Insights} /> };
+        },
+      },
+      {
         path: "/skills",
         lazy: async () => {
           const { default: PersonalSkills } =

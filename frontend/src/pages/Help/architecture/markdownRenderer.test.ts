@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import insights from "@/locales/zh/insights";
 import {
   ARCHITECTURE_DOCS,
   DIAGRAM_ASSETS,
@@ -13,8 +14,8 @@ import {
 } from "./markdownRenderer";
 
 describe("architecture documentation renderer", () => {
-  it("loads all 7 tiered docs with non-empty markdown and headings", () => {
-    expect(ARCHITECTURE_DOCS).toHaveLength(7);
+  it("loads all 8 tiered docs with non-empty markdown and headings", () => {
+    expect(ARCHITECTURE_DOCS).toHaveLength(8);
     expect(findArchitectureDoc(null).id).toBe("overview");
     expect(findArchitectureDoc("unknown").id).toBe("overview");
     expect(findArchitectureDoc("agent-runtime").layer).toBe("L2");
@@ -26,6 +27,23 @@ describe("architecture documentation renderer", () => {
       expect(rendered.headings.length).toBeGreaterThanOrEqual(3);
       expect(rendered.html).not.toContain("<h1");
     }
+  });
+
+  it("links the insights topic and keeps its entry labels in sync with the page", () => {
+    const doc = findArchitectureDoc("device-service-insights");
+    expect(doc.layer).toBe("L2");
+    expect(doc.title).toBe("端侧生态洞察");
+    for (const id of ["overview", "ai-tool-studio"]) {
+      const { html } = renderArchitectureMarkdown(findArchitectureDoc(id));
+      expect(html).toContain(`data-arch-doc="${doc.id}"`);
+    }
+    const { html } = renderArchitectureMarkdown(doc);
+    expect(html).toContain(insights.title);
+    expect(html).toContain(insights.action);
+    expect(html).toContain(insights.source);
+    expect(html).toContain(
+      `src="${DIAGRAM_ASSETS["docs/help/diagrams/device-service-insights.svg"]}"`
+    );
   });
 
   it("resolves internal doc links to in-app /help architecture routes", () => {
@@ -89,7 +107,7 @@ describe("architecture documentation renderer", () => {
   });
 
   it("maps every diagram SVG asset cleanly", () => {
-    expect(Object.keys(DIAGRAM_ASSETS)).toHaveLength(8);
+    expect(Object.keys(DIAGRAM_ASSETS)).toHaveLength(9);
     expect(
       resolveDiagramAsset(
         "docs/help/architecture/ai-tool-studio.md",

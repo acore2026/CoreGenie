@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="720" viewBox="0 0 760 480" role="img" aria-labelledby="title desc">
+  <title id="title">端侧生态洞察的生成、同步与协作</title>
+  <desc id="desc">蓝区每日生成文章。绿区主动拉取，黄区用户通过转发访问绿区页面。两区的用户订阅和批注各自保存。</desc>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="4" r=".85" fill="#d7d0bd"/>
+    </pattern>
+    <marker id="tip" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="m2 1 8 5-8 5" fill="none" stroke="#37444a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif; fill: #1e293b; font-size: 18px; font-weight: 700; }
+      .note { font-size: 16px; font-weight: 400; fill: #334155; }
+      .box { stroke: #37444a; stroke-width: 1.8; }
+      .line, .icon { fill: none; stroke: #37444a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow { marker-end: url(#tip); }
+      .badge { fill: white; font-size: 16px; }
+      /* Keep both outputs clear of the narrow-screen zoom control. */
+      @media (max-width: 560px) {
+        .result { width: 264px; transform: translateX(36px); }
+        #answer { transform: translateX(-36px); }
+        #report { transform: translateX(-124px); }
+      }
+    </style>
+  </defs>
+  <rect width="760" height="480" rx="16" fill="#fdfcf8"/>
+  <rect width="760" height="480" rx="16" fill="url(#dots)"/>
+
+  <g text-anchor="middle">
+    <rect class="box" x="20" y="20" width="286" height="122" rx="12" fill="#dbeefa"/>
+    <text x="163" y="52">蓝区 · 开发环境</text>
+    <text class="note" x="163" y="86">每天 07:30 读取公开文章</text>
+    <text class="note" x="163" y="114">AI 筛选事件，生成洞察</text>
+    <rect class="box" x="454" y="20" width="286" height="122" rx="12" fill="#e1efdb"/>
+    <text x="597" y="52">绿区 · 生产环境</text>
+    <text class="note" x="597" y="86">每 30 分钟主动拉取</text>
+    <text class="note" x="597" y="114">同步失败时沿用上次内容</text>
+    <path class="line arrow" d="M452 62H310"/>
+    <text class="note" x="380" y="49">请求更新</text>
+    <path class="line arrow" d="M308 99H450"/>
+    <text class="note" x="380" y="122">文章和来源统计</text>
+    <path class="line arrow" d="M164 142V210"/>
+    <path class="line arrow" d="M596 142V210"/>
+    <rect x="222" y="158" width="306" height="38" rx="10" fill="#faeaba" class="box"/>
+    <text class="note" x="375" y="183">黄区用户经端口转发访问绿区</text>
+    <path class="line arrow" d="M528 177H591"/>
+  </g>
+
+  <rect x="16" y="214" width="728" height="146" rx="14" fill="#fff" fill-opacity=".8" stroke="#0e7490" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <rect x="34" y="200" width="152" height="28" rx="6" fill="#0e7490"/>
+  <text class="badge" x="110" y="220" text-anchor="middle">同一套洞察页</text>
+  <g text-anchor="middle">
+    <rect class="box" x="34" y="244" width="196" height="96" rx="10" fill="#e1f1f3"/>
+    <text x="132" y="274">筛选新闻</text>
+    <text class="note" x="132" y="300">按日、周、月查看</text>
+    <text class="note" x="132" y="324">搜索来源或技术方向</text>
+    <path class="line arrow" d="M231 292h47"/>
+    <rect class="box" x="282" y="244" width="196" height="96" rx="10" fill="#e1f1f3"/>
+    <text x="380" y="274">切换视角</text>
+    <text class="note" x="380" y="300">技术研究、标准研究</text>
+    <text class="note" x="380" y="324">样机开发、生态合作</text>
+    <path class="line arrow" d="M479 292h47"/>
+    <rect class="box" x="530" y="244" width="196" height="96" rx="10" fill="#e1f1f3"/>
+    <text x="628" y="274">继续分析</text>
+    <text class="note" x="628" y="300">编辑问题后确认发送</text>
+    <text class="note" x="628" y="324">对话回复或工作区报告</text>
+  </g>
+
+  <g id="answer" text-anchor="middle">
+    <path class="line arrow" d="M192 360v26"/>
+    <rect class="box result" x="24" y="390" width="336" height="72" rx="12" fill="#eae4f8"/>
+    <text x="192" y="419">同事批注</text>
+    <text class="note" x="192" y="445">针对概述或分析补充观点</text>
+  </g>
+  <g id="report" text-anchor="middle">
+    <path class="line arrow" d="M568 360v26"/>
+    <rect class="box result" x="400" y="390" width="336" height="72" rx="12" fill="#e1efdb"/>
+    <text x="568" y="419">订阅管理</text>
+    <text class="note" x="568" y="445">保存周期、内容范围和视角</text>
+  </g>
+</svg>

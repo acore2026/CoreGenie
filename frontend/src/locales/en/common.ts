@@ -628,6 +628,7 @@ const TRANSLATIONS = {
   },
   workbench_nav: {
     apps: "Apps",
+    insights: "Device & Service Insights",
     label: "Workspace navigation",
     home: "Home",
     new_chat: "New Chat",

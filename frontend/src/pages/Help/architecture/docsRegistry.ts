@@ -5,6 +5,7 @@ import dataAndDocumentsMd from "@help-docs/architecture/data-and-documents.md?ra
 import deploymentAndBoundariesMd from "@help-docs/architecture/deployment-and-boundaries.md?raw";
 import openSourceStackMd from "@help-docs/architecture/open-source-stack.md?raw";
 import aiToolStudioMd from "@help-docs/architecture/ai-tool-studio.md?raw";
+import deviceServiceInsightsMd from "@help-docs/architecture/device-service-insights.md?raw";
 
 import workbenchSvg from "@help-docs/diagrams/workbench.svg";
 import agentLifecycleSvg from "@help-docs/diagrams/agent-lifecycle.svg";
@@ -14,6 +15,7 @@ import dataFlowSvg from "@help-docs/diagrams/data-flow.svg";
 import deploymentTopologySvg from "@help-docs/diagrams/deployment-topology.svg";
 import openSourceStackSvg from "@help-docs/diagrams/open-source-stack.svg";
 import aiToolStudioSvg from "@help-docs/diagrams/ai-tool-studio.svg";
+import deviceServiceInsightsSvg from "@help-docs/diagrams/device-service-insights.svg";
 
 export type ArchitectureDocId =
   | "overview"
@@ -22,7 +24,8 @@ export type ArchitectureDocId =
   | "data-and-documents"
   | "deployment-and-boundaries"
   | "open-source-stack"
-  | "ai-tool-studio";
+  | "ai-tool-studio"
+  | "device-service-insights";
 
 export interface ArchitectureDoc {
   id: ArchitectureDocId;
@@ -109,6 +112,16 @@ export const ARCHITECTURE_DOCS: readonly ArchitectureDoc[] = [
     sourcePath: "docs/help/architecture/ai-tool-studio.md",
     markdown: aiToolStudioMd,
   },
+  {
+    id: "device-service-insights",
+    layer: "L2",
+    title: "端侧生态洞察",
+    shortTitle: "端侧生态洞察",
+    viewLabel: "终端与业务分析",
+    summary: "从单篇新闻或场景调研出发，查阅原文、分析核心网需求并生成报告",
+    sourcePath: "docs/help/architecture/device-service-insights.md",
+    markdown: deviceServiceInsightsMd,
+  },
 ];
 
 export const DIAGRAM_ASSETS: Readonly<Record<string, string>> = {
@@ -120,6 +133,7 @@ export const DIAGRAM_ASSETS: Readonly<Record<string, string>> = {
   "docs/help/diagrams/deployment-topology.svg": deploymentTopologySvg,
   "docs/help/diagrams/open-source-stack.svg": openSourceStackSvg,
   "docs/help/diagrams/ai-tool-studio.svg": aiToolStudioSvg,
+  "docs/help/diagrams/device-service-insights.svg": deviceServiceInsightsSvg,
 };
 
 export const DOC_BY_SOURCE_PATH: Readonly<Record<string, ArchitectureDoc>> =

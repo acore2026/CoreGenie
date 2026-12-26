@@ -56,7 +56,7 @@ Agent 定义（PredefinedAgent） ── 指定 runtimeKey、允许的工具集�
 
 ## 5. 按视角深入阅读（L2 专题文档）
 
-总览之外，架构实现按六个互补视角拆分。根据你当前的开发或排障目标直接进入对应文档：
+根据你当前的开发或排障目标，选择对应的专题。
 
 | 专题文档 | 对应视角 | 核心解答的问题 |
 | --- | --- | --- |
@@ -66,6 +66,7 @@ Agent 定义（PredefinedAgent） ── 指定 runtimeKey、允许的工具集�
 | [部署拓扑、认证与网络边界](architecture/deployment-and-boundaries.md) | 部署与运行视图 | 容器如何编排？本地账号与华为 IDaaS OAuth 如何隔离？企业代理、私有 CA 和离线部署为什么要求服务端与沙箱分别配置？ |
 | [开源成分与技术栈清单](architecture/open-source-stack.md) | 成分与依赖视图 | CoreGenie 从 AnythingLLM 继承和裁剪了什么？前后端、Agent 编排、文档解析、沙箱与评测各层分别使用了哪些开源软件？ |
 | [用 AI 做工具：个人创作工坊与工具市场](architecture/ai-tool-studio.md) | 工具创作与市场视图 | 用户如何从 `/tools` 进入私有工坊让 AI 构建工具？服务端如何安全打包与强制测试？运行期如何用不透明源 `iframe` 和断网 `tool-app` 沙箱做双层隔离？ |
+| [端侧生态洞察](architecture/device-service-insights.md) | 终端与业务分析视图 | 洞察页的新闻从哪里来？点击“继续分析”后，Agent 如何查原文、判断核心网需求并生成报告？ |
 
 ## 6. 工程参考与延伸资料（L3）
 

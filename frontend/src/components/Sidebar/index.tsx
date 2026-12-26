@@ -13,6 +13,7 @@ import SearchBox, { CreateMenuButton } from "./SearchBox";
 import { Tooltip } from "react-tooltip";
 import { createPortal } from "react-dom";
 import HelpShortcut from "./HelpShortcut";
+import InsightsLink from "./InsightsLink";
 import SkillsLink from "./SkillsLink";
 import AppsLink from "./AppsLink";
 import LocalToolsLink from "./LocalToolsLink";
@@ -89,6 +90,7 @@ export default function Sidebar() {
           <div className="flex h-full min-h-0 flex-col">
             <div className="px-3 pb-4">
               <div className="mb-3 grid gap-1">
+                <InsightsLink />
                 <SkillsLink />
                 <AppsLink />
                 <LocalToolsLink />
@@ -122,6 +124,7 @@ export default function Sidebar() {
         </div>
         {!expanded && (
           <div className="flex flex-1 flex-col items-center gap-2 pb-3">
+            <InsightsLink iconOnly />
             <SkillsLink iconOnly />
             <AppsLink iconOnly />
             <LocalToolsLink iconOnly />
@@ -230,6 +233,7 @@ export function SidebarMobileHeader() {
             </div>
             <div className="px-3 pb-4">
               <div className="mb-3 grid gap-1">
+                <InsightsLink />
                 <SkillsLink />
                 <AppsLink />
                 <LocalToolsLink />

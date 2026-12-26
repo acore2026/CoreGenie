@@ -1,5 +1,7 @@
+import insights from "./insights.ts";
 import docAssistant from "./docAssistant.ts";
 const TRANSLATIONS = {
+  insights,
   tool_studio_guide: {
     title: "工具创作指南",
     request: "说清输入和结果",
@@ -1044,6 +1046,7 @@ const TRANSLATIONS = {
   },
   workbench_nav: {
     apps: "应用中心",
+    insights: "新终端与新业务洞察",
     label: "工作区导航",
     home: "返回首页",
     new_chat: "新对话",

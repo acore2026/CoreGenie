@@ -1,0 +1,8 @@
+[
+  {"name":"Light Reading","url":"https://www.lightreading.com/rss.xml","body":".ArticleBase-BodyContent p"},
+  {"name":"C114","url":"https://www.c114.com.cn/","links":"a[href*='/a'][href$='.html']","body":".text p"},
+  {"name":"SemiAnalysis","url":"https://newsletter.semianalysis.com/feed","body":".available-content p, .body p"},
+  {"name":"飞象网","url":"https://www.cctime.com/","links":"a[href*='/html/']","body":".article p"},
+  {"name":"量子位","url":"https://www.qbitai.com/","links":"a[href$='.html']","body":".article p"},
+  {"name":"IT之家","url":"https://www.ithome.com/rss/","body":".post_content p"}
+]

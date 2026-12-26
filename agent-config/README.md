@@ -1,7 +1,7 @@
 # Shared Agent configuration
 
-This directory contains the shared production Prompt, 11 Agent definitions and
-12 Skill packages. It can be edited by Codex and synchronized
+This directory contains the shared production Prompt, 13 Agent definitions and
+13 Skill packages. It can be edited by Codex and synchronized
 with the web admin editors when repository sync is enabled.
 
 This is the only maintained source of shared Prompt, Agent and Skill definitions
@@ -42,6 +42,7 @@ the mode and relevant references; deterministic document operations live in scri
 
 | Skill | Responsibility | Dependencies |
 | --- | --- | --- |
+| `device-service-insights` | Filter device and service news by use case, check original reports and compare operator implications | [Source directory](skills/device-service-insights/references/sources.md), scenario guide and report template |
 | `3gpp-lookup` | Short official meeting facts | Meeting resolver |
 | `3gpp-review` | Source acquisition, revision-preserving extraction, DOCX conversion, proposal analysis | Packaged helper; mode references |
 | `3gpp-feature-matrix` | Evidence records and company matrices | `3gpp-review` source preparation and stance rules |
