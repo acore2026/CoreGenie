@@ -220,7 +220,16 @@ export function infer(files: Files): Spec {
       return specOf(JSON.parse(declared.toString().replace(/^\uFEFF/, "")));
     } catch (e) {
       if (e instanceof AppError) throw e;
-      throw new AppError("请检查 coregenie.json 的 JSON 格式。");
+      const position =
+        e instanceof SyntaxError
+          ? e.message.match(/line (\d+) column (\d+)/)
+          : null;
+      const hint = position
+        ? "错误在第 " + position[1] + " 行、第 " + position[2] + " 列附近。"
+        : e instanceof SyntaxError && /end of JSON/i.test(e.message)
+          ? "文件结尾不完整，请检查引号和括号。"
+          : "";
+      throw new AppError("请检查 coregenie.json 的 JSON 格式。" + hint);
     }
   }
   const names = [...files.keys()];

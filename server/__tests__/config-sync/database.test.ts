@@ -94,7 +94,7 @@ describe("configuration sync with an isolated database", () => {
     // An empty database's default empty prompt should be explicitly resolved on initial import.
     const first = await sync.reconcile();
     expect(first.items.filter((item) => item.status === "error")).toEqual([]);
-    expect(await mockPrisma.predefined_agents.count()).toBe(11);
+    expect(await mockPrisma.predefined_agents.count()).toBe(12);
     expect(await mockPrisma.predefined_agent_skills.count()).toBe(12);
     const second = await sync.reconcile();
     expect(

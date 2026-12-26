@@ -1,3 +1,4 @@
+import { cleanupImports } from "./imports.ts";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { Prisma } from "@prisma/client";
@@ -174,6 +175,7 @@ export async function restore(slug: string, file: string) {
 
 export async function maintainApps() {
   await cleanupPreviews();
+  await cleanupImports();
   const apps = await db.apps.findMany({
     where: { visibility: { not: "preview" } },
     select: { slug: true },

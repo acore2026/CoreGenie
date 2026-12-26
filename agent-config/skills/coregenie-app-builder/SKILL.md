@@ -1,7 +1,7 @@
 ---
 name: coregenie-app-builder
 description: 为 CoreGenie 应用中心开发应用，接入团队数据和附件，按用户要求更新已发布应用。
-allowed-tools: skill.activate skill.read_resource filesystem.list filesystem.read filesystem.search filesystem.write bash user.ask
+allowed-tools: skill.activate skill.read_resource filesystem.list filesystem.read filesystem.search filesystem.write app.preview bash user.ask
 ---
 
 # 开发应用中心应用

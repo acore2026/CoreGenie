@@ -55,7 +55,7 @@ async function submitAgentRun({
   const approvalMode = "always_allow";
   const pinned = workspace.pinnedAgentId;
   if (pinned && agentId && agentId !== pinned)
-    throw Object.assign(new Error("此工作区只能使用工具应用构建助手。"), {
+    throw Object.assign(new Error("请使用此工作区指定的助手。"), {
       code: "WORKSPACE_AGENT_LOCKED",
     });
   const agent = pinned

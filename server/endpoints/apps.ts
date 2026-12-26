@@ -1,3 +1,5 @@
+import { readImport, startImport } from "../services/apps/imports.ts";
+import { debugWorkspace } from "../services/apps/debug.ts";
 import fs from "node:fs/promises";
 import { guide, example, modelExample } from "../services/apps/contract.ts";
 import { packagePath, type Preparation } from "../services/apps/prepare.ts";
@@ -84,6 +86,48 @@ export function appsEndpoints(api: Router) {
       res
         .attachment(legacy ? "windows-ppt.zip" : "ppt.zip")
         .send(await example(legacy));
+    })
+  );
+  router.post(
+    "/imports",
+    handle(async (req, res) => {
+      await upload(req, res);
+      const owner = user(res);
+      const target = req.body.target || undefined;
+      if (
+        target &&
+        (typeof target !== "string" ||
+          !validSlug(target) ||
+          (await find(target))?.ownerId !== owner)
+      )
+        throw new AppError("只有应用所有者可以更新应用。", 403);
+      const { id } = await startImport(
+        owner,
+        req.file,
+        {
+          ai: req.body.ai === "1",
+          idea: req.body.idea
+            ? z.string().trim().min(1).max(4000).parse(req.body.idea)
+            : undefined,
+        },
+        target
+      );
+      res.status(202);
+      return { id };
+    })
+  );
+  router.get(
+    "/imports/:id([a-f0-9-]{36})",
+    handle(async (req, res) => readImport(String(req.params.id), user(res)))
+  );
+  router.post(
+    "/imports/:id/debug",
+    handle(async (req, res) => {
+      const job = await readImport(String(req.params.id), user(res));
+      return debugWorkspace(
+        job,
+        async () => (await previewPackage(job.preview?.slug, job.owner)).buffer
+      );
     })
   );
   router.get(

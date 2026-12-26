@@ -11,6 +11,7 @@ interface SelectionOptions {
 }
 import { ResourceRegistry } from "../resources/registry.ts";
 import { toLangChainTool } from "./descriptor.ts";
+import { previewApp } from "./appPreview.ts";
 import * as toolApps from "./toolApps.ts";
 import * as sandbox from "./sandbox.ts";
 import * as filesystem from "./filesystem.ts";
@@ -31,6 +32,7 @@ const toolRegistry = new ResourceRegistry<RegisteredTool>("tool");
 for (const descriptor of [
   ...Object.values(sandbox),
   ...Object.values(toolApps),
+  previewApp,
   ...Object.values(filesystem),
   ...Object.values(memory),
   web.webSearch,

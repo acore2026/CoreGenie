@@ -70,6 +70,47 @@ const job = {
   tests: [{ method: "POST", path: "/api/run", json: { value: 3 } }],
 };
 describe("App contract", () => {
+  it("shows model fallback and sanitized HTTP failures without leaking credentials", async () => {
+    const progress = vi.fn();
+    mock.mockRejectedValue(
+      Object.assign(new Error("secret upstream error"), { status: 401 })
+    );
+    vi.spyOn(sandbox, "run").mockResolvedValue({
+      ok: true,
+      exitCode: 0,
+      stderr:
+        '  File "/tmp/workspace/main.py", line 47, in run\nValueError: missing field password=private-token',
+      stdout: JSON.stringify({
+        status: 500,
+        type: "text/plain",
+        disposition: null,
+        body: Buffer.from("private body").toString("base64"),
+      }),
+    });
+    await expect(
+      prepare(randomUUID(), zip(await example(true)), { ai: true, progress })
+    ).rejects.toThrow("missing field");
+    expect(mock).toHaveBeenCalledTimes(1);
+    const steps = JSON.stringify(progress.mock.calls);
+    for (const term of [
+      "401",
+      "warning",
+      "本地规则",
+      "POST /generate",
+      "500",
+      "main.py 第 47 行",
+      "missing field",
+    ])
+      expect(steps).toContain(term);
+    for (const term of [
+      "/tmp",
+      "private-token",
+      "private body",
+      "secret upstream",
+    ])
+      expect(steps).not.toContain(term);
+  });
+
   it("derives the prompt and Windows project from the same tested specification", async () => {
     const standard = infer(readProject(zip(await example())));
     const legacy = readProject(zip(await example(true)));
@@ -112,16 +153,14 @@ describe("App contract", () => {
   });
   it("passes sandbox errors back once, preserves input and exports the corrected copy", async () => {
     const build = randomUUID(),
-      opts: Preparation = { preview: true, ai: true };
+      opts: Preparation = { preview: true, ai: true, progress: vi.fn() };
     const original = zip(await example(true));
     const saved = Buffer.from(original.buffer);
-    const spy = vi
-      .spyOn(sandbox, "run")
-      .mockResolvedValueOnce({
-        ok: true,
-        exitCode: 1,
-        stderr: "NameError: missing value",
-      });
+    const spy = vi.spyOn(sandbox, "run").mockResolvedValueOnce({
+      ok: true,
+      exitCode: 1,
+      stderr: "NameError: missing value",
+    });
     const deck = new AdmZip();
     for (const name of ["ppt/presentation.xml", "ppt/slides/slide1.xml"])
       deck.addFile(name, Buffer.from("<x/>"));
@@ -139,6 +178,11 @@ describe("App contract", () => {
       });
     await prepare(build, original, opts);
     expect(mock).toHaveBeenCalledTimes(2);
+    expect(opts.progress).toHaveBeenCalledWith(
+      "repair",
+      expect.stringContaining("main.py"),
+      "ok"
+    );
     expect(mock.mock.calls[1][0][1].content).toContain("NameError");
     expect(opts.report).toMatchObject({
       ai: true,
@@ -170,13 +214,11 @@ describe("App contract", () => {
     expect(mock).toHaveBeenCalledTimes(2);
   });
   it("reports missing dependencies instead of publishing an empty static app", async () => {
-    const spy = vi
-      .spyOn(sandbox, "run")
-      .mockResolvedValue({
-        ok: true,
-        exitCode: 1,
-        stderr: "ValueError: 镜像未提供 pywin32",
-      });
+    const spy = vi.spyOn(sandbox, "run").mockResolvedValue({
+      ok: true,
+      exitCode: 1,
+      stderr: "ValueError: 镜像未提供 pywin32",
+    });
     await expect(
       prepare(randomUUID(), zip(await example()), {})
     ).rejects.toThrow("pywin32");

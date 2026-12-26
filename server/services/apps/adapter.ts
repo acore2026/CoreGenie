@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { allowed, guide, resource, specOf, type Files } from "./contract.ts";
 import { AppError } from "./storage.ts";
+import { modelFailure, redact, type Progress } from "./diagnostics.ts";
 
 const changes = z.object({
   manifest: z.unknown(),
@@ -39,19 +40,43 @@ function context(files: Files) {
   return { paths: [...files.keys()].slice(0, 400), source };
 }
 
-export async function adapt(files: Files, idea: string, problem: string) {
+export async function adapt(
+  files: Files,
+  idea: string,
+  problem: string,
+  progress?: Progress
+) {
   const { createChatModel } = await import("../../resources/models.ts");
-  const system = [await resource("SKILL.md"), (await guide()).prompt].join(
-    "\n"
-  );
+  const system = await Promise.all([resource("SKILL.md"), guide()])
+    .then(([skill, doc]) => skill + "\n" + doc.prompt)
+    .catch(() => {
+      throw new AppError(
+        "无法加载应用适配规范，请管理员检查应用中心的两个 Skill 是否已安装。",
+        503
+      );
+    });
   let text: string;
+  let configured = false;
   try {
+    if (
+      process.env.LLM_PROVIDER === "generic-openai" &&
+      (!process.env.GENERIC_OPEN_AI_BASE_PATH ||
+        !process.env.GENERIC_OPEN_AI_MODEL_PREF)
+    )
+      throw new Error("Missing model settings");
     const model = createChatModel({
       temperature: 0,
       thinking: false,
       maxRetries: 0,
       maxTokens: 8000,
     });
+    configured = true;
+    progress?.(
+      problem ? "repair" : "model",
+      problem
+        ? "模型正在根据上次错误修复项目。"
+        : "已加载适配规范，正在调用平台模型。"
+    );
     const reply = await model.invoke(
       [
         { role: "system", content: system },
@@ -62,15 +87,15 @@ export async function adapt(files: Files, idea: string, problem: string) {
       ],
       { signal: AbortSignal.timeout(120000) }
     );
+    if (reply.response_metadata?.finish_reason === "length")
+      throw new AppError(
+        "模型输出超过长度限制，未能生成完整文件。请精简项目或在对话中分步修改。",
+        422
+      );
     text = String(reply.content);
   } catch (e) {
-    const status = (e as { status?: number }).status;
-    throw new AppError(
-      "AI 未能完成适配" +
-        (status ? "（HTTP " + status + "）" : "") +
-        "，请检查平台模型设置或改用标准包导入。",
-      503
-    );
+    if (e instanceof AppError) throw e;
+    throw modelFailure(e, configured);
   }
   let result;
   try {
@@ -78,18 +103,22 @@ export async function adapt(files: Files, idea: string, problem: string) {
       text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)
     );
     if (typeof body?.error === "string" && body.error)
-      throw new AppError(body.error.slice(0, 800), 422);
+      throw new AppError(redact(body.error.slice(0, 800)), 422);
     result = changes.parse(body);
   } catch (e) {
     if (e instanceof AppError) throw e;
     throw new AppError("AI 未返回有效的文件清单，请重试或使用开发指南。", 422);
   }
   const spec = specOf(result.manifest);
-  for (const [name, content] of Object.entries(result.files)) {
+  const edits = Object.entries(result.files);
+  for (const [name, content] of edits) {
     if (!allowed(name) || content.includes("[已隐藏]"))
       throw new AppError("无法安全替换 " + name + "，请删除敏感配置后重试。");
-    files.set(name, Buffer.from(content));
   }
+  for (const [name, content] of edits) files.set(name, Buffer.from(content));
   files.set("coregenie.json", Buffer.from(JSON.stringify(spec, null, 2)));
-  return { summary: result.summary, changed: Object.keys(result.files) };
+  return {
+    summary: redact(result.summary),
+    changed: Object.keys(result.files),
+  };
 }

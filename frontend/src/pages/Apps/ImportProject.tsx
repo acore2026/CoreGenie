@@ -1,3 +1,4 @@
+import { ImportLog, useImport } from "./ImportLog";
 import { useState, type ReactNode } from "react";
 import {
   CloudArrowUp,
@@ -26,7 +27,7 @@ type Report = {
     tests?: { method: string; path: string; pptx?: boolean }[];
   };
 };
-type Preview = { slug: string; url: string; report: Report };
+export type Preview = { slug: string; url: string; report: Report };
 
 async function download(route: string, name: string) {
   const response = await fetch(API_BASE + "/apps/" + route, {
@@ -106,36 +107,40 @@ export function DevelopmentGuide({
 export default function ImportProject({
   run,
   creating,
-  updating,
+  target,
   children,
   publish,
   busy,
 }: {
   run: Run;
   creating: boolean;
-  updating: boolean;
+  target?: string;
   children: ReactNode;
-  publish: (data: FormData) => Promise<void>;
+  publish: (data: FormData, target?: string) => Promise<void>;
   busy: boolean;
 }) {
   const [file, setFile] = useState<File>();
   const [idea, setIdea] = useState("");
   const [ai, setAi] = useState(true);
-  const [result, setResult] = useState<Preview>();
+  const { job, id, select, error, retry, previous, forget } = useImport(
+    target || (creating ? "idea" : "new")
+  );
+  const result = job?.preview;
+  const updating = job?.target || target;
   const zip = file?.name.toLowerCase().endsWith(".zip");
   const report = result?.report;
   const choose = (value?: File) => {
     setFile(value);
-    setResult(undefined);
+    if (id) select();
   };
   function preview() {
     const data = new FormData();
     if (file) data.set("file", file);
     if (creating) data.set("idea", idea);
     if (ai && zip) data.set("ai", "1");
-    data.set("preview", "1");
+    if (target) data.set("target", target);
     void run(async () => {
-      setResult(await api.post<Preview>("/apps", data));
+      select((await api.post<{ id: string }>("/apps/imports", data)).id);
     });
   }
   return (
@@ -143,16 +148,47 @@ export default function ImportProject({
       onSubmit={(event) => {
         event.preventDefault();
         if (!result) {
-          preview();
+          if (!id) preview();
           return;
         }
         const data = new FormData(event.currentTarget);
         data.set("previewId", result.slug);
-        void run(() => publish(data));
+        void run(async () => {
+          await publish(data, updating);
+          forget();
+        });
       }}
     >
-      {!result ? (
+      {error && (
+        <div role="alert">
+          {error}
+          <button type="button" onClick={retry}>
+            {t.retryProgress}
+          </button>
+        </div>
+      )}
+      {id && !result ? (
         <>
+          {job ? (
+            <ImportLog job={job} run={run} />
+          ) : (
+            !error && <p role="status">{t.waiting}</p>
+          )}
+          {(error || job?.status === "failed") && (
+            <footer>
+              <button type="button" onClick={() => select()}>
+                {t.again}
+              </button>
+            </footer>
+          )}
+        </>
+      ) : !result ? (
+        <>
+          {previous && (
+            <button type="button" onClick={() => select(previous)}>
+              {t.lastImport}
+            </button>
+          )}
           {creating ? (
             <label>
               {t.idea}
@@ -270,10 +306,17 @@ export default function ImportProject({
                 </button>
               </div>
             </div>
-            {children}
+            {job && <ImportLog job={job} run={run} />}
+            {updating ? (
+              <p>
+                {t.updateTarget} <strong>{updating}</strong>
+              </p>
+            ) : (
+              children
+            )}
             <small>{t.previewHint}</small>
             <footer className="sticky bottom-0 border-t border-theme-sidebar-border bg-theme-bg-chat py-3">
-              <button type="button" onClick={() => setResult(undefined)}>
+              <button type="button" onClick={() => select()}>
                 {t.again}
               </button>
               <button className="primary" disabled={busy}>

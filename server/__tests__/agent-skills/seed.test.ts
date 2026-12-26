@@ -58,9 +58,9 @@ describe("single-source repository seeds", () => {
   });
 
   it("seeds exactly the canonical prompts, settings, bindings and complete packages", async () => {
-    expect(SEED_SETTING).toBe("agent_config_seed_v32");
+    expect(SEED_SETTING).toBe("agent_config_seed_v33");
     await seedRepositoryConfig();
-    expect(await mockPrisma.predefined_agents.count()).toBe(11);
+    expect(await mockPrisma.predefined_agents.count()).toBe(12);
     expect(await mockPrisma.predefined_agent_skills.count()).toBe(12);
     const disk = await new ConfigFiles(CONFIG_ROOT).list();
     expect(disk["agents/3gpp-general"].value.runtimeConfig.visionModel).toBe(
@@ -75,6 +75,12 @@ describe("single-source repository seeds", () => {
       expect(disk[key].error).toBeUndefined();
       expect(hash(database[key].value)).toBe(hash(disk[key].value));
     }
+    const debuggerAgent = await mockPrisma.predefined_agents.findFirstOrThrow({
+      where: { name: "应用调试助手" },
+    });
+    expect(JSON.parse(debuggerAgent.tools)).toContain("app.preview");
+    expect(JSON.parse(debuggerAgent.tools)).not.toContain("bash");
+    expect(JSON.parse(debuggerAgent.skillIds)).toHaveLength(2);
     const builder = await mockPrisma.predefined_agents.findFirstOrThrow({
       where: { name: "工具应用构建助手" },
     });
@@ -163,7 +169,7 @@ describe("single-source repository seeds", () => {
     ])
       await mockPrisma.system_settings.create({ data });
     await seedRepositoryConfig();
-    expect(await mockPrisma.predefined_agents.count()).toBe(11);
+    expect(await mockPrisma.predefined_agents.count()).toBe(12);
     expect(await mockPrisma.predefined_agent_skills.count()).toBe(12);
     expect(
       (

@@ -1,6 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { sandbox } from "../sandbox/index.ts";
+import { failure, type Progress } from "./diagnostics.ts";
 import { adapt } from "./adapter.ts";
 import {
   archive,
@@ -13,6 +15,8 @@ import { meta, sourceDir, testBackend } from "./python.ts";
 import { AppError, root } from "./storage.ts";
 
 export type Preparation = {
+  progress?: Progress;
+  snapshot?: Files;
   idea?: string;
   ai?: boolean;
   preview?: boolean;
@@ -58,13 +62,18 @@ export async function removeBuild(build: string) {
     ].map((dir) => fs.rm(dir, { recursive: true, force: true }))
   );
 }
-async function store(dir: string, name: string, bytes: Buffer) {
+export async function store(dir: string, name: string, bytes: Buffer) {
   const dest = path.resolve(dir, name);
   if (!dest.startsWith(dir + path.sep)) throw new AppError("文件路径无效。");
   await fs.mkdir(path.dirname(dest), { recursive: true });
   await fs.writeFile(dest, bytes, { flag: "wx" });
 }
-async function buildProject(files: Files, build: string, spec: Spec) {
+async function buildProject(
+  files: Files,
+  build: string,
+  spec: Spec,
+  progress?: Progress
+) {
   const prefix = spec.publicDir === "." ? "" : spec.publicDir + "/";
   if (!files.get(prefix + "index.html")?.length)
     throw new AppError(
@@ -107,7 +116,13 @@ async function buildProject(files: Files, build: string, spec: Spec) {
   const digest = hash.digest("hex");
   const dir = path.join(sourceDir(build), digest);
   for (const [key, bytes] of files) await store(dir, key, bytes);
-  await testBackend(build, { spec, digest });
+  progress?.("sandbox", "正在启动 Python 沙箱并检查项目依赖。");
+  if (!sandbox.isToolAvailable())
+    throw new AppError(
+      "未找到 Python 沙箱连接或凭据，请管理员检查沙箱服务挂载。",
+      503
+    );
+  await testBackend(build, { spec, digest }, progress);
 }
 
 export async function prepare(
@@ -115,10 +130,26 @@ export async function prepare(
   file: Express.Multer.File | undefined,
   options: Preparation
 ) {
+  const { progress } = options;
+  progress?.("project", "正在读取项目。");
   const files = file ? readProject(file) : new Map<string, Buffer>();
   checkModelKeys(files);
   if (!files.size && !options.idea)
     throw new AppError("没有可导入的项目文件。");
+  if (progress && files.size) options.snapshot = new Map(files);
+  progress?.(
+    "project",
+    files.size ? "已读取 " + files.size + " 个文件。" : "已收到应用需求。",
+    "ok"
+  );
+  if (progress && [...files.keys()].some((n) => n.endsWith(".py")))
+    progress(
+      "sandbox",
+      sandbox.isToolAvailable()
+        ? "已找到沙箱连接和凭据，构建时会实际运行测试。"
+        : "未找到沙箱连接或凭据。请联系管理员检查部署。",
+      sandbox.isToolAvailable() ? "ok" : "warning"
+    );
   const useAI = Boolean(
     options.idea ||
     (options.ai &&
@@ -127,16 +158,47 @@ export async function prepare(
         /\.(py|bat|tsx?|jsx|vue)$|package\.json$/i.test(n)
       ))
   );
+  if (!useAI)
+    progress?.(
+      "model",
+      !options.ai
+        ? "使用本地规则检查，未调用模型。"
+        : files.has("coregenie.json")
+          ? "已有 coregenie.json，直接按契约检查，未调用模型。"
+          : "未识别到需要适配的源码，直接检查静态资源。",
+      "skipped"
+    );
   let problem = "",
     summary = "",
     changed: string[] = [],
-    ai = false;
+    ai = false,
+    fallback = false;
   for (let attempt = 0; attempt < 2; attempt++) {
+    let stage: Parameters<Progress>[0] = attempt ? "repair" : "model";
+    const track: Progress = (current, detail, state) => {
+      stage = current;
+      progress?.(current, detail, state);
+    };
     try {
       if (useAI) {
         try {
-          const answer = await adapt(files, options.idea || "", problem);
+          track(
+            stage,
+            attempt ? "正在准备第 2 次检查。" : "正在加载适配规范。"
+          );
+          const answer = await adapt(files, options.idea || "", problem, track);
           checkModelKeys(files);
+          if (progress) options.snapshot = new Map(files);
+          track(
+            stage,
+            [
+              answer.summary,
+              "已写入 " + ["coregenie.json", ...answer.changed].join("、"),
+            ]
+              .filter(Boolean)
+              .join("\n"),
+            "ok"
+          );
           summary = answer.summary;
           changed.push(...answer.changed);
           ai = true;
@@ -148,9 +210,12 @@ export async function prepare(
             attempt
           )
             throw e;
+          fallback = true;
           summary = e.message + " 已改用本地规则识别并测试。";
+          track(stage, summary, "warning");
         }
       }
+      track("contract", "正在检查入口、依赖声明和测试参数。");
       const spec = infer(files);
       if (
         spec.llm === undefined &&
@@ -182,7 +247,18 @@ export async function prepare(
           "请提供生成 PPT 的测试参数，设置 pptx 为 true，验证文件下载。"
         );
       files.set("coregenie.json", Buffer.from(JSON.stringify(spec, null, 2)));
-      await buildProject(files, build, spec);
+      track(
+        "contract",
+        spec.runtime +
+          " · " +
+          spec.publicDir +
+          "/index.html" +
+          (spec.runtime === "static" ? "" : " · " + spec.entry),
+        "ok"
+      );
+      if (progress) options.snapshot = new Map(files);
+      await buildProject(files, build, spec, track);
+      track("preview", "正在生成私有预览。");
       if (options.preview) {
         await fs.mkdir(root("packages"), { recursive: true });
         await fs.writeFile(packagePath(build), archive(files));
@@ -196,8 +272,10 @@ export async function prepare(
       };
       return;
     } catch (e) {
+      track(stage, failure(e), "error");
       if (
         !useAI ||
+        fallback ||
         attempt ||
         !(e instanceof AppError) ||
         e.status === 503 ||
@@ -207,7 +285,7 @@ export async function prepare(
           throw new AppError(problem + "\n再次检查：" + e.message, 422);
         throw e;
       }
-      problem = e.message;
+      problem = failure(e);
       await removeBuild(build);
     }
   }

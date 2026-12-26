@@ -76,6 +76,92 @@ afterAll(async () => {
   vi.unstubAllEnvs();
 });
 describe("hosted apps", () => {
+  it("does not keep a debug copy when a project contains an embedded model key", async () => {
+    const data = html("bad-key");
+    const key = "sk-" + "a".repeat(24);
+    data.set("file", new Blob([key]), "index.html");
+    const route =
+      "/imports/" + (await (await request("/imports", data)).json()).id;
+    await vi.waitFor(async () =>
+      expect((await (await request(route)).json()).status).toBe("failed")
+    );
+    const job = await (await request(route)).json();
+    expect(JSON.stringify(job)).not.toContain(key);
+    expect(job.debug).toBeFalsy();
+    expect((await request(route + "/debug", {})).status).toBe(400);
+  });
+  it("keeps a failed import private, reuses its workspace and only publishes the reviewed build", async () => {
+    const { seedRepositoryConfig } = await import("../../agent-skills/seed.ts");
+    await seedRepositoryConfig();
+    const { previewWorkspace } = await import("../../services/apps/debug.ts");
+    const { workspaceFilesystemRoot } =
+      await import("../../utils/workspaceAgentInstructions.ts");
+    const project = new AdmZip();
+    project.addFile("coregenie.json", Buffer.from("bad json"));
+    project.addFile(".env", Buffer.from("private"));
+    project.addFile("index.html", Buffer.from("<h1>draft</h1>"));
+    const data = new FormData();
+    data.set(
+      "file",
+      new Blob([new Uint8Array(project.toBuffer())]),
+      "project.zip"
+    );
+    data.set("ai", "1");
+    const response = await request("/imports", data);
+    expect(response.status).toBe(202);
+    const route = "/imports/" + (await response.json()).id;
+    await vi.waitFor(async () =>
+      expect((await (await request(route)).json()).status).toBe("failed")
+    );
+    const job = await (await request(route)).json();
+    expect(job.steps.at(-1)).toMatchObject({
+      stage: "contract",
+      state: "error",
+    });
+    expect(job.error).toContain("coregenie.json");
+    expect((await request(route, undefined, 2)).status).toBe(404);
+    expect((await request(route + "/debug", {}, 2)).status).toBe(404);
+    const chat = await (await request(route + "/debug", {})).json();
+    expect(chat.url).toMatch(/^\/workspace\/app-debug-/);
+    expect(await (await request(route + "/debug", {})).json()).toEqual(chat);
+    const workspace = await database.prisma.workspaces.findUniqueOrThrow({
+      where: { slug: chat.url.split("/").pop() },
+    });
+    expect(workspace.accessMode).toBe("private");
+    const dir = workspaceFilesystemRoot(workspace.id)!;
+    const source = path.join(dir, "apps/project");
+    expect(
+      await fs.readFile(path.join(dir, "diagnostics.txt"), "utf8")
+    ).toContain(job.id);
+    expect(await fs.readdir(source)).not.toContain(".env");
+    await expect(previewWorkspace(workspace.id, 2)).rejects.toThrow(
+      "调试工作区"
+    );
+    expect((await previewWorkspace(workspace.id, 1)).error).toContain(
+      "coregenie.json"
+    );
+    await fs.writeFile(
+      path.join(source, "coregenie.json"),
+      JSON.stringify({ schemaVersion: 1, runtime: "static", publicDir: "." })
+    );
+    const result = await previewWorkspace(workspace.id, 1);
+    expect(result.previewUrl).toMatch(/^\/run\/preview-/);
+    const review = await (
+      await request("/imports/" + result.reviewUrl.split("=")[1])
+    ).json();
+    expect(review.workspace).toBe(workspace.slug);
+    expect(
+      (await request("/" + review.preview.slug + "/package", undefined, 2))
+        .status
+    ).toBe(404);
+    expect(await find("agent-debug-test")).toBeNull();
+    const publish = html("agent-debug-test");
+    publish.delete("file");
+    publish.set("previewId", review.preview.slug);
+    expect((await request("/", publish)).status).toBe(200);
+    expect((await find("agent-debug-test"))?.ownerId).toBe(1);
+  }, 30000);
+
   it("serves the same path from either network without domain settings", async () => {
     const form = html("path-test");
     form.set(

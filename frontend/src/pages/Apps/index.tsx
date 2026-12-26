@@ -268,7 +268,7 @@ export default function Apps() {
     | "share"
     | "delete"
     | null
-  >(null);
+  >(new URLSearchParams(location.search).has("import") ? "create" : null);
   const [slug, setSlug] = useState(""),
     [detail, setDetail] = useState<Detail>();
   const [busy, setBusy] = useState(false),
@@ -295,6 +295,8 @@ export default function Apps() {
     load().catch((e) => setError(errorMessage(e)));
   }, []);
   function close() {
+    if (new URLSearchParams(location.search).has("import"))
+      history.replaceState(history.state, "", location.pathname);
     setMode(null);
     setToken("");
     setError("");
@@ -346,14 +348,14 @@ export default function Apps() {
     await manage(slug);
     setNotice(t.saved);
   }
-  async function publish(data: FormData) {
+  async function publish(data: FormData, target?: string) {
     const result = await api.post<{ slug?: string }>(
-      mode === "update" ? base(slug) + "/update" : "/apps",
+      target ? base(target) + "/update" : "/apps",
       data
     );
     await load();
     close();
-    setSlug(result.slug || slug);
+    setSlug(result.slug || target || slug);
     setQuery("");
     setTab(1);
     setMode("share");
@@ -535,7 +537,7 @@ export default function Apps() {
             <ImportProject
               run={run}
               creating={mode === "idea"}
-              updating={mode === "update"}
+              target={mode === "update" ? slug : undefined}
               publish={publish}
               busy={busy}
             >

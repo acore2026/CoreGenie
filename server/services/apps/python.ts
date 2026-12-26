@@ -1,3 +1,4 @@
+import { sandboxFailure, testDetail, type Progress } from "./diagnostics.ts";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { validateHeaderValue } from "node:http";
@@ -68,12 +69,14 @@ async function invoke(
       }),
     })
     .finally(() => llm?.close())
-    .catch(() => {
-      throw new AppError(
-        "无法启动 Python 沙箱，请检查应用运行镜像和沙箱服务。",
-        503
-      );
+    .catch((error) => {
+      throw sandboxFailure(error);
     });
+  if (
+    result.exitCode === 125 ||
+    /unable to find image|no such image/i.test(result.stderr || "")
+  )
+    throw sandboxFailure(new Error("image"));
   if (result.timedOut || result.truncated)
     throw new AppError(
       result.timedOut
@@ -82,12 +85,7 @@ async function invoke(
       422
     );
   if (result.exitCode !== 0) {
-    const detail = (result.stderr || "")
-      .split("\n")
-      .filter((l) => /Error:|Exception:|not found|^ModuleNotFound/.test(l))
-      .slice(-3)
-      .join("\n")
-      .slice(-700);
+    const detail = testDetail(result.stderr);
     throw new AppError(
       test
         ? "沙箱测试失败。" + (detail || "请检查依赖和入口。")
@@ -97,14 +95,24 @@ async function invoke(
   }
   try {
     const value = output.parse(JSON.parse(result.stdout || ""));
-    return { ...value, body: Buffer.from(value.body, "base64") };
+    return {
+      ...value,
+      detail: test && value.status >= 300 ? testDetail(result.stderr) : "",
+      body: Buffer.from(value.body, "base64"),
+    };
   } catch {
     throw new AppError("应用返回格式异常，请检查后端输出。", 422);
   }
 }
 
-export async function testBackend(build: string, backend: Backend) {
+export async function testBackend(
+  build: string,
+  backend: Backend,
+  progress?: Progress
+) {
   for (const c of backend.spec.tests) {
+    const label = c.method + " " + c.path.split("?")[0];
+    progress?.("test", label);
     const result = await invoke(
       build,
       backend,
@@ -113,10 +121,18 @@ export async function testBackend(build: string, backend: Backend) {
       Buffer.from(JSON.stringify(c.json ?? {})),
       "application/json",
       true
-    );
+    ).catch((error) => {
+      if (error instanceof AppError) {
+        if (error.status === 503)
+          progress?.("sandbox", "检查沙箱服务和平台配置。");
+        throw new AppError(label + " · " + error.message, error.status);
+      }
+      throw error;
+    });
     if (result.status >= 300)
       throw new AppError(
-        `接口 ${c.method} ${c.path} 测试返回 ${result.status}，请检查路径、请求参数和后端逻辑。`,
+        `接口 ${label} 测试返回 ${result.status}，请检查路径、请求参数和后端逻辑。` +
+          (result.detail ? "\n" + result.detail : ""),
         422
       );
     if (c.pptx) {
@@ -129,11 +145,16 @@ export async function testBackend(build: string, backend: Backend) {
           throw Error();
       } catch {
         throw new AppError(
-          c.path + " 没有返回含幻灯片的 PPTX，请直接返回生成的文件。",
+          label + " 没有返回含幻灯片的 PPTX，请直接返回生成的文件。",
           422
         );
       }
     }
+    progress?.(
+      "test",
+      label + " · HTTP " + result.status + (c.pptx ? " · PPTX 已验证" : ""),
+      "ok"
+    );
   }
   await fs.mkdir(root("manifests"), { recursive: true });
   await fs.writeFile(meta(build), JSON.stringify(backend));

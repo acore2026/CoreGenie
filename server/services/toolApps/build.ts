@@ -20,6 +20,20 @@ export const marketRoot = () =>
 async function readSource(workspaceId: number, directory: string) {
   if (!/^tool-apps\/[\p{L}\p{N}_-][\p{L}\p{N}._-]{0,100}$/u.test(directory))
     throw new Error("Expected tool-apps/<name>");
+  return readWorkspacePackage(workspaceId, directory, {
+    file: 8 * 1024 * 1024,
+    total: 24 * 1024 * 1024,
+    count: 512,
+  });
+}
+
+export async function readWorkspacePackage(
+  workspaceId: number,
+  directory: string,
+  limits: { file: number; total: number; count: number }
+) {
+  if (!/^[a-z-]+\/[\p{L}\p{N}_-][\p{L}\p{N}._-]{0,100}$/u.test(directory))
+    throw new Error("Invalid workspace package directory");
   const source = new Map<string, Buffer>();
   let bytes = 0;
   async function visit(
@@ -61,9 +75,9 @@ async function readSource(workspaceId: number, directory: string) {
         if (
           !stat.isFile() ||
           stat.nlink !== 1 ||
-          stat.size > 8 * 1024 * 1024 ||
-          bytes + stat.size > 24 * 1024 * 1024 ||
-          source.size >= 512
+          stat.size > limits.file ||
+          bytes + stat.size > limits.total ||
+          source.size >= limits.count
         )
           throw new Error("Package file or size limit exceeded: " + relative);
         const data = Buffer.alloc(stat.size);
@@ -88,7 +102,7 @@ async function readSource(workspaceId: number, directory: string) {
   }
   const root = workspaceFilesystemRoot(workspaceId)!;
   const apps = await fs.open(
-    path.join(root, "tool-apps"),
+    path.join(root, directory.split("/")[0]),
     constants.O_DIRECTORY | constants.O_NOFOLLOW
   );
   try {
