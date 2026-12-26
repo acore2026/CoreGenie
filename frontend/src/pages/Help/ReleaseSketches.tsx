@@ -1322,3 +1322,80 @@ export function YellowGreenAccessSketch() {
     </Paper>
   );
 }
+
+export function AppsSketch() {
+  const { t } = useTranslation("common", {
+    keyPrefix: "help.december_release.apps_sketch",
+  });
+  return (
+    <Paper name="apps" ariaLabel={t("aria")} viewBox="0 0 560 242">
+      <g transform="rotate(-5 80 102)">
+        <path
+          d="M44 47 H99 L122 70 V146 Q122 154 114 154 H44 Q36 154 36 146 V55 Q36 47 44 47Z"
+          fill="url(#sk-apps-hatch-blue)"
+          stroke="#1d4ed8"
+        />
+        <path d="M99 47 V70 H122" fill="#bfdbfe" stroke="#1d4ed8" />
+        <path
+          d="M65 83 L54 93 L65 103 M92 83 L103 93 L92 103 M84 78 L74 108"
+          stroke="#1d4ed8"
+          strokeWidth="3"
+        />
+        <Label x={79} y={135} size={17} fill="#1e40af" mono>
+          HTML
+        </Label>
+      </g>
+      <path d="M137 101 Q154 94 176 100 M167 92 L177 100 L166 106" />
+
+      <SketchRect x={185} y={22} w={190} h={154} fill="#fff" />
+      <path d="M185 48 H375" />
+      <g strokeWidth="1.3">
+        <circle cx="201" cy="35" r="3.5" fill="#fca5a5" />
+        <circle cx="214" cy="35" r="3.5" fill="#fde68a" />
+        <circle cx="227" cy="35" r="3.5" fill="#86efac" />
+      </g>
+      <Label x={280} y={74} size={16}>
+        {t("timer")}
+      </Label>
+      <circle
+        cx="280"
+        cy="124"
+        r="36"
+        fill="url(#sk-apps-hatch-cyan)"
+        stroke="#a5f3fc"
+        strokeWidth="5"
+      />
+      <path d="M280 88 A36 36 0 1 1 244 124" stroke="#0891b2" strokeWidth="5" />
+      <Label x={280} y={130} size={18} fill="#155e75" mono>
+        05:00
+      </Label>
+      <path d="M383 100 Q402 106 422 99 M411 94 L423 99 L414 108" />
+
+      <g stroke="#15803d">
+        <circle cx="458" cy="71" r="15" fill="#d1fae5" />
+        <circle cx="505" cy="71" r="15" fill="#d1fae5" />
+        <path
+          d="M430 118 Q431 91 458 91 Q482 91 482 118 Q482 91 505 91 Q531 91 532 118Z"
+          fill="url(#sk-apps-hatch-green)"
+        />
+        <rect x="424" y="110" width="114" height="44" rx="22" fill="#ecfdf5" />
+        <g transform="rotate(-25 481 132)" strokeWidth="3">
+          <path d="M477 122 H467 A10 10 0 0 0 467 142 H477 M485 122 H495 A10 10 0 0 1 495 142 H485 M472 132 H490" />
+        </g>
+      </g>
+
+      <StepDot x={29} y={207} n={1} fill="#2563eb" />
+      <Label x={48} y={213} anchor="start" size={17} fill="#1e40af">
+        {t("upload")}
+      </Label>
+      <StepDot x={226} y={207} n={2} />
+      <Label x={245} y={213} anchor="start" size={17} fill="#155e75">
+        {t("preview")}
+      </Label>
+      <StepDot x={435} y={207} n={3} fill="#15803d" />
+      <Label x={454} y={213} anchor="start" size={17} fill="#166534">
+        {t("share")}
+      </Label>
+    </Paper>
+  );
+}

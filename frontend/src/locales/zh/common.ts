@@ -1376,9 +1376,9 @@ const TRANSLATIONS = {
     },
     december_release: {
       badge: "12 月更新",
-      title: "黄绿区互通访问、用 AI 做工具上线，工具箱再添新能力",
+      title: "黄绿区互通，「应用中心」和「用 AI 做工具」上线",
       description:
-        "12 月重点打通了黄区安全 PC 访问，上线“用 AI 做工具”和两项 3GPP 提案工具，并将无线部门的工具能力接入了“3GPP 文档速查”。",
+        "12 月起，你可以在黄区安全 PC 上使用 CoreGenie，发布 HTML 小应用，或用 AI 制作日常工具。工具箱还新增了两项 3GPP 提案工具，「3GPP 文档速查」也接入了无线部门的工具能力。",
       access_title: "黄区也能用了，与绿区数据完全互通",
       access_points: [
         {
@@ -1413,6 +1413,21 @@ const TRANSLATIONS = {
       ],
       studio_open: "前往日常工具体验",
       studio_arch: "查看实现架构",
+      apps_title: "应用中心上线，把 HTML 小应用分享给同事",
+      apps_intro:
+        "做了一个会议倒计时页面，想让其他主持人也能用？在「应用中心」发布一次，同事就能通过链接打开，之后更新页面也不用重新发文件。",
+      apps_import:
+        "选择「导入已有项目」，上传单个 HTML 文件或项目 ZIP 包，打开预览试一试。还没有现成的页面，也可以选「用 AI 创建应用」，描述你想要的功能。",
+      apps_share:
+        "填好应用名称和访问地址，选好访问范围，点击「确认发布」。你可以只留给自己用，也可以指定成员或设为全员可见，再把链接发给同事。",
+      apps_open: "打开应用中心",
+      apps_sketch: {
+        aria: "将会议倒计时的 HTML 文件导入应用中心，预览并发布后，把链接分享给有权限的同事。",
+        upload: "导入 HTML",
+        preview: "预览并发布",
+        share: "分享链接",
+        timer: "会议倒计时",
+      },
       tools_title: "3GPP 工具升级与新增",
       tools_open: "打开工具",
       tools: [

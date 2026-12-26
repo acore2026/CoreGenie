@@ -22,6 +22,7 @@ import ToolLogo, { type LocalToolId } from "@/pages/LocalTools/ToolLogo";
 import paths from "@/utils/paths";
 
 import {
+  AppsSketch,
   DeploymentSketch,
   SignInSketch,
   ProposalFillSketch,
@@ -141,6 +142,21 @@ function DecemberRelease() {
           </div>
         </section>
       </div>
+
+      <section className="space-y-3 border-b border-white/[0.07] pb-6 light:border-slate-200">
+        <h2 className={heading}>{note("apps_title")}</h2>
+        <div className="grid items-center gap-4 lg:grid-cols-2 lg:gap-6">
+          <AppsSketch />
+          <div className="space-y-3">
+            <p>{note("apps_intro")}</p>
+            <p>{note("apps_import")}</p>
+            <p>{note("apps_share")}</p>
+            <Link to={paths.apps()} className={link}>
+              {note("apps_open")} <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <section>
         <h2 className={heading}>{note("tools_title")}</h2>
