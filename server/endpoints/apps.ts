@@ -1,4 +1,5 @@
 import { readImport, startImport } from "../services/apps/imports.ts";
+import { checkPython } from "../services/apps/python.ts";
 import { debugWorkspace } from "../services/apps/debug.ts";
 import fs from "node:fs/promises";
 import { guide, example, modelExample } from "../services/apps/contract.ts";
@@ -71,6 +72,10 @@ export function appsEndpoints(api: Router) {
     })
   );
   router.use(validatedRequest);
+  router.post(
+    "/check-python",
+    handle(async () => ({ message: await checkPython() }))
+  );
   router.get(
     "/guide",
     handle(async () => guide())

@@ -40,7 +40,7 @@ class DockerRunnerTests(unittest.TestCase):
             self.assertNotIn("/workspace", " ".join(command))
             self.assertNotIn("example.invalid", " ".join(command))
 
-    def test_hosted_app_has_its_own_image_and_no_workspace_or_network(self) -> None:
+    def test_hosted_app_shares_agent_image_but_has_no_workspace_or_network(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"APPS_RUNNER_IMAGE": "test-python"}):
             root = Path(tmp)
             broker = make_broker(root, proxy_url="http://example.invalid")
@@ -53,7 +53,10 @@ class DockerRunnerTests(unittest.TestCase):
             command, _ = tool_app_command(broker.config, directory)
             self.assertEqual(command.count("--mount"), 1)
             self.assertIn(f"type=bind,src={root / directory},dst=/tool,readonly", command)
-            self.assertIn("test-python", command)
+            self.assertNotIn("test-python", command)
+            self.assertIn(broker.config.image, command)
+            self.assertIn("anythingllm.sandbox=true", command)
+            self.assertEqual(command[command.index("--pull") + 1], "never")
             self.assertEqual(command[-1], "/opt/coregenie/apps_runner.py")
             self.assertEqual(command[command.index("--network") + 1], "none")
             for option in ["--memory", "--cpus", "--read-only", "--pids-limit", "--cap-drop"]:

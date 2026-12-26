@@ -128,6 +128,8 @@ import fs from "node:fs";
 const a = process.argv.slice(2);
 fs.appendFileSync(process.env.TEST_DOCKER_LOG, JSON.stringify(a) + '\\n');
 if (a[0] === 'ps') console.log(process.env.TEST_RUNNING_CONTAINERS || '');
+if (a[0] === 'image') console.log("sha256:runner");
+if (a[0] === 'run' && process.env.TEST_CHECK_FAIL === "1") process.exit(1);
 `,
     { mode: 0o755 }
   );
@@ -163,6 +165,8 @@ if (outIndex >= 0) fs.writeFileSync(a[outIndex + 1], '// downloaded helper\\n');
     TAG: "",
     IMAGE: "",
     BROKER_IMAGE: "",
+    SANDBOX_IMAGE: "",
+    TEST_CHECK_FAIL: options.checkFails ? "1" : "",
   };
   try {
     let runScript = script;
@@ -196,6 +200,7 @@ if (outIndex >= 0) fs.writeFileSync(a[outIndex + 1], '// downloaded helper\\n');
       status: run.status,
       stdout: run.stdout,
       stderr: run.stderr,
+      dockerCalls: readJsonLines(dockerLog),
       nodeCalls: readJsonLines(nodeLog),
       curlCalls: readJsonLines(curlLog),
       stateDir,
@@ -213,6 +218,8 @@ test("default invocation without args runs update-all with latest tag", () => {
   assert.equal(r.nodeCalls.length, 2);
   assert.ok(r.nodeCalls[0].includes("ghcr.io/acore2026/coregenie:latest"));
   assert.ok(r.nodeCalls[1].includes("--broker"));
+  assert.ok(r.nodeCalls[1].includes("--runner-image"));
+  assert.ok(r.nodeCalls[1].includes("sha256:runner"));
   assert.ok(
     r.nodeCalls[1].includes("ghcr.io/acore2026/coregenie-sandbox-broker:latest")
   );
@@ -231,12 +238,40 @@ test("update-all latest updates app and running broker with split state dirs", (
   assert.ok(r.nodeCalls[0].includes("--allow-running"));
   assert.ok(r.nodeCalls[0].includes(path.join(r.stateDir, "app")));
   assert.ok(r.nodeCalls[1].includes("--broker"));
+  assert.ok(r.nodeCalls[1].includes("--runner-image"));
+  assert.ok(r.nodeCalls[1].includes("sha256:runner"));
   assert.ok(
     r.nodeCalls[1].includes("ghcr.io/acore2026/coregenie-sandbox-broker:latest")
   );
   assert.ok(r.nodeCalls[1].includes(path.join(r.stateDir, "broker")));
 });
 
+test("a runner missing app dependencies stops the update before either service changes", () => {
+  const r = runUpdate(["update-all", "latest"], {
+    runningContainers: "anythingllm-sandbox-broker",
+    checkFails: true,
+  });
+  assert.notEqual(r.status, 0);
+  assert.equal(r.nodeCalls.length, 0);
+  assert.ok(
+    r.dockerCalls.some(
+      (a) =>
+        a[0] === "pull" && a[1] === "ghcr.io/acore2026/coregenie-sandbox:latest"
+    )
+  );
+  assert.ok(
+    r.dockerCalls.some(
+      (a) =>
+        a[0] === "run" && a.includes("--check") && a.includes("sha256:runner")
+    )
+  );
+});
+test("update-broker upgrades a running sandbox without replacing the app", () => {
+  const r = runUpdate(["update-broker", "latest"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.nodeCalls.length, 1);
+  assert.ok(r.nodeCalls[0].includes("--runner-image"));
+});
 test("update-all skips sandbox broker when it is not running", () => {
   const r = runUpdate(["update-all", "latest"], {
     runningContainers: "anythingllm\n",

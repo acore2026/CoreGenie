@@ -86,6 +86,12 @@ public + enterprise trust bundle. Requests, curl, Python/OpenSSL, Git, pip and
 Node receive the matching CA environment variables; verification stays enabled.
 `--no-proxy` controls the runner bypass list.
 
+The Agent, tool market and application center use the same pinned runner image,
+`ghcr.io/acore2026/coregenie-sandbox:<version>`. Tool and application runs
+use a separate container with networking disabled and only the selected build
+mounted read-only. The application runner is `/opt/coregenie/apps_runner.py`.
+Run it with `--check` to test the bundled Python imports offline.
+
 Published broker images use `ghcr.io/acore2026/coregenie-sandbox-broker:<version>`.
 See [deployment profiles](../docs/deployment-profiles.md) for the
 `deploy-image.sh update-broker` path, including active-run checks and rollback.

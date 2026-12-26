@@ -27,7 +27,7 @@ import {
   type Preparation,
 } from "../../services/apps/prepare.ts";
 import { root } from "../../services/apps/storage.ts";
-import { sourceDir } from "../../services/apps/python.ts";
+import { checkPython, sourceDir } from "../../services/apps/python.ts";
 
 const mock = vi.hoisted(() => vi.fn());
 vi.mock("../../resources/models.ts", () => ({
@@ -111,6 +111,65 @@ describe("App contract", () => {
       expect(steps).not.toContain(term);
   });
 
+  it("checks the real app runner before model use, differentiates startup failures and caches only success", async () => {
+    const spy = vi
+      .spyOn(sandbox, "run")
+      .mockRejectedValueOnce(new Error("unsupported language"))
+      .mockResolvedValueOnce({
+        ok: true,
+        exitCode: 125,
+        stderr: "docker: No such image: private.internal/runner",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        exitCode: 125,
+        stderr: "invalid mount config for type bind: /private",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        exitCode: 125,
+        stderr: "unknown Docker option",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        exitCode: 2,
+        stderr: "can't open file '/opt/coregenie/apps_runner.py'",
+      })
+      .mockResolvedValueOnce(reply(Buffer.from('"3.12.11"')));
+    const progress = vi.fn();
+    await expect(
+      prepare(randomUUID(), zip(await example(true)), {
+        ai: true,
+        progress,
+        checkPython,
+      })
+    ).rejects.toThrow("不支持应用运行");
+    expect(mock).not.toHaveBeenCalled();
+    expect(progress).toHaveBeenCalledWith(
+      "sandbox",
+      expect.stringContaining("不支持应用运行"),
+      "error"
+    );
+    for (const msg of [
+      "缺少 Python 运行镜像",
+      "工作区挂载",
+      "退出码 125",
+      "缺少应用运行程序",
+    ])
+      await expect(checkPython()).rejects.toThrow(msg);
+    await expect(Promise.all([checkPython(), checkPython()])).resolves.toEqual([
+      expect.stringContaining("3.12.11"),
+      expect.stringContaining("3.12.11"),
+    ]);
+    await checkPython();
+    expect(spy).toHaveBeenCalledTimes(6);
+    for (const [request] of spy.mock.calls) {
+      expect(request.language).toBe("hosted-app");
+      await expect(fs.stat(sourceDir(request.toolId!))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    }
+  });
   it("derives the prompt and Windows project from the same tested specification", async () => {
     const standard = infer(readProject(zip(await example())));
     const legacy = readProject(zip(await example(true)));

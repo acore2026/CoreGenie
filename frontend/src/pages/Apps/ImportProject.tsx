@@ -7,7 +7,7 @@ import {
   DownloadSimple,
   Copy,
 } from "@phosphor-icons/react";
-import { api, cleanHeaders } from "@/utils/api";
+import { api, cleanHeaders, errorMessage } from "@/utils/api";
 import { API_BASE } from "@/utils/constants";
 import { baseHeaders } from "@/utils/request";
 import { copyTextToClipboard } from "@/utils/clipboard";
@@ -101,6 +101,50 @@ export function DevelopmentGuide({
         </button>
       </div>
     </>
+  );
+}
+
+function PythonCheck() {
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string }>();
+  async function check() {
+    setChecking(true);
+    setResult(undefined);
+    try {
+      const { message } = await api.post<{ message: string }>(
+        "/apps/check-python"
+      );
+      setResult({ ok: true, message });
+    } catch (e) {
+      setResult({ ok: false, message: errorMessage(e, t.error) });
+    } finally {
+      setChecking(false);
+    }
+  }
+  return (
+    <div className="mt-2 rounded-lg border border-theme-sidebar-border p-2">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="px-1 text-xs text-theme-text-secondary">
+          {t.pythonCheckHint}
+        </span>
+        <button type="button" onClick={check} disabled={checking}>
+          {checking ? t.pythonChecking : t.pythonCheck}
+        </button>
+      </div>
+      {result && (
+        <p
+          role="status"
+          className={
+            "px-1 pb-1 text-xs leading-5 " +
+            (result.ok
+              ? "text-emerald-400 light:text-emerald-800"
+              : "text-red-400 light:text-red-700")
+          }
+        >
+          {result.message}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -222,6 +266,7 @@ export default function ImportProject({
                 />
               </label>
               <small>{t.hint}</small>
+              {(!file || zip) && <PythonCheck />}
               {zip && (
                 <>
                   <label className="ai-check">

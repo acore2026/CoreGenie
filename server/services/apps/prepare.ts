@@ -16,6 +16,7 @@ import { AppError, root } from "./storage.ts";
 
 export type Preparation = {
   progress?: Progress;
+  checkPython?: () => Promise<string>;
   snapshot?: Files;
   idea?: string;
   ai?: boolean;
@@ -142,14 +143,6 @@ export async function prepare(
     files.size ? "已读取 " + files.size + " 个文件。" : "已收到应用需求。",
     "ok"
   );
-  if (progress && [...files.keys()].some((n) => n.endsWith(".py")))
-    progress(
-      "sandbox",
-      sandbox.isToolAvailable()
-        ? "已找到沙箱连接和凭据，构建时会实际运行测试。"
-        : "未找到沙箱连接或凭据。请联系管理员检查部署。",
-      sandbox.isToolAvailable() ? "ok" : "warning"
-    );
   const useAI = Boolean(
     options.idea ||
     (options.ai &&
@@ -158,6 +151,14 @@ export async function prepare(
         /\.(py|bat|tsx?|jsx|vue)$|package\.json$/i.test(n)
       ))
   );
+  let checkedPython = false;
+  const verifyPython = async (notify: Progress) => {
+    if (!options.checkPython || checkedPython) return;
+    notify("sandbox", "正在试运行 Python 沙箱并检查基础依赖。");
+    const message = await options.checkPython();
+    checkedPython = true;
+    notify("sandbox", message, "ok");
+  };
   if (!useAI)
     progress?.(
       "model",
@@ -180,6 +181,8 @@ export async function prepare(
       progress?.(current, detail, state);
     };
     try {
+      if (useAI && [...files.keys()].some((n) => n.endsWith(".py")))
+        await verifyPython(track);
       if (useAI) {
         try {
           track(
@@ -257,6 +260,7 @@ export async function prepare(
         "ok"
       );
       if (progress) options.snapshot = new Map(files);
+      if (spec.runtime !== "static") await verifyPython(track);
       await buildProject(files, build, spec, track);
       track("preview", "正在生成私有预览。");
       if (options.preview) {

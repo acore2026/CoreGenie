@@ -130,7 +130,10 @@ def execute(req):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
+    if sys.argv[1:] == ["--check"]:
+        import fastapi, flask, multipart, openai, pptx, uvicorn, dotenv
+        print("CoreGenie Python runner ready")
+    elif len(sys.argv) > 1:
         sys.path.insert(0, os.getcwd())
         serve()
     else:

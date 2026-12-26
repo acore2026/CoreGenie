@@ -85,11 +85,15 @@ RUN python3 -m pip install --no-cache-dir uv==0.12.7 && \
     uv pip install --system --no-cache --requirement /tmp/runner-requirements.txt && \
     rm -f /tmp/runner-requirements.txt /opt/anythingllm-sandbox/pyproject.toml /opt/anythingllm-sandbox/uv.lock
 
+COPY apps_runner.py /opt/coregenie/apps_runner.py
 USER sandbox:sandbox
 WORKDIR /workspace
 
 ENV HOME=/tmp \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
+
+RUN uv pip check --system && python3 -I -B /opt/coregenie/apps_runner.py --check
+LABEL coregenie.sandbox.shared="1"
 
 CMD ["python3", "-I", "-B", "-"]

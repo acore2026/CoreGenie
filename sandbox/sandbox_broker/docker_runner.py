@@ -203,18 +203,18 @@ def tool_app_command(config: BrokerConfig, build_path: str) -> tuple[list[str], 
     if directory.resolve() != directory or not directory.is_dir():
         raise BrokerError("tool build unavailable")
     hosted = build_path.startswith(".hosted-apps/")
-    image = os.environ.get("APPS_RUNNER_IMAGE", "coregenie-apps:python312") if hosted else config.image
     runner = "/opt/coregenie/apps_runner.py" if hosted else "/tool/runner.py"
     name = f"anythingllm-tool-{secrets.token_hex(12)}"
     return [
         config.docker_binary, "run", "--rm", "--interactive", "--name", name,
+        "--label", "anythingllm.sandbox=true", "--pull", "never",
         "--network", "none", "--read-only", "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges:true", "--user", f"{config.workspace_uid}:{config.workspace_gid}",
         "--pids-limit", RUNNER_PIDS_LIMIT, "--memory", config.runner_memory,
         "--memory-swap", config.runner_memory, "--cpus", RUNNER_CPUS,
         "--ulimit", RUNNER_FSIZE_ULIMIT, "--tmpfs", f"/tmp:rw,nosuid,nodev,size={RUNNER_TMPFS_SIZE}",
         "--mount", f"type=bind,src={config.docker_workspace_root / build_path},dst=/tool,readonly",
-        "--workdir", "/tmp", image, "python3", "-I", "-B", runner,
+        "--workdir", "/tmp", config.image, "python3", "-I", "-B", runner,
     ], name
 
 

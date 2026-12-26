@@ -116,14 +116,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
-build_image_if_missing() {
+ensure_sandbox_image() {
   local image="$1"
   local dockerfile="$2"
-  if docker image inspect "$image" >/dev/null 2>&1; then
+  if [[ "$(docker image inspect --format '{{index .Config.Labels "coregenie.sandbox.shared"}}' "$image" 2>/dev/null || true)" == 1 ]]; then
     return
   fi
+  if [[ "$SKIP_BUILD" == "true" ]]; then
+    echo "Error: missing or outdated sandbox image '$image'. Rebuild without --skip-build." >&2
+    exit 1
+  fi
   echo "Building image '$image'..."
-  docker build --tag "$image" --file "$dockerfile" "$SCRIPT_DIR"
+  docker build --tag "$image" --file "$dockerfile" "$SCRIPT_DIR/sandbox"
 }
 
 if ! docker image inspect "$APP_IMAGE" >/dev/null 2>&1; then
@@ -155,8 +159,8 @@ if ! docker image inspect "$POSTGRES_IMAGE" >/dev/null 2>&1; then
 fi
 
 if [[ "$SKIP_SANDBOX" != "true" ]]; then
-  build_image_if_missing "$SANDBOX_IMAGE" "$SCRIPT_DIR/sandbox/Dockerfile"
-  build_image_if_missing "$SANDBOX_BROKER_IMAGE" "$SCRIPT_DIR/sandbox/Dockerfile.broker"
+  ensure_sandbox_image "$SANDBOX_IMAGE" "$SCRIPT_DIR/sandbox/Dockerfile"
+  ensure_sandbox_image "$SANDBOX_BROKER_IMAGE" "$SCRIPT_DIR/sandbox/Dockerfile.broker"
 fi
 
 mkdir -p "$STAGING_DIR/images"

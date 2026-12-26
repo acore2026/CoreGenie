@@ -56,11 +56,19 @@ Python 可参考[可运行示例](../agent-config/skills/coregenie-app-adapter/r
 
 应用内使用相对路径引用文件，单页应用推荐哈希路由。平台兼容常用的根路径资源和 fetch、XHR 调用。应用可以使用 localStorage 的 getItem、setItem、removeItem、clear 等方法保存少量本地设置。浏览器数据按用户、应用和主站入口分开保存，跨区共享数据请用 SDK。
 
-Python 项目需要更新沙箱服务，并在沙箱所在的 Docker 主机上构建运行镜像。以下命令从仓库根目录执行，使用已有的 CoreGenie 沙箱基础镜像。若使用其他标签，在沙箱服务中设置 `APPS_RUNNER_IMAGE`。请同步部署 agent-config 下的两个应用 Skill。
+### 检查 Python 环境
+
+打开「应用中心 → 导入已有项目 → 检查 Python 环境」。平台会在禁网的临时容器里试跑一个内置项目，检查 Python 3.12 和 Flask、FastAPI、PPTX、OpenAI SDK 等依赖。无需上传代码或调用模型。成功结果缓存 60 秒，失败后可立即重试。Python 项目导入时也会自动检查，之后再按项目自己的 requirements.txt 和接口用例测试。
+
+Agent、日常工具和应用中心共用一个沙箱运行镜像。每次应用请求仍使用独立容器，只读挂载该版本的项目，不能访问 Agent 工作区。已有安装不再需要额外维护 `coregenie-apps:python312`，也不再读取 `APPS_RUNNER_IMAGE`。
+
+在已运行沙箱服务的 Docker 主机上，使用包含本次改动的发布版本和配套脚本。新版本的三个镜像发布完成后，在仓库根目录执行以下命令。
 
 ```bash
-docker build --build-arg BASE_IMAGE=anythingllm-sandbox:local -t coregenie-apps:python312 -f sandbox/Dockerfile.apps sandbox
+bash scripts/deploy-image.sh update-all
 ```
+
+仅升级沙箱服务和通用运行镜像可用 `bash scripts/deploy-image.sh update-broker`。仅执行 `update` 只更新主站。没有启动沙箱服务的安装需要先启用沙箱。自行构建时使用 `sandbox/Dockerfile` 和 `sandbox/Dockerfile.broker`，首次从旧版迁移可执行 `SANDBOX_REBUILD=true bash start-anythingllm.sh`。离线部署请重新打包并导入这两份镜像。应用调试还需要同步 `agent-config` 中的应用 Skill 和应用调试助手。
 
 当前会话保存在单个服务进程内。多人协作需要启用平台多用户模式。仅在本机试用时可使用单用户模式，此时所有访问者共享同一个身份。
 

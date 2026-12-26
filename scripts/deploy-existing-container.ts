@@ -48,6 +48,7 @@ const directory =
 const noProxyAppend = option("--no-proxy-append");
 const networkEnvFile = option("--network-env-file");
 const caBundle = option("--ca-bundle");
+const runnerImage = option("--runner-image");
 const brokerMode = args.includes("--broker");
 const appName = option("--app-container") || "anythingllm";
 const CA_TARGET = "/etc/coregenie/ca-bundle.pem";
@@ -172,6 +173,10 @@ async function main() {
   }
   const imageConfig: Image = JSON.parse(docker("image", "inspect", image))[0];
   const imageId = imageConfig.Id;
+  const runnerId: string | undefined =
+    brokerMode && runnerImage
+      ? JSON.parse(docker("image", "inspect", runnerImage))[0].Id
+      : undefined;
   const active = () => {
     step(
       "Checking for active Agent tasks" +
@@ -288,6 +293,12 @@ async function main() {
       if (index >= 0) body.Cmd.splice(index, 2);
       body.Cmd.push(key, value);
     };
+    if (runnerId) {
+      setArgument("--image", runnerId);
+      body.Env = body.Env.filter(
+        (value) => !value.startsWith("APPS_RUNNER_IMAGE=")
+      );
+    }
     if (caSource) {
       setArgument("--ca-bundle", CA_TARGET);
       setArgument("--docker-ca-bundle", caSource);
@@ -333,10 +344,50 @@ async function main() {
     "/containers/create?name=" + encodeURIComponent(candidate),
     body
   );
+  const guard = `${appName}-sandbox-image-guard`;
+  const newGuard = `${guard}-candidate-${suffix}`;
+  const previousGuard = `${guard}-before-${suffix}`;
+  let guardCreated = false,
+    guardRenamed = false,
+    guardSwapped = false;
   let stopped = false,
     renamed = false,
     swapped = false;
   try {
+    if (runnerId) {
+      // Protect the pinned runner from image prune even between sandbox calls.
+      docker(
+        "run",
+        "-d",
+        "--name",
+        newGuard,
+        "--pull",
+        "never",
+        "--restart",
+        "unless-stopped",
+        "--network",
+        "none",
+        "--read-only",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges:true",
+        "--pids-limit",
+        "8",
+        "--memory",
+        "16m",
+        "--memory-swap",
+        "16m",
+        "--cpus",
+        "0.01",
+        "--label",
+        "anythingllm.sandbox.image-guard=true",
+        runnerId,
+        "sleep",
+        "infinity"
+      );
+      guardCreated = true;
+    }
     active();
     step("Stopping previous container (waiting up to 30s)...");
     docker("stop", "--time", "30", name);
@@ -371,11 +422,28 @@ async function main() {
         }
       }
       if (healthy) {
+        if (runnerId) {
+          const current = docker(
+            "ps",
+            "-a",
+            "--filter",
+            "label=anythingllm.sandbox.image-guard=true",
+            "--format",
+            "{{.Names}}"
+          ).split("\n");
+          if (current.includes(guard)) {
+            docker("rename", guard, previousGuard);
+            guardRenamed = true;
+          }
+          docker("rename", newGuard, guard);
+          guardSwapped = true;
+        }
         step("Health check passed; new container is ready.");
         const result = {
           container: name,
           image,
           imageId,
+          runnerId,
           backup,
           authMode: mode || "preserved",
           ports: old.HostConfig.PortBindings,
@@ -385,6 +453,13 @@ async function main() {
           JSON.stringify(result, null, 2),
           { mode: 0o600, flag: "wx" }
         );
+        if (guardRenamed) {
+          try {
+            docker("rm", "--force", previousGuard);
+          } catch {
+            step("Could not remove previous runner guard: " + previousGuard);
+          }
+        }
         console.log(JSON.stringify(result));
         return;
       }
@@ -409,6 +484,8 @@ async function main() {
     if (!swapped) docker("rm", candidate);
     if (renamed) docker("rename", backup, name);
     if (stopped) docker("start", name);
+    if (guardCreated) docker("rm", "--force", guardSwapped ? guard : newGuard);
+    if (guardRenamed) docker("rename", previousGuard, guard);
     console.error(
       "Previous container retained/restored; database migrations are not rolled back."
     );

@@ -50,12 +50,12 @@ docker load -i "$PACKAGE_ROOT/images/postgres.tar" >/dev/null
 # Sandbox images ship with the package; the start script builds them itself
 # only if they are missing, so loading them here keeps the target offline.
 if [[ -f "$PACKAGE_ROOT/images/sandbox.tar" ]]; then
-  SANDBOX_IMAGE="${SANDBOX_IMAGE:-$(read_manifest_value sandboxImage)}"
+  export SANDBOX_IMAGE="${SANDBOX_IMAGE:-$(read_manifest_value sandboxImage)}"
   echo "Loading sandbox image '$SANDBOX_IMAGE'..."
   docker load -i "$PACKAGE_ROOT/images/sandbox.tar" >/dev/null
 fi
 if [[ -f "$PACKAGE_ROOT/images/sandbox-broker.tar" ]]; then
-  SANDBOX_BROKER_IMAGE="${SANDBOX_BROKER_IMAGE:-$(read_manifest_value sandboxBrokerImage)}"
+  export SANDBOX_BROKER_IMAGE="${SANDBOX_BROKER_IMAGE:-$(read_manifest_value sandboxBrokerImage)}"
   echo "Loading sandbox broker image '$SANDBOX_BROKER_IMAGE'..."
   docker load -i "$PACKAGE_ROOT/images/sandbox-broker.tar" >/dev/null
 fi

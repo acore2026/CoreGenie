@@ -428,7 +428,7 @@ start_sandbox_broker() {
   docker_socket_gid="$(stat -c '%g' /var/run/docker.sock)"
 
   if [[ "$SANDBOX_REBUILD" == "true" ]] || \
-    ! docker image inspect "$SANDBOX_IMAGE" >/dev/null 2>&1; then
+    [[ "$(docker image inspect --format '{{index .Config.Labels "coregenie.sandbox.shared"}}' "$SANDBOX_IMAGE" 2>/dev/null || true)" != "1" ]]; then
     echo "Building sandbox runner image '$SANDBOX_IMAGE'..."
     docker build \
       --tag "$SANDBOX_IMAGE" \
@@ -436,6 +436,10 @@ start_sandbox_broker() {
       --build-arg "SANDBOX_GID=$ANYTHINGLLM_GID" \
       "$SCRIPT_DIR/sandbox"
   fi
+
+  docker run --rm --pull never --network none --read-only --cap-drop ALL \
+    --security-opt no-new-privileges:true --tmpfs /tmp:rw,nosuid,nodev,size=128m \
+    "$SANDBOX_IMAGE" python3 -I -B /opt/coregenie/apps_runner.py --check
 
   # The broker starts short-lived containers from the runner image, so the
   # image otherwise appears unused between calls and can be removed by broad
@@ -478,7 +482,7 @@ start_sandbox_broker() {
   fi
 
   if [[ "$SANDBOX_REBUILD" == "true" ]] || \
-    ! docker image inspect "$SANDBOX_BROKER_IMAGE" >/dev/null 2>&1; then
+    [[ "$(docker image inspect --format '{{index .Config.Labels "coregenie.sandbox.shared"}}' "$SANDBOX_BROKER_IMAGE" 2>/dev/null || true)" != "1" ]]; then
     echo "Building sandbox broker image '$SANDBOX_BROKER_IMAGE'..."
     docker build \
       --tag "$SANDBOX_BROKER_IMAGE" \
@@ -518,6 +522,13 @@ start_sandbox_broker() {
     ! docker inspect --format '{{json .Config.Cmd}}' "$sandbox_broker_name" | \
       grep -Fq -- "\"--runner-memory\",\"$SANDBOX_RUNNER_MEMORY\""; then
     echo "Replacing sandbox broker to apply runner memory $SANDBOX_RUNNER_MEMORY..."
+    docker rm --force "$sandbox_broker_name" >/dev/null
+  fi
+
+  if docker container inspect "$sandbox_broker_name" >/dev/null 2>&1 && \
+    ! docker inspect --format '{{json .Config.Cmd}}' "$sandbox_broker_name" | \
+      grep -Fq -- "\"--image\",\"$runner_image_id\""; then
+    echo "Replacing sandbox broker to use the new shared runner..."
     docker rm --force "$sandbox_broker_name" >/dev/null
   fi
 
@@ -561,7 +572,7 @@ start_sandbox_broker() {
       --docker-workspace-root "$workspace_root" \
       --global-skills-root /global-skills \
       --docker-global-skills-root "$global_skills_root" \
-      --image "$SANDBOX_IMAGE" \
+      --image "$runner_image_id" \
       --max-concurrency "$SANDBOX_MAX_CONCURRENCY" \
       --runner-memory "$SANDBOX_RUNNER_MEMORY" \
       --network "$SANDBOX_NETWORK" \

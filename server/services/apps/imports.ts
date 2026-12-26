@@ -5,6 +5,7 @@ import { archive } from "./contract.ts";
 import { address } from "./common.ts";
 import { failure, redact, type Step } from "./diagnostics.ts";
 import type { Preparation } from "./prepare.ts";
+import { checkPython } from "./python.ts";
 import { release } from "./releases.ts";
 import { AppError, root } from "./storage.ts";
 
@@ -88,6 +89,7 @@ async function runImport(
   let pending = Promise.resolve();
   const options: Preparation = {
     ...input,
+    checkPython,
     preview: true,
     progress(stage, detail, state = "running") {
       const message = redact(detail);

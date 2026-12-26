@@ -56,6 +56,10 @@ async function deploy(options = {}) {
     env: {},
     exitCode: 0,
   };
+  if (options.runner) {
+    processMock.argv.push("--runner-image", "new-runner");
+    old.Config.Env.push("APPS_RUNNER_IMAGE=obsolete");
+  }
   if (options.network) {
     const file = path.join(directory, "network.env");
     fs.writeFileSync(file, options.network);
@@ -230,6 +234,34 @@ test("invalid network settings fail before touching the running container", asyn
   const r = await deploy({ network: "NODE_TLS_REJECT_UNAUTHORIZED=0\n" });
   assert.equal(r.code, 1);
   assert.equal(r.calls.length, 0);
+});
+test("shared runner is pinned and protected, removing the old application override", async () => {
+  const r = await deploy({ broker: true, runner: true });
+  assert.equal(r.code, 0, r.messages.join("\n"));
+  assert.equal(
+    r.body.Cmd[r.body.Cmd.indexOf("--image") + 1],
+    "sha256:immutable"
+  );
+  assert.ok(!r.body.Env.some((v) => v.startsWith("APPS_RUNNER_IMAGE=")));
+  assert.ok(
+    r.calls.some(
+      (a) =>
+        a[0] === "run" &&
+        a.includes("anythingllm.sandbox.image-guard=true") &&
+        a.includes("sha256:immutable")
+    )
+  );
+});
+test("failed upgrade removes the candidate runner guard", async () => {
+  const r = await deploy({ broker: true, runner: true, socketFails: true });
+  assert.equal(r.code, 1);
+  assert.ok(
+    r.calls.some(
+      (a) =>
+        a[0] === "rm" &&
+        a.some((v) => v.startsWith("main-app-sandbox-image-guard-candidate-"))
+    )
+  );
 });
 test("broker update preserves runner image and verifies its socket, with the same CA on runners", async () => {
   const r = await deploy({

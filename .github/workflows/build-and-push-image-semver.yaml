@@ -38,6 +38,9 @@ jobs:
           if grep -q '^ENV DEPLOYMENT_VERSION=' sandbox/Dockerfile.broker; then
             repositories+=("$image-sandbox-broker")
           fi
+          if grep -q '^LABEL coregenie.sandbox.shared=' sandbox/Dockerfile; then
+            repositories+=("$image-sandbox")
+          fi
           for repository in "${repositories[@]}"; do
             docker buildx imagetools create \
               --tag "$repository:${RELEASE_TAG#v}" \

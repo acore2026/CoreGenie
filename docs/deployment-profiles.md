@@ -50,7 +50,7 @@ curl -fL --retry 3 -o deploy-image.sh \
 在 Docker 宿主机执行，需要 Docker 和 Node.js 18+，使用默认本地 Docker socket：
 
 ```bash
-# 默认一键更新主应用及正在运行的沙箱 broker 到 latest 镜像
+# 默认更新主应用、正在运行的沙箱 broker 和通用运行镜像
 bash deploy-image.sh
 
 # 指定具体提交、版本号，或仅更新主应用
@@ -165,10 +165,9 @@ CA_BUNDLE_FILE=/etc/ssl/certs/ca-certificates.crt \
 bash deploy-image.sh update-broker
 ```
 
-默认下载 `ghcr.io/acore2026/coregenie-sandbox-broker:1.15.3`。broker 本身仍禁网；
-保留原 runner 镜像、工作区挂载及并发限制，并向每次新建的执行沙箱传入代理、
-旁路地址和只读 CA。Python、curl、Git、pip 和 Node 使用该证书集合，TLS 校验保持开启。
-存在运行中任务或执行沙箱时，更新会拒绝替换；启动失败会恢复旧容器。
+使用支持通用镜像的新版部署脚本时，`update-broker` 和 `update-all` 会为运行中的沙箱拉取同一标签的 `ghcr.io/acore2026/coregenie-sandbox-broker` 和 `ghcr.io/acore2026/coregenie-sandbox`。可用 `BROKER_IMAGE`、`SANDBOX_IMAGE` 指向内网仓库。脚本先在禁网容器中检查 Python 依赖，检查失败时不会切换服务。检查通过后按镜像 ID 启动，保留工作区挂载和并发限制。旧版脚本需同步更新。`update` 仅更新主应用。
+
+Broker 本身禁网。代理和只读 CA 只传给 Agent 执行容器。应用中心和日常工具的临时容器保持禁网。检测到运行中任务或执行沙箱时会拒绝替换 Broker。若新容器启动失败，脚本会恢复对应的旧容器。部署完成后在「应用中心 → 导入已有项目 → 检查 Python 环境」验证实际调用。
 
 后续不传这两个选项时，更新继续保留已配置的网络和证书挂载。如更换证书内容，
 重新运行更新以确保 Node 等进程重新加载信任。

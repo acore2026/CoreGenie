@@ -81,17 +81,47 @@ export function sandboxFailure(error: unknown) {
   const e = error as { code?: string; message?: string };
   const code = /^[A-Z][A-Z_0-9]{1,48}$/.test(e?.code || "") ? e.code : "";
   const cause = [code, e?.message].join(" ");
-  const reason = /image|hosted-app|unsupported language/i.test(cause)
-    ? "请管理员检查应用运行镜像和沙箱版本。"
-    : /queue|busy|overload|timeout|timed out/i.test(cause)
-      ? "沙箱繁忙或响应超时，请稍后重试。"
-      : /token|auth|access|EACCES/i.test(cause)
-        ? "请管理员检查沙箱凭据和访问权限。"
-        : "请管理员检查沙箱服务和连接配置。";
+  const reason = /unsupported language/i.test(cause)
+    ? "沙箱服务不支持应用运行，请管理员同步更新沙箱服务和运行镜像。"
+    : /tool build unavailable|invalid mount|bind source path|mounts denied/i.test(
+          cause
+        )
+      ? "沙箱无法读取项目副本，请管理员检查应用和沙箱的工作区挂载。"
+      : /queue|busy|overload|timeout|timed out/i.test(cause)
+        ? "沙箱繁忙或响应超时，请稍后重试。"
+        : /token|auth|access|EACCES/i.test(cause)
+          ? "请管理员检查沙箱凭据和访问权限。"
+          : "请管理员检查沙箱服务和连接配置。";
   return new AppError(
     "无法启动 Python 沙箱" + (code ? "（" + code + "）" : "。") + reason,
     503
   );
+}
+
+export function runnerFailure(exitCode: number | null, stderr = "") {
+  if (exitCode === 125) {
+    if (
+      /no such image|unable to find image|pull access denied|manifest unknown/i.test(
+        stderr
+      )
+    )
+      return new AppError(
+        "缺少 Python 运行镜像，请管理员更新沙箱服务并拉取配套的通用沙箱镜像。",
+        503
+      );
+    if (/invalid mount|bind source path|mounts denied/i.test(stderr))
+      return sandboxFailure(new Error("invalid mount"));
+    return new AppError(
+      "Docker 未能启动沙箱容器（退出码 125），请管理员检查 Docker 服务、挂载和资源限制。",
+      503
+    );
+  }
+  if (exitCode === 2 && /can't open file .*apps_runner\.py/.test(stderr))
+    return new AppError(
+      "当前沙箱镜像缺少应用运行程序，请管理员更新通用沙箱镜像。",
+      503
+    );
+  return null;
 }
 
 export function testDetail(stderr = "") {

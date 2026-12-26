@@ -1,4 +1,10 @@
-import { sandboxFailure, testDetail, type Progress } from "./diagnostics.ts";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  runnerFailure,
+  sandboxFailure,
+  testDetail,
+  type Progress,
+} from "./diagnostics.ts";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { validateHeaderValue } from "node:http";
@@ -72,11 +78,8 @@ async function invoke(
     .catch((error) => {
       throw sandboxFailure(error);
     });
-  if (
-    result.exitCode === 125 ||
-    /unable to find image|no such image/i.test(result.stderr || "")
-  )
-    throw sandboxFailure(new Error("image"));
+  const startup = runnerFailure(result.exitCode, result.stderr);
+  if (startup) throw startup;
   if (result.timedOut || result.truncated)
     throw new AppError(
       result.timedOut
@@ -103,6 +106,82 @@ async function invoke(
   } catch {
     throw new AppError("应用返回格式异常，请检查后端输出。", 422);
   }
+}
+
+// Exercise the same broker, mount, image and offline Python entrypoint as a real
+// app. This synthetic job receives neither the uploaded code nor model settings.
+async function probePython() {
+  if (!sandbox.isToolAvailable())
+    throw new AppError(
+      "未找到 Python 沙箱连接或凭据，请管理员检查沙箱服务挂载。",
+      503
+    );
+  const build = randomUUID();
+  const source =
+    "import sys, flask, fastapi, uvicorn, pptx, openai, multipart, dotenv\ndef run(data): return sys.version.split()[0]\n";
+  const digest = createHash("sha256").update(source).digest("hex");
+  const dir = path.join(sourceDir(build), digest);
+  try {
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, "probe.py"), source);
+    const response = await invoke(
+      build,
+      {
+        digest,
+        spec: {
+          schemaVersion: 1,
+          runtime: "python-job",
+          publicDir: "static",
+          entry: "probe:run",
+          tests: [{ method: "POST", path: "/api/run" }],
+        },
+      },
+      "POST",
+      "/api/run",
+      Buffer.from("{}"),
+      "application/json",
+      true
+    );
+    const version = z
+      .string()
+      .regex(/^3\.\d+\.\d+$/)
+      .parse(JSON.parse(response.body.toString()));
+    if (response.status !== 200 || !version.startsWith("3.12."))
+      throw new AppError(
+        "沙箱未返回预期的 Python 3.12 环境，请管理员更新通用沙箱镜像。",
+        503
+      );
+    return (
+      "Python " + version + " · Flask、FastAPI、PPTX 和 OpenAI SDK 检查通过。"
+    );
+  } catch (error) {
+    if (error instanceof AppError && error.status === 503) throw error;
+    throw new AppError(
+      "Python 环境自检失败，请管理员检查运行镜像和工作区挂载。" +
+        (error instanceof AppError ? error.message : ""),
+      503
+    );
+  } finally {
+    await fs.rm(sourceDir(build), { force: true, recursive: true });
+  }
+}
+let check: Promise<string> | undefined;
+let validUntil = 0;
+export function checkPython() {
+  if (!check || Date.now() >= validUntil) {
+    validUntil = Infinity;
+    check = probePython().then(
+      (message) => {
+        validUntil = Date.now() + 60000;
+        return message;
+      },
+      (error) => {
+        validUntil = 0;
+        throw error;
+      }
+    );
+  }
+  return check;
 }
 
 export async function testBackend(

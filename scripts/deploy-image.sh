@@ -16,7 +16,7 @@ usage() {
 Usage: bash deploy-image.sh [update-all|update|update-broker|install] [TAG]
 
 update-all (default): update the application container, then automatically
-update the sandbox broker if it is running. Defaults to TAG=latest.
+update a running sandbox broker and its shared Python runner. Defaults to TAG=latest.
 update: update only the application container; preserve existing mounts, ports,
 authentication, database and proxy settings; refuse to interrupt active Agent
 tasks; restore old container if startup fails. Requires Docker and Node.js 18+.
@@ -35,11 +35,12 @@ IDAAS_CONFIG_FILE Optional absolute IDaaS JSON file; enables OAuth on install
 STATE_DIR        Optional absolute directory for update metadata (not data backup)
 NETWORK_ENV_FILE  Optional private file with HTTP(S)_PROXY and NO_PROXY settings
 CA_BUNDLE_FILE    Optional absolute PEM bundle (public roots + enterprise roots)
+SANDBOX_IMAGE    Override the shared runner image for update-broker/update-all
 BROKER_IMAGE     Override the broker image for update-broker/update-all
 BROKER_CONTAINER_NAME Existing broker name (default: <container>-sandbox-broker)
 ALLOW_RUNNING    Set to 1 to allow interrupting active Agent tasks during update
 
-update-broker: update an existing broker, preserving its runner image, workspace
+update-broker: update an existing broker and shared runner, preserving workspace
 mounts and limits. Waits for no active Agent tasks/runners before replacement.
 Network/CA options are applied only when explicitly supplied and survive updates.
 
@@ -69,6 +70,7 @@ fi
 [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || { echo 'TAG must be a valid Docker image tag.' >&2; exit 2; }
 IMAGE="${IMAGE:-ghcr.io/acore2026/coregenie:${TAG}}"
 BROKER_IMAGE="${BROKER_IMAGE:-ghcr.io/acore2026/coregenie-sandbox-broker:${TAG}}"
+SANDBOX_IMAGE="${SANDBOX_IMAGE:-ghcr.io/acore2026/coregenie-sandbox:${TAG}}"
 log "Mode: $mode | Container: $CONTAINER_NAME | Tag: $TAG"
 log "Checking Docker daemon..."
 command -v docker >/dev/null
@@ -87,11 +89,11 @@ if [[ "$mode" != install ]]; then
       helper_url="https://github.com/acore2026/CoreGenie/releases/download/v${TAG}/deploy-existing-container.cjs"
     fi
   else
-    if [[ -n "$local_helper" ]] && grep -Fq "/app/server/dist/utils/prisma/index.js" "$local_helper"; then
+    if [[ -n "$local_helper" ]] && grep -Fq -- "--runner-image" "$local_helper"; then
       helper="$local_helper"
     else
       if [[ -n "$local_helper" ]]; then
-        log "Local deployment helper ($local_helper) is outdated (missing dist/ prisma support); downloading the latest helper..."
+        log "Local deployment helper ($local_helper) is outdated (missing shared runner support); downloading the latest helper..."
       fi
       helper_ref="master"
       if [[ "$TAG" =~ ^sha-([0-9a-f]{7,40})$ ]]; then
@@ -111,10 +113,32 @@ if [[ "$mode" != install ]]; then
     curl --fail --show-error --location --retry 3 "$helper_url" --output "$helper"
     log "Deployment helper downloaded."
   fi
+  runner_id=""
+  prepare_runner() {
+    # Historical release helpers predate the shared sandbox image.
+    if ! grep -Fq -- "--runner-image" "$helper"; then
+      if [[ "$TAG" == latest ]]; then
+        echo "Deployment helper does not support the shared sandbox image." >&2
+        exit 1
+      fi
+      log "Older release: preserving the existing runner."
+      return
+    fi
+    log "Pulling shared runner '$SANDBOX_IMAGE'..."
+    docker pull "$SANDBOX_IMAGE"
+    runner_id="$(docker image inspect --format '{{.Id}}' "$SANDBOX_IMAGE")"
+    [[ "$runner_id" == sha256:* ]] || { echo "Unable to pin runner image." >&2; exit 1; }
+    docker run --rm --pull never --network none --read-only --cap-drop ALL \
+      --security-opt no-new-privileges:true --tmpfs /tmp:rw,nosuid,nodev,size=128m \
+      "$runner_id" python3 -I -B /opt/coregenie/apps_runner.py --check
+  }
   run_update() {
     local target_kind="$1" target_name="$2" target_image="$3" state_dir="${4:-}"
     local args=(--image "$target_image" --container "$target_name" --pull)
-    if [[ "$target_kind" == broker ]]; then args+=(--broker --app-container "$CONTAINER_NAME"); fi
+    if [[ "$target_kind" == broker ]]; then
+      args+=(--broker --app-container "$CONTAINER_NAME")
+      if [[ -n "$runner_id" ]]; then args+=(--runner-image "$runner_id"); fi
+    fi
     if [[ -n "${NETWORK_ENV_FILE:-}" ]]; then args+=(--network-env-file "$NETWORK_ENV_FILE"); fi
     if [[ -n "${CA_BUNDLE_FILE:-}" ]]; then args+=(--ca-bundle "$CA_BUNDLE_FILE"); fi
     if [[ -n "$state_dir" ]]; then args+=(--state-dir "$state_dir"); fi
@@ -125,6 +149,7 @@ if [[ "$mode" != install ]]; then
   }
   if [[ "$mode" == update-broker ]]; then
     docker container inspect "$BROKER_CONTAINER_NAME" >/dev/null
+    prepare_runner
     run_update broker "$BROKER_CONTAINER_NAME" "$BROKER_IMAGE" "${STATE_DIR:-}"
   elif [[ "$mode" == update-all ]]; then
     docker container inspect "$CONTAINER_NAME" >/dev/null
@@ -134,8 +159,14 @@ if [[ "$mode" != install ]]; then
       app_state_dir="${STATE_DIR}/app"
       broker_state_dir="${STATE_DIR}/broker"
     fi
+    update_broker=false
+    running="$(docker ps --format '{{.Names}}')"
+    if grep -Fxq -- "$BROKER_CONTAINER_NAME" <<<"$running"; then
+      prepare_runner
+      update_broker=true
+    fi
     run_update app "$CONTAINER_NAME" "$IMAGE" "$app_state_dir"
-    if docker ps --format '{{.Names}}' | grep -Fxq -- "$BROKER_CONTAINER_NAME"; then
+    if [[ "$update_broker" == true ]]; then
       log "Detected running sandbox broker '$BROKER_CONTAINER_NAME'; updating next..."
       run_update broker "$BROKER_CONTAINER_NAME" "$BROKER_IMAGE" "$broker_state_dir"
     else

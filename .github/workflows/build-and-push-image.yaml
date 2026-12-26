@@ -136,8 +136,16 @@ jobs:
         shell: bash
 
 
-  push_sandbox_broker:
-    name: Publish sandbox broker (amd64)
+  push_sandbox:
+    name: Publish ${{ matrix.image }} (amd64)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: sandbox
+            file: Dockerfile
+          - image: sandbox-broker
+            file: Dockerfile.broker
     runs-on: ubuntu-22.04
     permissions:
       packages: write
@@ -153,17 +161,20 @@ jobs:
       - uses: docker/metadata-action@v5
         id: meta
         with:
-          images: ghcr.io/${{ github.repository }}-sandbox-broker
+          images: ghcr.io/${{ github.repository }}-${{ matrix.image }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=long
       - uses: docker/build-push-action@v6
         with:
           context: ./sandbox
-          file: ./sandbox/Dockerfile.broker
+          file: ./sandbox/${{ matrix.file }}
+          build-args: |
+            DEBIAN_MIRROR=https://deb.debian.org/debian
+            DEBIAN_SECURITY_MIRROR=https://deb.debian.org/debian-security
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=sandbox-broker
-          cache-to: type=gha,mode=max,scope=sandbox-broker
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
