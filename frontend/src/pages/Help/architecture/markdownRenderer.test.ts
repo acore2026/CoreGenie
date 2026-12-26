@@ -107,7 +107,13 @@ describe("architecture documentation renderer", () => {
   });
 
   it("maps every diagram SVG asset cleanly", () => {
-    expect(Object.keys(DIAGRAM_ASSETS)).toHaveLength(9);
+    expect(Object.keys(DIAGRAM_ASSETS)).toHaveLength(10);
+    for (const id of ["overview", "deployment-and-boundaries"]) {
+      const { html } = renderArchitectureMarkdown(findArchitectureDoc(id));
+      expect(html).toContain(
+        `src="${DIAGRAM_ASSETS["docs/help/diagrams/network-zones.svg"]}"`
+      );
+    }
     expect(
       resolveDiagramAsset(
         "docs/help/architecture/ai-tool-studio.md",

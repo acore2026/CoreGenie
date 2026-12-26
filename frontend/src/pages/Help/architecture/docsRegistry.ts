@@ -12,6 +12,7 @@ import agentLifecycleSvg from "@help-docs/diagrams/agent-lifecycle.svg";
 import agentRunSvg from "@help-docs/diagrams/agent-run.svg";
 import sandboxSkillSvg from "@help-docs/diagrams/sandbox-skill.svg";
 import dataFlowSvg from "@help-docs/diagrams/data-flow.svg";
+import networkZonesSvg from "@help-docs/diagrams/network-zones.svg";
 import deploymentTopologySvg from "@help-docs/diagrams/deployment-topology.svg";
 import openSourceStackSvg from "@help-docs/diagrams/open-source-stack.svg";
 import aiToolStudioSvg from "@help-docs/diagrams/ai-tool-studio.svg";
@@ -130,6 +131,7 @@ export const DIAGRAM_ASSETS: Readonly<Record<string, string>> = {
   "docs/help/diagrams/agent-run.svg": agentRunSvg,
   "docs/help/diagrams/sandbox-skill.svg": sandboxSkillSvg,
   "docs/help/diagrams/data-flow.svg": dataFlowSvg,
+  "docs/help/diagrams/network-zones.svg": networkZonesSvg,
   "docs/help/diagrams/deployment-topology.svg": deploymentTopologySvg,
   "docs/help/diagrams/open-source-stack.svg": openSourceStackSvg,
   "docs/help/diagrams/ai-tool-studio.svg": aiToolStudioSvg,
