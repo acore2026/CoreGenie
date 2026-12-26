@@ -13,10 +13,13 @@ import {
   MagnifyingGlass,
   Code,
   Copy,
+  Trash,
 } from "@phosphor-icons/react";
 import { QRCodeSVG } from "qrcode.react";
 import Sidebar, { SidebarMobileHeader } from "@/components/Sidebar";
 import { copyTextToClipboard } from "@/utils/clipboard";
+import { API_BASE } from "@/utils/constants";
+import { userFromStorage } from "@/utils/request";
 import { api, errorMessage } from "@/utils/api";
 import t from "@/locales/zh/apps";
 import "./apps.css";
@@ -36,7 +39,12 @@ type App = {
 };
 type Detail = {
   members: { id: number; name: string; role: Role }[];
-  releases: { filename: string; version: number; createdAt: string }[];
+  releases: {
+    build: string;
+    filename: string;
+    version: number;
+    createdAt: string;
+  }[];
   records: {
     collection: string;
     key: string;
@@ -48,6 +56,8 @@ type Detail = {
   hasToken: boolean;
 };
 const base = (slug: string) => "/apps/" + encodeURIComponent(slug);
+const storageKeyFor = (slug: string) =>
+  "cg-app:" + (userFromStorage()?.id ?? 0) + ":" + slug;
 const date = (time: string | number) => new Date(time).toLocaleString("zh-CN");
 
 export function AppLogin() {
@@ -64,26 +74,74 @@ export function AppLogin() {
 export function OpenApp() {
   const { slug = "" } = useParams();
   const [error, setError] = useState("");
+  const [app, setApp] = useState<{
+    slug: string;
+    session: string;
+    title: string;
+  }>();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const storageKey = storageKeyFor(slug);
   useEffect(() => {
     let active = true;
     api
-      .post<{ url: string }>(base(slug) + "/open")
-      .then(({ url }) => {
-        if (active)
-          location.replace(
-            url +
-              "&path=" +
-              encodeURIComponent(
-                (new URLSearchParams(location.search).get("path") || "/") +
-                  location.hash
-              )
-          );
+      .post<{ session: string; title: string }>(base(slug) + "/open")
+      .then((value) => {
+        if (active) setApp({ ...value, slug });
       })
-      .catch((e) => setError(errorMessage(e)));
+      .catch((e) => {
+        if (active) setError(errorMessage(e));
+      });
     return () => {
       active = false;
     };
   }, [slug]);
+  useEffect(() => {
+    function save(event: MessageEvent) {
+      if (
+        !frame.current ||
+        event.source !== frame.current.contentWindow ||
+        event.origin !== "null"
+      )
+        return;
+      const data = event.data;
+      if (
+        data?.type === "cg-storage" &&
+        typeof data.value === "string" &&
+        data.value.length <= 512000
+      ) {
+        try {
+          localStorage.setItem(storageKey, data.value);
+        } catch {
+          /* Browser storage may be full. */
+        }
+      }
+    }
+    window.addEventListener("message", save);
+    return () => window.removeEventListener("message", save);
+  }, [storageKey]);
+  if (app?.slug === slug) {
+    const prefix =
+      API_BASE +
+      "/app-runtime/" +
+      encodeURIComponent(slug) +
+      "/" +
+      app.session +
+      "/";
+    const relative = location.pathname.startsWith("/run/")
+      ? location.pathname.split("/").slice(3).join("/")
+      : "";
+    return (
+      <iframe
+        ref={frame}
+        className="cg-runtime fixed inset-0 z-[9999] w-full border-0 bg-white"
+        title={app.title}
+        name={localStorage.getItem(storageKey) || "{}"}
+        sandbox="allow-scripts allow-downloads allow-forms allow-modals allow-popups"
+        referrerPolicy="no-referrer"
+        src={prefix + relative + location.search + location.hash}
+      />
+    );
+  }
   return (
     <main className="grid h-dvh place-content-center gap-4 bg-theme-bg-chat text-theme-text-primary">
       {error || t.opening}
@@ -197,12 +255,19 @@ function Cover({ app }: { app: App }) {
 }
 
 export default function Apps() {
-  const [catalog, setCatalog] = useState<{ domain: string; apps: App[] }>();
+  const [catalog, setCatalog] = useState<{ apps: App[] }>();
   const [tab, setTab] = useState(0),
     [page, setPage] = useState(0),
     [query, setQuery] = useState("");
   const [mode, setMode] = useState<
-    "idea" | "guide" | "create" | "manage" | "update" | "share" | null
+    | "idea"
+    | "guide"
+    | "create"
+    | "manage"
+    | "update"
+    | "share"
+    | "delete"
+    | null
   >(null);
   const [slug, setSlug] = useState(""),
     [detail, setDetail] = useState<Detail>();
@@ -216,11 +281,15 @@ export default function Apps() {
     }>(),
     [token, setToken] = useState("");
   const app = catalog?.apps.find((a) => a.slug === slug);
-  const domain = catalog?.domain;
 
   async function load() {
-    const data = await api.get<{ domain: string; apps: App[] }>("/apps");
-    setCatalog(data);
+    const data = await api.get<{ apps: App[] }>("/apps");
+    setCatalog({
+      apps: data.apps.map((a) => ({
+        ...a,
+        url: new URL(a.url, location.origin).href,
+      })),
+    });
   }
   useEffect(() => {
     load().catch((e) => setError(errorMessage(e)));
@@ -250,6 +319,22 @@ export default function Apps() {
     setSlug(id);
     setMode("manage");
     setDetail(await api.get<Detail>(base(id) + "/manage"));
+  }
+  async function deleteApp() {
+    const { cleaned } = await api.post<{ cleaned: boolean }>(
+      base(slug) + "/delete",
+      {
+        build: detail?.releases[0]?.build,
+      }
+    );
+    close();
+    setCatalog(
+      (current) =>
+        current && { apps: current.apps.filter((item) => item.slug !== slug) }
+    );
+    setSlug("");
+    setNotice(cleaned ? t.deleted : t.cleanupPending);
+    localStorage.removeItem(storageKeyFor(slug));
   }
   async function act(action: string, body: unknown = {}) {
     const result = await api.post<{ token?: string }>(
@@ -322,7 +407,7 @@ export default function Apps() {
                 {t.guide}
               </button>
               <button
-                disabled={busy || !domain}
+                disabled={busy}
                 onClick={() => {
                   close();
                   setSlug("");
@@ -334,7 +419,7 @@ export default function Apps() {
               </button>
               <button
                 className="primary"
-                disabled={!domain || busy}
+                disabled={busy}
                 onClick={() => {
                   close();
                   setSlug("");
@@ -370,7 +455,6 @@ export default function Apps() {
             </div>
           </div>
           {!mode && alert}
-          {catalog && !domain && <p>{t.missingDomain}</p>}
           {!catalog && !error && <p>{t.loading}</p>}
           {visible?.length === 0 && (
             <div className="grid place-items-center gap-3 rounded-xl border border-dashed border-theme-sidebar-border py-20 text-theme-text-secondary">
@@ -439,7 +523,9 @@ export default function Apps() {
                   ? t.importProject
                   : mode === "update"
                     ? t.update
-                    : app?.title || t.manage
+                    : mode === "delete"
+                      ? t.deleteApp
+                      : app?.title || t.manage
           }
         >
           {mode === "guide" && guide && (
@@ -458,6 +544,9 @@ export default function Apps() {
                   <label>
                     {t.slug}
                     <div className="flex min-w-0 flex-wrap items-center gap-1">
+                      <span className="break-all text-theme-text-secondary">
+                        {location.origin}/run/
+                      </span>
                       <input
                         className="flex-1"
                         style={{ minWidth: 120 }}
@@ -467,7 +556,7 @@ export default function Apps() {
                         placeholder="my-app"
                         pattern="[a-z0-9\-]+"
                       />
-                      <span className="break-all">.{domain}</span>
+                      <span>/</span>
                     </div>
                   </label>
                   <Fields />
@@ -483,7 +572,9 @@ export default function Apps() {
                 size={160}
               />
               <span className="break-all">{app.url}</span>
-              {domain?.startsWith("localhost") && <small>{t.qrNote}</small>}
+              {["localhost", "127.0.0.1", "[::1]"].includes(
+                location.hostname
+              ) && <small>{t.qrNote}</small>}
               <footer>
                 <button
                   onClick={() =>
@@ -506,6 +597,34 @@ export default function Apps() {
                 </a>
               </footer>
             </div>
+          )}
+          {mode === "delete" && app && detail && (
+            <>
+              <p className="break-words font-semibold">
+                {t.confirmDelete(app.title)}
+              </p>
+              <p className="mb-4 break-all text-theme-text-secondary">
+                /run/{app.slug}/
+              </p>
+              <p>{t.deleteWarning}</p>
+              <footer>
+                <button
+                  onClick={() => {
+                    setError("");
+                    setMode("manage");
+                  }}
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  className="danger"
+                  disabled={busy}
+                  onClick={() => run(deleteApp)}
+                >
+                  {busy ? t.deleting : t.deleteConfirm}
+                </button>
+              </footer>
+            </>
           )}
           {mode === "manage" && app && detail && (
             <>
@@ -585,6 +704,20 @@ export default function Apps() {
                       )}
                     </footer>
                   </details>
+                  <footer className="border-t border-theme-sidebar-border pt-4">
+                    <button
+                      className="danger-outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setError("");
+                        setNotice("");
+                        setMode("delete");
+                      }}
+                    >
+                      <Trash size={17} />
+                      {t.deleteApp}
+                    </button>
+                  </footer>
                 </>
               )}
               {page === 1 && (

@@ -48,14 +48,13 @@ Python 可参考[可运行示例](../agent-config/skills/coregenie-app-adapter/r
 
 ## 部署
 
-安装依赖后，在 server 目录按现有流程运行 `pnpm exec prisma generate` 和 `pnpm exec prisma migrate deploy`。配置以下两个环境变量再启动 CoreGenie。下面的例子适用于前端和 API 同端口的本地安装。
+安装依赖后，在 server 目录按现有流程运行 `pnpm exec prisma generate` 和 `pnpm exec prisma migrate deploy`。应用中心沿用当前主站的协议、主机和端口，不需要单独的域名或证书。旧的 APPS_MAIN_URL、APPS_DOMAIN、APPS_LOCAL_PORT 不再参与地址生成。
 
-```dotenv
-APPS_MAIN_URL=http://localhost:7555
-APPS_DOMAIN=localhost:7555
-```
+发布时只需填写应用名对应的地址，例如 `focus`。用户可通过 `/run/focus/` 打开应用。黄区和绿区使用同一个后端时，应用只需发布一次。两个入口生成的链接和二维码分别带上各自的主站地址。跨区分享时，请使用接收方能访问的主站地址，保留相同的路径。此前分享的子域名链接请从应用中心重新复制。
 
-应用域名只填后缀，可包含端口。主站地址包含协议，不带路径。浏览器访问 `http://focus.localhost:7555` 时，网关先跳转到主站确认登录身份，再凭一次性票据进入应用。应用会话有效期一小时，过期后重新打开页面。若前后端分别在不同端口运行，主站地址填前端入口，应用域名使用服务端端口，并确保前端能调用主站 API。
+反向代理或端口转发需把 `/run/` 和 `/api/` 一并交给 CoreGenie。静态前端独立部署时，把 `/run/*` 交给前端单页应用处理。应用运行在隔离的浏览器窗口中，通过平台登录检查后获取一小时有效的应用会话。会话到期请刷新页面。请勿记录或分享 `/api/app-runtime/` 下的临时资源地址。
+
+应用内使用相对路径引用文件，单页应用推荐哈希路由。平台兼容常用的根路径资源和 fetch、XHR 调用。应用可以使用 localStorage 的 getItem、setItem、removeItem、clear 等方法保存少量本地设置。浏览器数据按用户、应用和主站入口分开保存，跨区共享数据请用 SDK。
 
 Python 项目需要更新沙箱服务，并在沙箱所在的 Docker 主机上构建运行镜像。以下命令从仓库根目录执行，使用已有的 CoreGenie 沙箱基础镜像。若使用其他标签，在沙箱服务中设置 `APPS_RUNNER_IMAGE`。请同步部署 agent-config 下的两个应用 Skill。
 
@@ -63,10 +62,11 @@ Python 项目需要更新沙箱服务，并在沙箱所在的 Docker 主机上�
 docker build --build-arg BASE_IMAGE=anythingllm-sandbox:local -t coregenie-apps:python312 -f sandbox/Dockerfile.apps sandbox
 ```
 
-内网部署时给应用域名配置泛解析与通配符证书。把主站和应用域名都转发到同一个 CoreGenie 服务，保留原始 Host，允许足够的上传大小。主站和应用使用相同协议，应用域名应独立于主站。当前会话保存在单个服务进程内。多人协作需要启用平台多用户模式。仅在本机试用时可使用单用户模式，此时所有访问者共享同一个身份。
+当前会话保存在单个服务进程内。多人协作需要启用平台多用户模式。仅在本机试用时可使用单用户模式，此时所有访问者共享同一个身份。
 
 ## 使用和维护
 
+- 只有应用所有者能删除应用。打开「我的应用 → 管理 → 概览」，在底部点击「删除应用」，核对名称和地址后再确认。平台会删除应用代码、历史版本、数据、附件和平台内的备份。删除后地址可以重新使用。需要保留的资料请先导出。
 - 登录后可用 `GET /api/apps/guide` 获取提示词，`GET /api/apps/example` 下载示例，附加 `?legacy=1` 下载 Windows 版。用 `POST /api/apps` 提交表单，设置 `preview=1`，上传 `file` 并可加 `ai=1`，或用 `idea` 描述新应用。确认发布时用 `previewId` 引用自己的预览，发布时会重新校验。
 - 预览创建一个独立的临时应用，不读取正式数据。服务端每小时清理超过 24 小时的预览。
 - 应用所有者可在「管理」中更换访问范围，按用户名邀请成员。全员可见时其他用户默认只能查看。应用成员可以是查看者或编辑者。

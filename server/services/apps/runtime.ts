@@ -7,17 +7,14 @@ import { randomUUID } from "node:crypto";
 import db from "../../utils/prisma/index.ts";
 import { AppError, root } from "./releases.ts";
 import {
-  address,
-  consume,
-  domain,
+  sessionUser,
   find,
   handle,
-  issue,
-  main,
   people,
   permission,
   upload,
 } from "./common.ts";
+import { serveAsset } from "./assets.ts";
 import { sdk } from "./sdk.ts";
 import { dataRequest } from "./data.ts";
 
@@ -29,30 +26,32 @@ const fileInfo = (f: { id: string; name: string; size: number }) => ({
 });
 export function mountRuntime(server: express.Express) {
   const runtime = express.Router();
-  server.use((req, res, next) => {
-    const suffix = "." + domain(req.hostname)?.split(":")[0];
-    const origin = req.get("origin");
-    if (
-      domain(req.hostname) &&
-      origin &&
-      URL.canParse(origin) &&
-      new URL(origin).hostname.endsWith(
-        "." + domain(new URL(origin).hostname)?.split(":")[0]
-      ) &&
-      origin !== main(req.hostname) &&
-      !req.hostname.endsWith(suffix)
-    ) {
-      res.sendStatus(403);
+  // The outer /run page owns the login. Uploaded content, including direct
+  // HTML and SVG responses, must never run with the main origin's privileges.
+  server.use("/api/app-runtime/:slug/:session", (req, res) => {
+    res.set({
+      "Content-Security-Policy":
+        "sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+      "Access-Control-Allow-Origin": "null",
+      "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, X-Requested-With",
+      "Access-Control-Expose-Headers": "Content-Disposition",
+      "Cache-Control": "private, no-store",
+    });
+    if (req.method === "OPTIONS") {
+      res.sendStatus(204);
       return;
     }
-    if (
-      !domain(req.hostname) ||
-      !main(req.hostname) ||
-      !req.hostname.toLowerCase().endsWith(suffix) ||
-      req.hostname === new URL(main(req.hostname)!).hostname
-    )
-      return next();
-    res.locals.slug = req.hostname.toLowerCase().slice(0, -suffix.length);
+    const { slug, session } = req.params;
+    const userId = sessionUser(session, slug);
+    if (userId === null) {
+      res.status(401).json({ error: "应用会话已失效，请刷新页面。" });
+      return;
+    }
+    res.locals.slug = slug;
+    res.locals.appUserId = userId;
     runtime(req, res, () => res.sendStatus(404));
   });
   runtime.use("/_cg", express.json({ limit: "4mb" }));
@@ -66,28 +65,7 @@ export function mountRuntime(server: express.Express) {
       const slug: string = res.locals.slug;
       const app = await find(slug);
       if (!app) throw new AppError("应用不存在。", 404);
-      const secure = address(slug, req.hostname).startsWith("https:");
-      const cookie = secure ? "__Host-cgSession" : "cgSession";
-      const exchange = req.path === "/_cg/open";
-      const key = exchange
-        ? String(req.query.ticket)
-        : (req.headers.cookie
-            ?.split(/;\s*/)
-            .find((p) => p.startsWith(cookie + "="))
-            ?.split("=")[1] ?? "");
-      const userId = consume(key, slug, exchange);
-      if (userId === null) {
-        if (exchange || req.path.startsWith("/_cg/"))
-          throw new AppError("请重新打开应用。", 401);
-        res.redirect(
-          main(req.hostname) +
-            "/apps/open/" +
-            slug +
-            "?path=" +
-            encodeURIComponent(req.originalUrl)
-        );
-        return;
-      }
+      const userId: number = res.locals.appUserId;
       const role = permission(app, userId);
       if (
         userId &&
@@ -95,33 +73,6 @@ export function mountRuntime(server: express.Express) {
       )
         throw new AppError("账号不可用。", 403);
       if (!role) throw new AppError("你没有该应用的访问权限。", 403);
-      if (exchange) {
-        res.cookie(cookie, issue(slug, userId, false), {
-          secure,
-          httpOnly: true,
-          sameSite: "lax",
-          maxAge: 3600000,
-        });
-        await db.apps.update({
-          where: { slug },
-          data: { visits: { increment: 1 } },
-        });
-        const target = new URL(
-          String(req.query.path || "/"),
-          address(slug, req.hostname)
-        );
-        res.redirect(
-          target.origin === address(slug, req.hostname)
-            ? target.href
-            : address(slug, req.hostname)
-        );
-        return;
-      }
-      if (
-        req.method === "POST" &&
-        req.get("origin") !== address(slug, req.hostname)
-      )
-        throw new AppError("请从应用页面操作。", 403);
       const route = req.method + " " + req.path;
       if (route === "GET /_cg/sdk.js") {
         res.type("js").send(sdk);
@@ -230,14 +181,14 @@ export function mountRuntime(server: express.Express) {
         ]) {
           const target = path.join(directory, candidate);
           if ((await fs.stat(target).catch(() => null))?.isFile()) {
-            res.sendFile(target);
+            await serveAsset(target, req.baseUrl, res);
             return;
           }
         }
       }
       if (await serveBackend(current.build, req, res)) return;
       if (req.method === "GET" && !path.extname(name) && req.accepts("html"))
-        res.sendFile("index.html", { root: directory });
+        await serveAsset(path.join(directory, "index.html"), req.baseUrl, res);
       else res.sendStatus(404);
     })
   );

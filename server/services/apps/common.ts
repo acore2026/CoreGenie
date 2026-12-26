@@ -3,28 +3,10 @@ import { randomBytes } from "node:crypto";
 import { ZodError } from "zod";
 import multer from "multer";
 import db from "../../utils/prisma/index.ts";
-import { AppError } from "./releases.ts";
+import { AppError } from "./storage.ts";
 
-// Keep localhost links on the same machine when an installation also has a LAN/public entry.
-function localEntry(host: string) {
-  return (
-    process.env.APPS_LOCAL_PORT &&
-    (host === "localhost" || host.endsWith(".localhost"))
-  );
-}
-export const domain = (host: string) =>
-  localEntry(host)
-    ? "localhost:" + process.env.APPS_LOCAL_PORT
-    : process.env.APPS_DOMAIN?.toLowerCase();
-export const main = (host: string) =>
-  localEntry(host)
-    ? "http://localhost:" + process.env.APPS_LOCAL_PORT
-    : process.env.APPS_MAIN_URL?.replace(/\/$/, "");
-export function address(slug: string, host: string) {
-  if (!domain(host) || !main(host))
-    throw new AppError("请先配置应用域名和主站地址。", 503);
-  return new URL(main(host)!).protocol + "//" + slug + "." + domain(host);
-}
+export const address = (slug: string) =>
+  "/run/" + encodeURIComponent(slug) + "/";
 export function handle(
   fn: (req: Request, res: Response) => Promise<unknown>
 ): RequestHandler {
@@ -97,29 +79,27 @@ export async function people(app: App) {
   });
 }
 export const secret = () => randomBytes(32).toString("hex");
-const tickets = new Map<
+// Short-lived access is scoped to the selected app, never the main site.
+const sessions = new Map<
   string,
-  { slug: string; userId: number; expires: number; once: boolean }
+  { slug: string; userId: number; expires: number }
 >();
-export function issue(slug: string, userId: number, once: boolean) {
+export function issue(slug: string, userId: number) {
   const key = secret();
-  const expires = Date.now() + (once ? 60000 : 3600000);
-  tickets.set(key, { slug, userId, expires, once });
+  sessions.set(key, { slug, userId, expires: Date.now() + 3600000 });
   return key;
 }
-export function consume(key: string, slug: string, once: boolean) {
-  const ticket = tickets.get(key);
-  if (
-    !ticket ||
-    ticket.slug !== slug ||
-    ticket.once !== once ||
-    ticket.expires < Date.now()
-  )
-    return null;
-  if (once) tickets.delete(key);
-  return ticket.userId;
+export function sessionUser(key: string, slug: string) {
+  const entry = sessions.get(key);
+  return entry && entry.slug === slug && entry.expires > Date.now()
+    ? entry.userId
+    : null;
+}
+export function revokeAppSessions(slug: string) {
+  for (const [key, entry] of sessions)
+    if (entry.slug === slug) sessions.delete(key);
 }
 setInterval(() => {
-  for (const [key, t] of tickets)
-    if (t.expires < Date.now()) tickets.delete(key);
+  for (const [key, entry] of sessions)
+    if (entry.expires <= Date.now()) sessions.delete(key);
 }, 60000).unref();

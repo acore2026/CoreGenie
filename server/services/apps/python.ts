@@ -141,7 +141,7 @@ export async function testBackend(build: string, backend: Backend) {
 export async function serveBackend(build: string, req: Request, res: Response) {
   const backend = await readBackend(build);
   if (!backend) return false;
-  const url = req.originalUrl;
+  const url = req.url;
   if (!/^\/(?!\/)[!-~]*$/.test(url) || !["GET", "POST"].includes(req.method))
     throw new AppError("请求路径或方法不支持。", 400);
   if (

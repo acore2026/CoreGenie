@@ -6,10 +6,14 @@ import { Router, type Response } from "express";
 import { z } from "zod";
 import { validatedRequest } from "../utils/middleware/validatedRequest.ts";
 import db from "../utils/prisma/index.ts";
-import { AppError, release, validSlug } from "../services/apps/releases.ts";
+import {
+  AppError,
+  deleteApp,
+  release,
+  validSlug,
+} from "../services/apps/releases.ts";
 import {
   address,
-  domain,
   find,
   handle,
   issue,
@@ -59,7 +63,7 @@ export function appsEndpoints(api: Router) {
         hash(req.get("authorization") ?? "") !== app.deployHash
       )
         throw new AppError("发布凭据无效。", 403);
-      const url = address(slug, req.hostname);
+      const url = address(slug);
       await upload(req, res);
       return { url, version: await release(slug, req.file, app.ownerId) };
     })
@@ -91,7 +95,7 @@ export function appsEndpoints(api: Router) {
   );
   router.get(
     "/",
-    handle(async (req, res) => {
+    handle(async (_req, res) => {
       const id = user(res);
       const rows = await db.apps.findMany({
         where: {
@@ -110,7 +114,6 @@ export function appsEndpoints(api: Router) {
         select: { id: true, username: true, displayName: true },
       });
       return {
-        domain: domain(req.hostname),
         apps: rows.map((app) => {
           const { slug, title, description, visibility, visits, current } = app;
           const u = authors.find((a) => a.id === app.ownerId);
@@ -124,7 +127,7 @@ export function appsEndpoints(api: Router) {
             owner: u?.displayName || u?.username || "本机用户",
             role: permission(app, id),
             shared: app.members.some((m) => m.userId === id),
-            url: address(slug, req.hostname),
+            url: address(slug),
           };
         }),
       };
@@ -142,7 +145,7 @@ export function appsEndpoints(api: Router) {
         throw new AppError(
           "地址请用 1 至 40 个小写字母、数字或中划线，首尾不能是中划线。"
         );
-      const url = address(slug, req.hostname);
+      const url = address(slug);
       const info = preview
         ? { title: "预览", description: "", visibility: "preview" }
         : settings.parse(req.body);
@@ -169,12 +172,11 @@ export function appsEndpoints(api: Router) {
       const app = await find(slug);
       if (!app || !permission(app, user(res)))
         throw new AppError("应用不存在或你没有访问权限。", 403);
-      return {
-        url:
-          address(slug, req.hostname) +
-          "/_cg/open?ticket=" +
-          issue(slug, user(res), true),
-      };
+      await db.apps.update({
+        where: { slug },
+        data: { visits: { increment: 1 } },
+      });
+      return { session: issue(slug, user(res)), title: app.title };
     })
   );
   router.all(
@@ -198,6 +200,11 @@ export function appsEndpoints(api: Router) {
             backups: await backups(slug),
             hasToken: Boolean(app.deployHash),
           };
+        case "POST delete": {
+          const build = z.string().uuid().parse(req.body?.build);
+          const cleaned = await deleteApp(slug, user(res), build);
+          return { ok: true, cleaned };
+        }
         case "POST update": {
           await upload(req, res);
           const file = req.body.previewId

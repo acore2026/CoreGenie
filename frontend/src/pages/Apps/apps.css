@@ -1,3 +1,13 @@
+/* Standalone applications use the browser viewport, without workbench zoom. */
+body:has(iframe.cg-runtime) {
+  zoom: 1;
+  width: 100%;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+iframe.cg-runtime {
+  height: 100dvh;
+}
 .cg-apps {
   @apply text-sm leading-6;
 }
@@ -21,6 +31,12 @@ dialog.cg-apps::backdrop {
 }
 .cg-apps :is(button, .btn).primary {
   @apply bg-cyan-300 text-slate-950 hover:bg-cyan-200 light:bg-cyan-800 light:text-white light:hover:bg-cyan-700;
+}
+.cg-apps button.danger-outline {
+  @apply border border-red-400/50 text-red-400 hover:bg-red-500/10 light:text-red-700;
+}
+.cg-apps button.danger {
+  @apply bg-red-700 text-white hover:bg-red-800;
 }
 .cg-apps :is(input, select):not([type="file"]) {
   @apply min-h-10 min-w-0 rounded-lg border border-theme-sidebar-border bg-theme-bg-chat px-3 text-theme-text-primary;

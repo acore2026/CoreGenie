@@ -57,8 +57,8 @@ const router = createBrowserRouter([
           return { element: <PrivateRoute Component={Apps} /> };
         },
       },
-      {
-        path: "/apps/open/:slug",
+      ...["/run/:slug/*", "/apps/open/:slug"].map((path) => ({
+        path,
         lazy: async () => {
           const { OpenApp, AppLogin } = await import("@/pages/Apps");
           return {
@@ -67,7 +67,7 @@ const router = createBrowserRouter([
             ),
           };
         },
-      },
+      })),
       {
         path: "/tools",
         lazy: async () => {
@@ -79,7 +79,8 @@ const router = createBrowserRouter([
       {
         path: "/tools/apps/:id",
         lazy: async () => {
-          const { default: ToolApp } = await import("@/pages/LocalTools/market/ToolApp");
+          const { default: ToolApp } =
+            await import("@/pages/LocalTools/market/ToolApp");
           return { element: <PrivateRoute Component={ToolApp} /> };
         },
       },

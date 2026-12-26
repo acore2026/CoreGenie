@@ -25,7 +25,7 @@ const { appsEndpoints } = await import("../../endpoints/apps.ts");
 const { mountRuntime } = await import("../../services/apps/runtime.ts");
 const { dataRequest, snapshot, restore, maintainApps, backups } =
   await import("../../services/apps/data.ts");
-const { permission, find, issue, consume, address } =
+const { permission, find, issue, sessionUser, address } =
   await import("../../services/apps/common.ts");
 const { release, root } = await import("../../services/apps/releases.ts");
 function request(route: string, body?: unknown, id = 1) {
@@ -51,8 +51,8 @@ beforeAll(async () => {
   database = await createPgliteTestDb();
   storage = await fs.mkdtemp(path.join(os.tmpdir(), "apps-"));
   vi.stubEnv("STORAGE_DIR", storage);
-  vi.stubEnv("APPS_DOMAIN", "apps.example");
-  vi.stubEnv("APPS_MAIN_URL", "https://main.example");
+  vi.stubEnv("APPS_DOMAIN", undefined);
+  vi.stubEnv("APPS_MAIN_URL", undefined);
   const app = express();
   mountRuntime(app);
   app.use(express.json());
@@ -62,6 +62,9 @@ beforeAll(async () => {
   const addr = server.address();
   if (!addr || typeof addr === "string") throw Error("server unavailable");
   url = "http://127.0.0.1:" + addr.port;
+  await database.prisma.users.create({
+    data: { id: 1, username: "owner", password: "test" },
+  });
   await database.prisma.users.create({
     data: { id: 2, username: "alex", password: "test" },
   });
@@ -73,14 +76,48 @@ afterAll(async () => {
   vi.unstubAllEnvs();
 });
 describe("hosted apps", () => {
-  it("uses the configured public host and keeps loopback traffic local", () => {
-    vi.stubEnv("APPS_LOCAL_PORT", "7555");
-    expect(address("demo", "localhost")).toBe("http://demo.localhost:7555");
-    expect(address("demo", "demo.localhost")).toBe(
-      "http://demo.localhost:7555"
+  it("serves the same path from either network without domain settings", async () => {
+    const form = html("path-test");
+    form.set(
+      "file",
+      new Blob([
+        '<link rel="stylesheet" href="/style.css"><script src="/_cg/sdk.js"></script>',
+      ]),
+      "index.html"
     );
-    expect(address("demo", "unknown.example")).toBe(
-      "https://demo.apps.example"
+    expect((await (await request("/", form)).json()).url).toBe(
+      "/run/path-test/"
+    );
+    for (const host of ["yellow.example:7555", "green.example"]) {
+      expect(new URL(address("path-test"), "https://" + host).href).toBe(
+        "https://" + host + "/run/path-test/"
+      );
+    }
+    const { session } = await (await request("/path-test/open", {})).json();
+    const base = url + "/api/app-runtime/path-test/" + session;
+    const page = await fetch(base + "/");
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-security-policy")).toContain("sandbox");
+    expect(page.headers.get("content-security-policy")).not.toContain(
+      "allow-same-origin"
+    );
+    expect(page.headers.get("referrer-policy")).toBe("no-referrer");
+    const markup = await page.text();
+    expect(markup).toContain(
+      "/api/app-runtime/path-test/" + session + "/style.css"
+    );
+    expect(markup).toContain(
+      "/api/app-runtime/path-test/" + session + "/_cg/sdk.js"
+    );
+    expect((await fetch(base + "/_cg/sdk.js")).status).toBe(200);
+    expect(
+      (await fetch(base + "/_cg/user", { method: "OPTIONS" })).status
+    ).toBe(204);
+    expect((await fetch(base.replace("path-test", "other") + "/")).status).toBe(
+      401
+    );
+    expect((await fetch(base.replace(session, "invalid") + "/")).status).toBe(
+      401
     );
   });
   it("filters private apps and applies changes to membership immediately", async () => {
@@ -100,10 +137,62 @@ describe("hosted apps", () => {
     await request("/access/remove", { userId: 2 });
     expect((await request("/access/open", {}, 2)).status).toBe(403);
     expect((await (await request("/", undefined, 2)).json()).apps).toEqual([]);
-    const ticket = issue("access", 2, true);
-    expect(consume(ticket, "other", true)).toBeNull();
-    expect(consume(ticket, "access", true)).toBe(2);
-    expect(consume(ticket, "access", true)).toBeNull();
+    const session = issue("access", 2);
+    expect(sessionUser(session, "other")).toBeNull();
+    expect(sessionUser(session, "access")).toBe(2);
+    expect(
+      (await fetch(url + "/api/app-runtime/access/" + session + "/")).status
+    ).toBe(403);
+  });
+  it("lets only the owner delete the reviewed app, removing all versions, backups and sessions", async () => {
+    const slug = "disposable";
+    await request("/", html(slug));
+    const manage = async () => (await request("/disposable/manage")).json();
+    const first = (await manage()).releases[0];
+    await request("/disposable/invite", { username: "alex", role: "editor" });
+    const endpoint = "/disposable/delete";
+    expect((await request(endpoint, { build: first.build }, 2)).status).toBe(
+      403
+    );
+    expect((await request(endpoint, {})).status).toBe(400);
+    await request("/disposable/update", html(slug));
+    expect((await request(endpoint, { build: first.build })).status).toBe(409);
+    const { session } = await (await request("/disposable/open", {})).json();
+    await dataRequest(slug, 1, "owner", { op: "set", key: "test", value: 1 });
+    const form = new FormData();
+    form.append("file", new Blob(["test"]), "sample.txt");
+    const response = await fetch(
+      url + "/api/app-runtime/" + slug + "/" + session + "/_cg/files",
+      { method: "POST", body: form }
+    );
+    expect(response.status).toBe(200);
+    await snapshot(slug);
+    const { releases } = await manage();
+    const paths = [
+      root("files", slug),
+      root("backups", slug),
+      ...releases.map(({ build }: { build: string }) =>
+        root("releases", build)
+      ),
+    ];
+    for (const file of paths) await fs.access(file);
+    const payload = { build: releases[0].build };
+    expect(await (await request(endpoint, payload)).json()).toEqual({
+      ok: true,
+      cleaned: true,
+    });
+    expect(await find(slug)).toBeNull();
+    for (const file of paths)
+      await expect(fs.access(file)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(sessionUser(session, slug)).toBeNull();
+    expect((await request("/", html(slug))).status).toBe(200);
+    expect((await request(endpoint, payload)).status).toBe(409);
+    expect(await manage()).toMatchObject({
+      records: [],
+      members: [{ id: 1, role: "owner" }],
+      files: [],
+      backups: [],
+    });
   });
   it("rejects stale writes and restores snapshots with fresh versions", async () => {
     await request("/", html("data"));

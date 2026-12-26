@@ -1,4 +1,4 @@
-// Served directly at /_cg/sdk.js on each app origin.
+// Served directly at /_cg/sdk.js in each app frame.
 export const sdk = String.raw`
 (() => {
  async function call(path,body){
